@@ -695,6 +695,27 @@ export function isAllowedHostEntry(s: string): boolean {
   return true;
 }
 
+/**
+ * Largest `planner_web.stored_baseline.old_after_days` (SPEC § Stored baseline option, T172): a choice of
+ * the app, not a bank's limit, a rate or a tax value. Independent of the other day bounds in this file.
+ */
+const MAX_OLD_AFTER_DAYS = 3650;
+
+/** `old_after_days` when absent (SPEC § Stored baseline option, T172): a choice of the app, not a public fact. */
+const DEFAULT_OLD_AFTER_DAYS = 45;
+
+/** Baseline from stored data (T172); the section it needs is checked in rules.ts. */
+const storedBaseline = z.strictObject(
+  {
+    old_after_days: int(
+      1,
+      MAX_OLD_AFTER_DAYS,
+      "old_after_days must be an integer from 1 to 3650",
+    ).default(DEFAULT_OLD_AFTER_DAYS),
+  },
+  { error: "stored_baseline must be an object with at most old_after_days" },
+);
+
 const plannerWeb = z.strictObject({
   port: int(MIN_PLANNER_PORT, MAX_TCP_PORT, "port must be an integer from 1024 to 65535").default(
     DEFAULT_PLANNER_PORT,
@@ -720,6 +741,8 @@ const plannerWeb = z.strictObject({
       error: "access_link_file must be an absolute path with no .. segment",
     })
     .exactOptional(),
+  // No default: an absent key stays absent. null and false are rejected, never read as "off" (T172).
+  stored_baseline: storedBaseline.exactOptional(),
 });
 
 /**

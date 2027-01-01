@@ -195,12 +195,12 @@ Generic results only: `ok`, or what went wrong. Never a host, address, id, key, 
 
 | Step | Date | Result |
 |---|---|---|
-| H1 first consent, with a wrong text of two lines pasted first | | |
-| H2 `status --check` | | |
-| H3 renewal | | |
-| H4 Ctrl+C at the first linking question | | |
-| H5 `revoke`, then `status` | | |
-| H6 the terminal and the shell history after each step | | |
-| H7 Ctrl+C at the hidden question | | |
+| H1 first consent, with a wrong text of two lines pasted first | 2026-12-31 | ok |
+| H2 `status --check` | 2026-12-31 | ok |
+| H3 renewal | 2026-12-31 | ok |
+| H4 Ctrl+C at the first linking question | 2026-12-31 | ok |
+| H5 `revoke`, then `status` | 2026-12-31 | ok |
+| H6 the terminal and the shell history after each step | 2026-12-31 | ok |
+| H7 Ctrl+C at the hidden question | 2026-12-31 | ok |
 
 T082 is merged before this check: it makes the command refuse two unsafe environment variables.

@@ -8,6 +8,8 @@ Read SPEC.md first. Public API: `src/reconcile/index.ts` (nothing else is import
 - The balance check compares changes between saved balances, never the sum of all records (SPEC §Balance check, T085).
 - A record counts for a balance by the number in its `rawRef`, never by its booking date. Only booked records count.
 - What cannot be compared is `unknown`, never `equal`. Nothing is guessed from a bank, a balance type or a kind of account.
+- No branch on a bank, an adapter or a route: the profile alone says how to read a balance. A default that an adapter fills in for the
+  import does not count here (SPEC §Balance check on the SB1 route, T187; no code).
 - `compareBalances` is pure: no clock, no store. `checkBalances` only reads: it never calls `commit`.
 - Its sums are exact, and only a named value outside the safe range throws, so the order of the records never decides (SPEC
   §Wrong input). Core `sum` throws on a partial sum.

@@ -467,7 +467,7 @@ export type StoredBalancesResult =
   | ActualUnknown
   | ActualCheckError;
 
-/** Reads the balances and the imported day of one account. Called before its records are read. Only reads. Never rejects. */
+/** Reads the balances and the imported day of one account. Called before its records are read when the two are compared. Only reads. Never rejects. */
 export function readStoredBalances(
   imports: ImportRepository,
   account: AccountConfig,
@@ -510,7 +510,10 @@ Unlike the balance check, one usable balance is enough. For a usable balance `k`
   from before `startDate` counts too: it is not pushed, but it belongs in the starting balance.
 - `difference(k)` is `bank(k) − cleared`.
 
-So the bank's side always covers the same booked records as Actual does, also when the newest usable balance is some days old.
+So the bank's side always covers the same booked records as Actual does, also when the newest usable balance is some days old. The exception
+is a balance from an answer that was not complete (T182, `src/reconcile/SPEC.md` §Which balances are used): it can include items whose
+records come only with a later response, and these are then added once more. As `p` below, such a balance can make a difference `mismatch`
+one import too early. The remedy is the same as there: `accounts[].balance_check_from`.
 
 #### Result
 
@@ -542,6 +545,10 @@ reads `imports.balances` and then `storedImportedTo`, once each, and checks what
 `checkBalances` does (`src/reconcile/SPEC.md` §Reading the stored data, for the checks of a stored balance too). It does not read the
 records. Its codes are `storage` and `stored-invalid`, as there; a missing, malformed or damaged value is one of the two and is never
 repaired or skipped.
+
+A caller that compares the balances with the records, as this command does, calls it before it reads the records of the account ("In the
+push command", step 7). For a caller that compares nothing the order does not matter: `src/planner-baseline` (T173) reads the balance of a
+card only to show it, after all records (`src/planner-baseline/SPEC.md` § Reading).
 
 `checkActualBalance` returns a `stored` that is not `read` as it is. Else it takes the booked ones of `records`, with the number from
 their `rawRef`, and calls `compareWithActual`. A booked record without a booking date, or with a `rawRef` that does not have the form of
@@ -604,6 +611,8 @@ The command names the difference and never the cause. These are for the user of 
 | Seen | Possible cause |
 |---|---|
 | The same difference at every push since the first one | The starting balance is wrong. When it is missing or not cleared, the difference is the whole starting balance. It must be the bank's booked balance at the end of the day before `start_date`, of the type that `balance_type` names, and a debt is negative in Actual whatever `sign` says |
+| The same, and the first import of the account was not complete (T182) | `start_date` is before the first complete window, and items of those days are missing in the store and in Actual (`src/ingest/SPEC.md` § Incomplete answer, What it means for the readers). `start_date` must not be before that window |
+| The same, for an account on the SB1 route (T187) | An item was performed before `start_date` and booked on that day or later. Its record has the day of performance, so it is not pushed, and the bank's booked balance of the evening before does not have it yet. The starting balance must include it (`src/reconcile/SPEC.md` § Balance check on the SB1 route, The comparison after a push) |
 | Positive, the size of one expense | The expense counts twice in Actual: a cleared entry typed in by hand, the extra entry that Actual made for a transfer into an account that is pushed too, or an entry moved to before `start_date` that is also in the starting balance |
 | The size of one entry, with `kept` above 0 in the account's line | `split` or `transfer`: the entry was not updated, so it can have an old amount or be uncleared. `locked`: it differs from the record. `deleted`: it is not in Actual. `duplicate`: it is there more than once |
 | `differences` above 0 in the account's line | A rule in Actual changed the amount or the cleared status of a new entry |
@@ -1086,8 +1095,8 @@ Balance in Actual (T111):
   true it is `unknown, balance-includes-pending`.
 - A balance that includes a credit limit gives the limit as a constant difference, unless the starting balance in Actual includes it too [L].
   The balance check does not see it, because it compares changes only.
-- How far a real bank's list of transactions is behind its balance [?]. By one fetch gives `unconfirmed`; by more gives a `mismatch` that
-  disappears later, as in the balance check [U].
+- How far a real bank's list of transactions is behind its balance [?]. By one fetch gives `unconfirmed`; by more, or by one for different items at
+  two fetches in a row (T187), gives a `mismatch` that disappears later, as in the balance check [L].
 - A lasting `mismatch`, for example from an entry that stays in `kept`, gives exit code 2 at every push until the user of the app corrects it in
   Actual [U].
 - An account that is always `unknown` changes no exit code. Only its line shows it [U].

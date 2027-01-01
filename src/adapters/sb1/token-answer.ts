@@ -29,7 +29,7 @@ export function invalidResponse(detail: InvalidResponse["detail"]): {
   return { ok: false, error: { kind: "invalid-response", detail } };
 }
 
-function isToken(x: unknown): x is string {
+export function isToken(x: unknown): x is string {
   return typeof x === "string" && TOKEN_PATTERN.test(x);
 }
 

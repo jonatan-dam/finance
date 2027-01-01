@@ -1,10 +1,20 @@
 // One bank during a command, and what every command does with it (SPEC.md § Ending sessions, § Status, T074 to T077;
-// for an SB1 bank § The commands for an SB1 bank, T156): load and change its document, end sessions, and write its lines. Each failure is reported here, and noted for the
+// for an SB1 bank § The commands for an SB1 bank, T156, T178): load and change its document, end sessions, and write its lines. Each failure is reported here, and noted for the
 // exit code.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import { createEnableBankingAdapter } from "../adapters/enable-banking/index.js";
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { EbOptions, EnableBankingAdapter, Signer } from "../adapters/enable-banking/index.js";
+// eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
+import { createSb1Login, createSb1Reader } from "../adapters/sb1/index.js";
+// eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
+import type {
+  Sb1Client,
+  Sb1Login,
+  Sb1LoginOptions,
+  Sb1Reader,
+  Sb1ReaderOptions,
+} from "../adapters/sb1/index.js";
 import type { MoneyResult } from "../core/index.js";
 import type { ChangeError } from "./change-document.js";
 import {
@@ -76,29 +86,47 @@ export function fail(run: BankRun, line: string): void {
   run.command.err(line);
 }
 
+/** The injected functions, as an adapter of either route takes them. */
+function adapterDeps(command: CommandRun) {
+  const { io, err } = command;
+  return {
+    http: (req: Parameters<typeof io.http>[0]) => {
+      // Before the call: a request counts as sent once it is given to `http`.
+      command.begun = true;
+      return io.http(req);
+    },
+    now: () => io.now(),
+    sleep: (ms: number) => io.sleep(ms),
+    log: (entry: Parameters<typeof callLine>[0]) => {
+      err(callLine(entry));
+    },
+  };
+}
+
 /** The real adapter on the injected functions. */
-export function createAdapter(
+export const createAdapter = (
   command: CommandRun,
   signer: Signer,
   options: EbOptions,
-): EnableBankingAdapter {
-  const { io, err } = command;
-  return createEnableBankingAdapter(
-    {
-      http: (req) => {
-        // Before the call: a request counts as sent once it is given to `http`.
-        command.begun = true;
-        return io.http(req);
-      },
-      signer,
-      now: () => io.now(),
-      sleep: (ms) => io.sleep(ms),
-      log: (entry) => {
-        err(callLine(entry));
-      },
-    },
-    options,
-  );
+): EnableBankingAdapter => {
+  const { http, now, sleep, log } = adapterDeps(command);
+  return createEnableBankingAdapter({ http, signer, now, sleep, log }, options);
+};
+
+/** The login of an SB1 bank, in the same way. */
+export function createLogin(
+  command: CommandRun,
+  client: Sb1Client,
+  options: Sb1LoginOptions,
+): Sb1Login {
+  const { http, now, log } = adapterDeps(command);
+  return createSb1Login({ http, client, now, log }, options);
+}
+
+/** The reader of an SB1 bank, in the same way. */
+export function createReader(command: CommandRun, options: Sb1ReaderOptions): Sb1Reader {
+  const { http, sleep, log } = adapterDeps(command);
+  return createSb1Reader({ http, sleep, log }, options);
 }
 
 /** Notes that a change was saved, or reports why not. */
@@ -115,6 +143,10 @@ export const change = async (run: BankRun, edit: Edit): Promise<boolean> =>
 /** The same for an SB1 bank. */
 export const changeAccess = async (run: BankRun, edit: AccessEdit): Promise<boolean> =>
   noteChange(run, await run.document.changeAccess(edit));
+
+/** Takes a login that is not linked out of the store, if it is still there; a failure is reported. */
+export const clearLogin = async (run: BankRun, refreshToken: string): Promise<boolean> =>
+  noteChange(run, await run.document.clearUnlinked(refreshToken));
 
 /** Null when the document cannot be read or is of the other route; each is reported once per bank. */
 async function loadAs<Document extends object>(

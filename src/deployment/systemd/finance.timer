@@ -1,0 +1,11 @@
+# Copy this file as it is; it has no placeholders. See src/deployment/SPEC.md.
+[Unit]
+Description=Finance: import, push and check every hour
+
+[Timer]
+OnCalendar=*-*-* *:05:00
+Persistent=true
+Unit=finance.target
+
+[Install]
+WantedBy=timers.target

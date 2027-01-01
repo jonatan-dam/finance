@@ -1,7 +1,7 @@
 // The lines about the balance of a loan (SPEC.md § Show). What is printed without `--show-amounts` is kept apart from the
 // amounts, days, rates and fact ids, so that a line without the option cannot hold one of them.
 import { type Money, rateToPercentString, toDecimalString } from "../core/index.js";
-import type { LoanBalanceComparison, RateStep } from "../loans/index.js";
+import type { LoanBalanceComparison, RateStep, ResolvedRate } from "../loans/index.js";
 import type { Comparison, ReadFailure } from "./balances.js";
 
 export type LoanLines = {
@@ -72,9 +72,14 @@ function missingRateText(error: NoForecast["error"]): string {
   return `, ${"factId" in error ? error.factId : error.prefix}`;
 }
 
-function rateLine(loanId: string, { fromRow, rate, carried }: RateStep): string {
+/** The rate and where it comes from; a fact with its label as it is stored. */
+export function rateText(rate: ResolvedRate): string {
   const source = rate.source === "config" ? "config" : `fact ${rate.factId} [${rate.label}]`;
-  const line = `${loanId}: rate from payment ${String(fromRow)}: ${rateToPercentString(rate.annualRate)} %, ${source}`;
+  return `${rateToPercentString(rate.annualRate)} %, ${source}`;
+}
+
+function rateLine(loanId: string, { fromRow, rate, carried }: RateStep): string {
+  const line = `${loanId}: rate from payment ${String(fromRow)}: ${rateText(rate)}`;
   if (carried === null) return line;
   const fact = "factId" in carried ? `, ${carried.factId}` : "";
   return `${line}, carried on, ${carried.reason}${fact}`;

@@ -12,7 +12,7 @@ bank's consent and links in the form that `src/ingest/SPEC.md` §Schedule takes.
 T070 specifies everything; the code follows in seven tasks, each tested and merged on its own (§Out of scope). It covers
 only banks with `adapter: "enable-banking"`, called "banks" below. Banks with `adapter: "sb1"` are in § Login on the SB1 route at
 the end of this file (T134). T155 builds its first part. From T156 on `status`, `revoke` and `revoke --forget` handle these banks
-too; `give` still refuses them.
+too, and from T178 on `give` does.
 
 ## Public API (TypeScript signatures)
 
@@ -23,7 +23,7 @@ too; `give` still refuses them.
 All exports go through `src/consent-command/index.ts`. T073 builds `readBankConsent`, `aggregatorOptions` and `BankConsent`;
 T074 adds `runConsentCommand` and `ConsentCommandIo`. A name is exported only once it is built. T155 adds `readSb1Consent`,
 `refreshSb1Access`, `sb1LoginOptions` and the types `Sb1Consent`, `Sb1Access`, `Sb1AccessError` and `Sb1AccessDeps`, whose signatures
-are in § Functions for a run.
+are in § Functions for a run. T178 adds `sb1ReaderOptions`, also there.
 
 ```ts
 import type { MoneyResult } from "../core/index.js";
@@ -198,7 +198,8 @@ Details (T077), the steps that each command has:
 Details (T156), for a config with an SB1 bank or a stored document of the other route:
 
 - **Step 3** of `revoke` and `revoke --forget` accepts an SB1 bank too. So it refuses `revoke` only for an id that is not in the
-  config, and `bankIds()` is read only for such an id. `give` still refuses an SB1 bank here. The message is the same for all.
+  config, and `bankIds()` is read only for such an id. The message is the same for all. Until T178 `give` refused an SB1 bank here;
+  from then on it goes on with the steps of § The commands for an SB1 bank, and refuses only an id that is not in the config.
 - **Steps 4 and 5** of `revoke` for an SB1 bank: no facts, and only `store.path_ref` and `store.key_ref`. Step 4 of
   `status --check` is still about the banks on this route only.
 - **Step 7** of `give` and `revoke` refuses a document of the other route that is valid and not empty, with the line in § Stored
@@ -580,6 +581,10 @@ the config file, as in the push command; no other line holds a path (T074).
 | a document that cannot be read | `<bank>: the stored consent cannot be read: <storage or stored-invalid>` |
 | a document of the other route, in `status` or after the start (T156) | `<bank>: what is stored is for the other route; remove it with revoke --forget` |
 | `--check` of an SB1 bank, before its request (T156) | `<bank>: check failed: ` and also `config-missing`, `facts-unreadable`, `fact-unknown <id>`, `fact-invalid <id>` or `bank-key-missing` |
+| `give` for an SB1 bank, no list of accounts (T178) | `<bank>: listing the accounts failed: <kind>` |
+| the same, accounts without an owner (T178) | `<bank>: <n> accounts that this route cannot import, such as credit cards` |
+| the same, a list that is not complete (T178) | `<bank>: the bank reported errors with the list of accounts; an account can be missing` |
+| the same, after an exception with a login that may last (T178) | the line about access that may last, as on `out` |
 
 #### Messages
 
@@ -595,6 +600,7 @@ Refusals of §Start, after `finance consent: `:
 | Facts | `facts: cannot be read`; `fact <id>: <unknown or invalid>` |
 | Credentials | `<bank>: the credentials do not have the right form` |
 | Store | `store: <kind>`; `<bank>: the stored consent cannot be read: <kind>` |
+| Setup of an SB1 bank, `give` (T178) | `<bank>: adapters.sb1 is not set`; `<bank>: bank_key is not set` |
 | Other route (T156) | `<bank>: what is stored is for the other route; remove it with revoke --forget` |
 | Stop, exception | `stopped by a signal`; `unexpected error` |
 
@@ -634,7 +640,8 @@ Details (T077):
 The module imports only the index files of `src/core`, `src/config`, `src/facts`, `src/secret-refs`, `src/store` and
 `src/adapters/enable-banking`, no package, and no `node:` built-in except in the entry file `main.ts`. Only `main.ts` also
 imports the index file of `src/terminal` (T149). The import command (`src/import-command`) may import this module's
-`index.ts` for `readBankConsent` and `aggregatorOptions`. The alert command (`src/alert-command`, not built yet; `src/alerts/SPEC.md` §What runs the alerts) may import it for
+`index.ts` for exactly six names: `readBankConsent`, `aggregatorOptions`, `readSb1Consent`, `refreshSb1Access`, `sb1LoginOptions`
+and `sb1ReaderOptions` (`src/import-command/SPEC.md` § Imports for the SB1 route; the last four since T186). The alert command (`src/alert-command`, not built yet; `src/alerts/SPEC.md` §What runs the alerts) may import it for
 `readBankConsent` only. Nothing else imports it. From T155 on, the module may also import `src/adapters/sb1/index.ts`, for
 § Login on the SB1 route; `main.ts` does not.
 
@@ -731,7 +738,8 @@ load and its save, saves through a second open store.
       `BankConsent`; T074 adds the other two, and its test-writer updates the test. Amended by T078: the entry file `main.ts`
       and its script are the exception (CC31); every other file still meets this. Amended by T155: the exports are exactly these
       five names and the three functions and four types of § Functions for a run, with the signatures there, and
-      `src/adapters/sb1/index.ts` is a seventh index file that every file but `main.ts` may import.
+      `src/adapters/sb1/index.ts` is a seventh index file that every file but `main.ts` may import. Amended by T178: with
+      `sb1ReaderOptions` there are four functions of § Functions for a run, so seven functions and six types in all.
 - [ ] CC21 Every synthetic example below passes as a test in the task that builds it, and every fixture carries
       `"_synthetic": true` where it has a place for it.
 
@@ -767,7 +775,8 @@ built still do not import it.
       facts file that cannot be read, each fact of `aggregatorOptions` and `psd2.consent.max_days` unknown or with a wrong
       form, `consent_days` above the fact, each missing secret, wrong credentials, a wrong store key, a stored document that
       is not valid, and a stop signal that has come by step 8. With two causes, the first one in the order of §Start is
-      reported. No message holds a marker from the arguments, the facts or the secrets.
+      reported. No message holds a marker from the arguments, the facts or the secrets. Amended by T178: this is about aggregator
+      banks; an SB1 bank in the config is no longer refused in step 3 as a bank on another route, and SL11 holds for it.
 - [ ] CC4 A first `give` behaves as in G1: the bodies of `POST /auth` and `POST /sessions` are those of the adapter SPEC, with
       the end from `consent_days`, and the stored document is as shown. Each `state` is the base64url text of its 32 random
       bytes, 43 characters long, and each id is the hex text of its 16. Two runs on two empty stores with different random
@@ -1187,22 +1196,22 @@ Not planned here:
 
 ## Login on the SB1 route
 
-T134 specifies this section. T155 builds the stored access and the refresh, and T156 the commands except `give`. The section covers banks with
+T134 specifies this section. T155 builds the stored access and the refresh, T156 the commands except `give`, and T178 `give`. The section covers banks with
 `adapter: "sb1"`, called "SB1 banks" here; the others are "aggregator banks". The same command connects both. For an aggregator bank
 nothing changes. For an SB1 bank the rules of § Consent command hold where this section says so, with what differs here. The calls to the bank are those of `src/adapters/sb1/SPEC.md` § Login and tokens. The
-decisions are in ADR 0024 (proposed).
+decisions are in ADR 0024.
 
 In short: a login gives a refresh token, which is stored sealed. Each import run gets a new access token with it, which is never stored. After a
 fixed period, or when the bank refuses the refresh token, the user logs in again with `give`.
 
 ### Functions for a run
 
-`src/consent-command/index.ts` also exports these four types and three functions (T155). `Sb1Config` is the type of `adapters.sb1`
-(`src/config/SPEC.md` § SB1 route options, T154).
+`src/consent-command/index.ts` also exports these four types and four functions (T155; `sb1ReaderOptions` T178). `Sb1Config` is the type of
+`adapters.sb1` (`src/config/SPEC.md` § SB1 route options, T154).
 
 ```ts
 import type { BankConfig, Sb1Config } from "../config/index.js";
-import type { Sb1Login, Sb1LoginOptions, Sb1TransportError } from "../adapters/sb1/index.js";
+import type { Sb1Login, Sb1LoginOptions, Sb1ReaderOptions, Sb1TransportError } from "../adapters/sb1/index.js";
 
 /** What is stored for an SB1 bank, as an import run takes it. Holds no token. */
 export type Sb1Consent = {
@@ -1258,6 +1267,12 @@ export function sb1LoginOptions(
   Sb1LoginOptions,
   { readonly kind: "fact-unknown" | "fact-invalid"; readonly id: string } | { readonly kind: "bank-key-missing" }
 >;
+
+/** The options of the reader from facts and config; for every command that asks this route for data. Pure. */
+export function sb1ReaderOptions(
+  facts: FactIndex,
+  config: Sb1Config,
+): MoneyResult<Sb1ReaderOptions, { readonly kind: "fact-unknown" | "fact-invalid"; readonly id: string }>;
 ```
 
 ### Stored document of an SB1 bank
@@ -1354,11 +1369,14 @@ the config allows.
    | `consent-expired` | anything else | the own claim goes | `conflict` |
    | any other error | none | the own claim goes | `refresh-failed` with that error |
 
-   A claim of another process always stays.
+   A claim of another process always stays. When the newest document is a valid one of the other route that is not empty, nothing is saved: after
+   a grant and after `consent-expired` the result is `conflict` at once, and after any other error it is `refresh-failed` with that error. The end of
+   a grant cannot be noted then.
 5. **When the save fails.** After a grant, a change that fails with `storage` or `conflict` is made again after `sleep(1000)`, at most 5 times in
    all, because the only copy of a new refresh token is in memory. After that the result is `not-saved`; `stored-invalid` is returned at once. The
    access token is then not given out. After the other answers a failed change is not made again and does not change the result: the claim runs
-   out by itself.
+   out by itself. So after `consent-expired` the result is that of the row that was judged last, although it was not saved, and `consent-expired`
+   when no document could be judged because none could be read.
 
 - An access token is returned only after step 4 has been saved, also when the refresh token stayed the same.
 - An exception of `now`, `sleep`, `randomBytes` or `login` is passed on, and random bytes of another length count as one. The stored token has
@@ -1389,6 +1407,9 @@ both cases.
 | `storage` | no | a problem of the bank for this run |
 | `stored-invalid` | yes, after `revoke --forget` | a problem of the bank for this run |
 
+For an account that was tried, "the next run" is the run at its next sync time, because the attempt is saved before the token is asked for. After any of these errors no other account
+of the bank is asked for in that run. The outcome that each error gives is in `src/ingest/SPEC.md` § SB1 route, Errors of `access` (T183).
+
 **How an import run uses it** (for the follow-up tasks of ingest and the import command). It reads consent and links with `readSb1Consent`, and
 decides which accounts are due. Only when a request is to be sent does it call `refreshSb1Access`, once, and it goes on with the `consent` of the
 result. It calls it again only when `accessTokenUntil` has passed or the bank refuses the access token. The access token stays in memory. It never
@@ -1414,6 +1435,27 @@ While one of the first eight is unknown, no login and no refresh is possible, an
 - When the fact names a bank parameter and the bank has no `bank_key`, the result is `bank-key-missing`, after all facts have been read.
 - `requestTimeoutMs` is `request_timeout_ms` of the config, which `loadConfig` has checked.
 
+### Options of the reader
+
+`sb1ReaderOptions` (T178) reads these facts in this order and reports the first one that fails, with its id only. "Unknown" and "invalid" are as for
+`sb1LoginOptions`. The ids start with `sb1.personal_client.`, and each has the unit `text`; another unit gives `fact-invalid`. The value "unknown" is
+looked at before the unit.
+
+| Option | Fact | Form |
+|---|---|---|
+| `baseUrl` | `api.base_url` [V] | the form of `baseUrl` in `src/adapters/sb1/SPEC.md` § Facts and options of the reader |
+| `accept` | `api.accept_header` [V] | the form of `accept` there |
+| `accountsRequest`, `transactionsRequest` | `api.accounts_request`, `api.transactions_request` [V] | the forms of the two requests there |
+| `rowLimit` | `api.row_limit` [?] | `^[1-9][0-9]{0,8}$` |
+| `accountKeyStable` | `api.account_id_stable` [?] | true only for the text `yes`; everything else, also a missing fact and another unit, gives false and is never an error |
+
+- `maxRetries`, `retryBackoffMs` and `requestTimeoutMs` are `max_retries`, `retry_backoff_ms` and `request_timeout_ms` of the config, which `loadConfig`
+  has checked. `max_pages` is not used.
+- The function does not throw for an index from `loadFacts` or `parseFacts`. Options that it gives are accepted by `createSb1Reader`: a text that the
+  reader would refuse gives `fact-invalid`, also one with a percent-encoded dot segment.
+- Nothing can be fetched while the row limit is unknown, although the list of accounts does not use it: a reader is made with all its options, and
+  a login that no import could use would only give a token that lies in the store.
+
 ### Details of the stored access (T155)
 
 They settle what the four sections above leave open. No rule there changes.
@@ -1436,8 +1478,9 @@ They settle what the four sections above leave open. No rule there changes.
 - When `login.refreshTokens` throws, the promise rejects and step 4 is not done: the claim stays until it has run out.
 - An exception from `consents` counts as `storage`, as in "Details of a change" of § Stored document. So a wrong `bankId` gives `storage` here, while
   the two functions that read reject.
-- The word `conflict` has two meanings in steps 4 and 5. As the result in the table of step 4 it comes from a change that **was** saved, and nothing is
-  made again. As the error of a change it means three times a `revision-conflict`, and after a grant the change is made again as step 5 says. Each
+- The word `conflict` has two meanings in steps 4 and 5. As the result in the table of step 4 it comes from a change that **was** saved, or after
+  `consent-expired` from one that was only judged (step 5), and nothing is made again. The same holds for the document of the other route, for which
+  nothing is saved. As the error of a change it means three times a `revision-conflict`, and after a grant the change is made again as step 5 says. Each
   time, the conditions of step 4 are judged on the document that is newest then, with the same grant, claim and new id.
 - When the change of the second row of step 4 cannot be saved in 5 tries, the result is `not-saved` too.
 - A grant whose end is not after `now` is saved and its access token is returned like any other. The next call then gives `consent-expired`.
@@ -1461,13 +1504,13 @@ client id and secret come from `createClient` with the text of the bank's `crede
 
 | Command | Steps | What differs for an SB1 bank |
 |---|---|---|
-| `give` | 1 to 8 | step 3: at least one configured account, `adapters.sb1` is there (else `<bank>: adapters.sb1 is not set`), and its `redirect_url` has no parameter `state`, `code` or `error`; no `checkBank`. Step 4: `loadFacts` and `sb1LoginOptions`; `bank-key-missing` gives `<bank>: bank_key is not set`; no consent length. Step 5: `createClient` |
+| `give` | 1 to 8 | step 3: at least one configured account, `adapters.sb1` is there (else `<bank>: adapters.sb1 is not set`), and its `redirect_url` has no parameter `state`, `code` or `error`; no `checkBank`. Step 4: `loadFacts`, `sb1LoginOptions` and then `sb1ReaderOptions` (T178); `bank-key-missing` gives `<bank>: bank_key is not set`; no consent length. Step 5: `createClient` |
 | `status`, `status --check` | as now | an SB1 bank adds no step and no refusal: what it needs is read just before its request |
 | `revoke` | 1, 2, 3, 5, 6, 7, 8 | no facts and no credentials, because nothing is sent. Step 5 reads only the store path and key |
 | `revoke --forget` | as now | an SB1 bank is a configured bank |
 
-**`give`** has the steps of § Give and renew, with these differences. The accounts come from the adapter's list of accounts, which is specified
-(`src/adapters/sb1/SPEC.md` § Fetching, T160) and not built yet, so this command is built after that part.
+**`give`** (T178) has the steps of § Give and renew, with these differences. The accounts come from `listAccounts` of the adapter
+(`src/adapters/sb1/SPEC.md` § Fetching). § Details of give says the rest.
 
 1. *Start, address and paste.* `loginUrl` makes the address; no request is sent. The rules for the address and the paste are unchanged, with
    `adapters.sb1.redirect_url`. The redirect has the parameters `code` and `state` after an approval [L]; that it has `error` after a refusal is [?]
@@ -1488,6 +1531,9 @@ client id and secret come from `createClient` with the text of the bank's `crede
    are the same). A refresh in between changes neither, so it does not disturb a renewal.
 7. *Clean up.* When step 6 did not succeed, one change clears `unlinked` if it still holds this refresh token. Nothing is sent, and there is no
    check after a renewal. The summary follows.
+
+The end of a login in `unlinked` needs no line of its own: step 4 saves it in `mayBeOpen` in the same change, and only step 6 takes it out. So
+`status`, `revoke` and `revoke --forget` have it in their line about access that may last, also after a crash during the linking.
 
 **`status`** shows an SB1 bank in config order between the others, with the same lines: `usable until`, `expired on` or `no consent`, and each
 account. When `mayBeOpen` has an entry after `now`, the last line is `<bank>: access that the app no longer uses may last until <time>; end it at the
@@ -1519,8 +1565,8 @@ At the bank, the user ends the access by deleting the client in the developer po
 `docs/runbooks/sb1-personal-client.md`).
 
 **Output.** Every line of § Output and § Messages can also be about an SB1 bank, except those about sessions. New on `out`: the line about access that may
-last, and `checked, active after …`. New on `err`: `listing the accounts failed: <kind>`, the new texts after `check failed: `, `adapters.sb1 is not set`,
-`bank_key is not set`, and the line about the other route. The rules of § Exit codes hold; a saved claim counts as a change.
+last, and `checked, active after …`. New on `err`: `listing the accounts failed: <kind>`, the lines about accounts that this route cannot import and
+about a list with errors (T178), the new texts after `check failed: `, `adapters.sb1 is not set`, `bank_key is not set`, and the line about the other route. The rules of § Exit codes hold; a saved claim counts as a change.
 
 ### Details of status and revoke (T156)
 
@@ -1567,11 +1613,73 @@ They settle what § The commands for an SB1 bank leaves open for `status`, `stat
 
 **`revoke --forget`** takes the kind, the count and the end in its lines from the document that was replaced, not from the one at the start.
 
+### Details of give (T178)
+
+They settle what § The commands for an SB1 bank leaves open for `give`. The numbers are those of its steps there.
+
+**Start**
+
+- Step 3 checks in this order: the bank is in the config; it has a configured account; `adapters.sb1` is there; the parameters of its `redirect_url`.
+- Step 4 reads the facts file once. The options of the login come first, then `bank-key-missing`, then the options of the reader. A failing fact gives
+  `fact <id>: <unknown or invalid>`. So a fact that is unknown stops the command before an address is printed, and the run uses these options to its end.
+- `now()` is read once in step 4. It only decides whether the earlier access is still usable, for the line of "Telling the user".
+- Step 7 reads `current` with its links. Nothing in a valid document of this route refuses `give`, also not a claim or an `unlinked` that is left over.
+
+**Before the exchange** (steps 1 and 2)
+
+- The address of `loginUrl` is checked like that of the aggregator. One that breaks the rules gives `start failed: invalid-response`.
+- `now()` is read once for the note, just before its change, and each try of the change adds the same instant.
+- The stop signal is handled as in § Give and renew: before and after each question, and before and after the change of step 2. The line is
+  `stopped before the exchange`, and a note that was saved is removed.
+- When the attempt ends here, no login exists. Step 7 changes nothing, the summary follows, and the exit code is 2.
+
+**Exchange and save** (steps 3 and 4)
+
+- A kind that cannot come from an exchange (`consent-expired`) counts as `invalid-response` "shape": the note stays.
+- When the note stays, the line about access that may last comes once, on `out` in the summary, with the end of the note.
+- Once the exchange has begun, a stop signal is read again only after the change of step 4. When it is true then, the list of accounts is not asked for:
+  `not linked: stopped`, and step 7 follows.
+
+**The list of accounts** (step 5)
+
+- `listAccounts` is called once; the adapter repeats its `GET` by its own rules. `access-refused` is reported like any other error, without a refresh.
+- Before the first question, and before `not linked: nothing-to-link`, these lines are written on `err`, in this order and each only when it applies.
+  None of them changes the exit code:
+  1. `<bank>: <n> accounts in another currency`: accounts of the list whose `currency` is not NOK, null included;
+  2. `<bank>: <n> accounts without an id`: `accountsWithoutKey`;
+  3. `<bank>: <n> accounts that this route cannot import, such as credit cards`: `accountsWithoutOwner`. An ordinary account that the bank
+     lists without an owner is counted here too;
+  4. `<bank>: the bank reported errors with the list of accounts; an account can be missing`: `incomplete` is true.
+- The number in a prompt is the place in `accounts`, so an account that the adapter only counts leaves no gap.
+- **An account that is missing from the list**, whether `incomplete` is true or not, cannot be linked. When it is linked in the earlier access and still
+  configured, the overview has `changed: <account id> is not linked any more`, and only `yes` saves. Without an earlier link it is under `not linked: …`. To
+  keep the links in use, the user stops the command or skips every account, and tries again later. The app never takes over a link of the earlier
+  access: its account key belongs to an account that the new login did not show.
+- The suggestions and the rules of "Details of a changed link" use the `matchKey` of the list and of the earlier links, as for the aggregator. The
+  adapter gives either every account a match key, equal to its account key, or none.
+
+**Use and clean up** (steps 6 and 7)
+
+- The new id is asked for once, before the change. The end of the earlier access is that of the newest `current`.
+- "The same links" means the same entries in the same order, each with the same account id, account key and match key.
+- A login whose end has passed during the linking was dropped from `unlinked`, which gives `conflict`.
+- Step 7 makes a change only when that of step 4 was saved. When the newest document does not hold this refresh token in `unlinked`, or is of the other route,
+  nothing is saved and no line is written. A change that fails gives `not saved: <kind>`.
+- The entry of step 4 in `mayBeOpen` stays when step 6 did not succeed, so the summary says until when the new login may last.
+
+**Summary and exit code**
+
+- The document is loaded again. The lines of `status` follow, and when step 6 did not succeed `the consent that imports use was not changed` on `err`.
+- The exit code is 0 when step 6 was saved and the document could then be read. The line about access that may last does not change it.
+- An exception before the first saved change or request gives `unexpected error` and 1, a later one 2; loadings and questions do not count. No summary follows it.
+  When an entry of this run may still be in `mayBeOpen`, that of the note or of step 4, the line about access that may last is written on `err` with its
+  instant. When step 4 was saved, step 6 was not and step 7 has not begun, step 7 is then tried once.
+
 ### Acceptance criteria of this section
 
 Tests use a store in a temporary directory, synthetic facts, a fixed clock, a fake `ask`, and the real adapter on a fake `HttpClient` that plays the bank.
 Every token is invented. No test sends a request outside the machine. SL1 to SL6 are for the first code task, SL7 to SL9 and SL13 for the second (T156),
-SL10 and SL11 for the third; SL12 holds for each. T156 also has CC15 to CC18, CC29 and CC30 as amended. Its tests write each `StoredAccess` through the
+SL10, SL11 and SL14 to SL16 for the third (T178); SL12 holds for each. T178 also has CC1 and CC2 as amended. T156 also has CC15 to CC18, CC29 and CC30 as amended. Its tests write each `StoredAccess` through the
 store, because no command can save one yet. The first code task is T155. It also has CC1, CC13 and CC23 as amended, and CC21 for V1 to V6, P1 to P9 and F1 to F15.
 In its tests, what a command would save (F11, F14 and F15 among them) is saved through the store, because no command handles this route yet.
 
@@ -1599,10 +1707,12 @@ In its tests, what a command would save (F11, F14 and F15 among them) is saved t
       request, and its credentials are not read.
 - [ ] SL9 **Revoke and forget.** R6 to R11 give the stated lines, exit codes and documents, and send no request, also when the facts file and the credentials
       are missing. When the change of `revoke` fails, `readSb1Consent` still gives the consent, and the exit code is 2.
-- [ ] SL10 **Login.** W1 to W3 give the stated requests, lines and documents. The rules of § Give and renew for the address, the three pastes and the
-      questions hold. When the list of accounts is asked for, `unlinked` already holds the refresh token. A refresh by another process during the linking of W2
-      gives no `conflict`, and the new login is used.
-- [ ] SL11 **Login that does not succeed.** Each refusal in the table of **Start** gives 1, no request and no change. W4 to W8 give the stated result. After a
+- [ ] SL10 **Login.** W1 to W3, W9, W10, W12 and W15 give the stated requests, lines and documents. The rules of § Give and renew for the address, the three
+      pastes and the questions hold. When the code is exchanged, `mayBeOpen` already holds the note, and when the list of accounts is asked for, `unlinked`
+      already holds the refresh token and `mayBeOpen` its end. A refresh by another process during the linking of W2 gives no `conflict`, and the new login is
+      used (W15). The exchange has the code of the paste and the configured `redirect_url`.
+- [ ] SL11 **Login that does not succeed.** Each refusal in the table of **Start** gives 1, no request and no change; with two causes, the first one in the
+      order of § Details of give is reported. W4 to W8, W11, W13, W14, W16 and W17 give the stated result. After a
       failed list of accounts, a failed save in step 4 or 6, and a stop at each question, `current` is unchanged, `unlinked` is null unless its own change
       failed, and the exit code is 2. A `revoke`, a `revoke --forget` or another `give` that is saved during the linking gives `not saved: conflict`, and what
       it saved stays.
@@ -1614,24 +1724,36 @@ In its tests, what a command would save (F11, F14 and F15 among them) is saved t
       gives the access token and `readSb1Consent` the account keys. The stored files are checked after each of F1 to F15.
       For T156 it is about every line of the runs of T1 to T17 and R6 to R19, and the stored files after each. The markers are then the tokens, the client
       id and secret, the claim, account keys, match keys and texts from the bank. T156 adds no name to the index file.
+      For T178 it is about every line of the runs of W1 to W17, R20 and R21, and the stored files after each, with all the markers of the first sentence.
+      Names and number ends then occur only in prompts. T178 adds `sb1ReaderOptions` to the index file and no other name.
 - [ ] SL13 **Status and revoke, details (T156).** T11 to T17 and R12 to R19 give the stated lines, requests, documents and exit codes. The other-route line
       of T9 comes with `status --check` too, without a request and without reading `credentials_ref`. `config-missing`, `facts-unreadable`,
       `fact-unknown <id>`, `fact-invalid <id>`, `bank-key-missing`, the kind of a secret's error and `invalid-credentials` each give their `check failed`
-      line, and with several causes only the first in the order of step 5. `give` refuses an SB1 bank in the config with the message of step 3 of § Start, no
-      request and no change. When `http` throws during the refresh, the result is `unexpected error` and 2, and the claim is still stored. When
+      line, and with several causes only the first in the order of step 5. Until T178 `give` refuses an SB1 bank in the config with the message of step 3 of
+      § Start, no request and no change. When `http` throws during the refresh, the result is `unexpected error` and 2, and the claim is still stored. When
       `randomBytes` throws and the run has sent and saved nothing, it is `unexpected error` and 1, and the document is unchanged.
+- [ ] SL14 **Options of the reader (T178).** `sb1ReaderOptions` gives Q1 to Q8. For each of the first five facts, "unknown" and a missing fact give
+      `fact-unknown` and a wrong unit gives `fact-invalid`, each with the full id. With two failing facts the first in the order of the table is reported. No
+      error holds a part of a value. For any texts in the facts the function does not throw, and `createSb1Reader` accepts the options that it gives.
+- [ ] SL15 **Give, details (T178).** For each error of the exchange the note is removed or stays as step 3 says. A stop signal before the exchange sends no
+      request and leaves no note; one that comes during the exchange gives `not linked: stopped`, no `GET`, `unlinked` null and exit code 2. `http` that throws
+      during the exchange, or during the request for the list, gives `unexpected error`, the line about access that may last on `err`, exit code 2 and
+      `unlinked` null. `randomBytes` that throws for `state` gives `unexpected error` and 1, without a change. `y` does not save the overview of W10, and `yes`
+      does. When another process has replaced `unlinked`, step 7 saves nothing. R20 and R21 give the stated lines and documents.
+- [ ] SL16 **Refresh, two results (T178).** F16 to F18 give the stated result and document. This needs no change of the code.
 
 ### Invariants of this section
 
 The § Invariants above are about aggregator banks. For SB1 banks these hold, as property tests over sequences of refreshes and commands of two processes that
 take turns at every read, save and request, with a fake bank that replaces the refresh token or not, and any one request or save that fails. T155 tests all but the
 one about `status`, `revoke` and `revoke --forget`: its sequences have refreshes, and documents that the test saves as a `give` or a `revoke` would. The later code
-tasks add their commands: T156 adds `status`, `status --check`, `revoke` and `revoke --forget`, and its test still saves what a `give` would.
+tasks add their commands: T156 adds `status`, `status --check`, `revoke` and `revoke --forget`, and its test still saves what a `give` would. T178 adds the
+command `give`, with generated answers and lists of accounts, a stop or an exception at any point, and a process that ends after any one request or save.
 
 - **No older token.** A stored refresh token is replaced only by the one received for it, by null after the bank refused it, or by a `give`. When no answer is
   lost, no save fails and no claim runs out, the stored token is the newest one that the bank gave for this login.
 - An access token is returned only when the refresh token that goes with it is in the store. No stored document holds an access token.
-- While a claim counts, no other process sends a refresh for that bank. `refreshSb1Access` sends at most one request.
+- While a claim counts, and until a `give` or `revoke` clears it, no other process sends a refresh for that bank. `refreshSb1Access` sends at most one request.
 - With `refreshRollsForward` false, `validUntil` is never later than the last login plus `refreshTokenDays`.
 - At a refresh the `id` changes exactly when `validUntil` becomes later than the stored one. No id occurs for two logins.
 - For every document, `readBankConsent` and `readSb1Consent` agree on `consent`, except that the second gives null for a document of an aggregator bank.
@@ -1639,6 +1761,12 @@ tasks add their commands: T156 adds `status`, `status --check`, `revoke` and `re
 - After a `revoke` or `revoke --forget` of an SB1 bank with exit code 0, and until the next login, its stored document holds no refresh token (T156).
 - No function or command changes the document of another bank, or one of the other route that is not empty, except `revoke --forget`.
 - The only requests for an SB1 bank are the `POST` to the token address and the `GET` for the list of accounts. No transfer or payment address is asked for.
+- **No login without a word** (T178). With `refreshRollsForward` false, for each login that the fake bank gave tokens for and whose refresh token it has not
+  refused: while its counted end is after `now`, that end is the one of `current`, or it is not after the latest entry of `mayBeOpen`. The only exception is
+  a login that `revoke --forget` removed from the document.
+- For an SB1 bank, `give` sends at most one `POST`, and only after its note was saved. `links` changes only in step 6 of `give`, in `revoke` and by `--forget`.
+- After a `give` that ended by itself and whose saves did not fail, `unlinked` does not hold its refresh token. Exit code 1 means no request and no change.
+- A `give` with exit code 2 has not changed `current`, unless only the reading of the document after step 6 failed or an exception came after it.
 
 ### Synthetic examples of this section
 
@@ -1683,6 +1811,21 @@ Options. The setup has the facts `authorize_url` `https://login.example/authoriz
 | P8 | `grant_refused_codes` is `a a` | `fact-invalid`, `sb1.personal_client.api.grant_refused_codes` |
 | P9 | `refresh_token_lifetime` is `0`, or `20` with the unit `minutes` | `fact-invalid`, `sb1.personal_client.refresh_token_lifetime` |
 
+Options of the reader (T178). The setup has the facts `base_url` `https://api.example`, `accept_header` `application/json`, `accounts_request`
+`/syn/accounts?all=true`, `transactions_request` `/syn/transactions?account={account}&from={from}&to={to}`, `row_limit` `3` and `account_id_stable`
+"unknown", all with the unit `text`. In the config `max_retries` is 2, `retry_backoff_ms` 1000 and `request_timeout_ms` 10000:
+
+| # | Change | Result |
+|---|---|---|
+| Q1 | none | the five values of the facts with `rowLimit` 3 as a number, `accountKeyStable` false, 2, 1000, 10000 |
+| Q2 | `account_id_stable` is `yes` | as Q1 with true |
+| Q3 | `account_id_stable` is `perhaps`, or is missing, or has the unit `days` | as Q1 |
+| Q4 | `base_url` is `https://api.example/` | `fact-invalid`, `sb1.personal_client.api.base_url` |
+| Q5 | `row_limit` is "unknown" | `fact-unknown`, `sb1.personal_client.api.row_limit` |
+| Q6 | `row_limit` is `0`, `03` or `1.5` | `fact-invalid`, `sb1.personal_client.api.row_limit` |
+| Q7 | `transactions_request` has no `{to}`, and `accept_header` is "unknown" | `fact-unknown`, `sb1.personal_client.api.accept_header` |
+| Q8 | `accounts_request` is `/syn/../x` or `/syn/%2e%2e/x` | `fact-invalid`, `sb1.personal_client.api.accounts_request` |
+
 Refresh. The store holds `A`, the clock stands at `2026-03-11T10:00:00Z`, the call has `ID`, and the answer is `NEW` unless stated. The claim then ends at
 `2026-03-11T10:11:00.000Z`:
 
@@ -1703,6 +1846,9 @@ Refresh. The store holds `A`, the clock stands at `2026-03-11T10:00:00Z`, the ca
 | F13 | two calls at the same time | one as F1, the other `busy`; one request | `A` with `RT-2` |
 | F14 | the answer comes when the claim has run out and another process has saved `RT-3` for `RT-1` with the same end | `conflict` | `A` with `RT-3`, and `mayBeOpen` with `2026-03-21T10:00:00.000Z` |
 | F15 | the answer comes when the claim has run out and another process has sent `RT-1` and was refused | `AT-2`; a new id until 2026-03-21T10:00:00Z | `A` with `RT-2` and that id |
+| F16 (T178) | during the request another process saves `D`; the answer is `NEW` / that of F4 / 503 | `conflict` / `conflict` / `refresh-failed`, `server-error` 503; no `sleep` | `D` |
+| F17 (T178) | the answer of F4; every save after that of the claim fails / every load after it fails too | `consent-expired` for both | `A` with the claim |
+| F18 (T178) | the answer of F4; during the request another process saves the document of R6, and every save after that fails | `conflict` | the document of R6 |
 
 Commands without a login. The clock stands at `2026-03-11T10:00:00Z` and the store holds `A` unless stated. `LINKED` is `bank-a: acc-001 linked` and
 `bank-a: acc-002 linked`, `NOT` the same with `not linked`, and `LASTS` is `bank-a: access that the app no longer uses may last until 2026-03-21 11:00; end it
@@ -1748,30 +1894,66 @@ of T8, and `E` is the empty `StoredAccess`: `route`, three times null, and `mayB
 | R18 | `revoke --forget bank-x`; the store holds `A` for it, and it is not in the config | `bank-x: removed from the store`, `LASTS` for `bank-x`; stored as in R14 | none | 0 |
 | R19 | `give bank-b` as in G1, with its clock; the store holds `E` for it with revision 1 | as G1 | as G1 | 0 |
 
-Logins. The fake bank answers an exchange with an access token and `RT-9`, and lists account 1 (`K-1`, match key `m1`) and account 2 (`K-2`, no match key), both
-in NOK. `good` is a paste with the right `state` and a code. W1 and W4 to W6 are on `2026-03-01T10:00:00Z` with an empty store, the others on
-`2026-03-11T10:00:00Z` with `A` unless stated. The lines with the address are left out:
+A login that was left over (T178). The store holds `A` with `unlinked` `{"refreshToken": "RT-8", "validUntil": "2026-03-30T10:00:00.000Z"}` and `mayBeOpen`
+`["2026-03-30T10:00:00.000Z"]`, as after a crash during the linking. `LASTS-30` is `LASTS` with `2026-03-30 12:00`:
+
+| # | Command | Lines and stored document | Requests | Exit |
+|---|---|---|---|---|
+| R20 | `revoke bank-a` | `bank-a: no consent`, `NOT`, `LASTS-30`; stored: `E` with `mayBeOpen` `["2026-03-30T10:00:00.000Z", "2026-03-21T10:00:00.000Z"]` | none | 0 |
+| R21 | `revoke --forget bank-a` | `bank-a: removed from the store`, `LASTS-30`; stored as in R9 | none | 0 |
+
+Logins (T178). The facts and the config are those of the two examples of options above, so the adapter gives no match key unless `account_id_stable` is `yes`. The
+fake bank answers an exchange with `{"access_token":"AT-9","token_type":"Bearer","refresh_token":"RT-9"}`, and the list of accounts with `LIST`:
+
+```json
+{ "accounts": [
+  { "key": "K-1", "name": "Example Current", "accountNumber": "00000001111", "owner": {}, "currencyCode": "NOK" },
+  { "key": "K-2", "name": "Example Savings", "accountNumber": "00000002222", "owner": {}, "currencyCode": "NOK" } ] }
+```
+
+`B` is `A` with both match keys null, and `K` is `A` with the match keys `K-1` and `K-2`. `good` is a paste with the right `state` and a code. W1, W4 to W6, W12,
+W13 and W16 are on `2026-03-01T10:00:00Z` with an empty store, the others on `2026-03-11T10:00:00Z` with `B`, each unless stated. The lines with the address and
+those of the adapter's log are left out. Every example with exit code 2 also has `bank-a: the consent that imports use was not changed` on `err`:
 
 | # | Situation | Answers | Requests | Result |
 |---|---|---|---|---|
-| W1 first login | `give bank-a` | `good`, `1`, `1`, `y` | `POST` token, `GET` accounts | exit 0; the lines of T1; stored: `A` with `RT-9` and an id of its own |
-| W2 renewal | `give bank-a` | `good`, empty, `1`, `y` | as W1 | exit 0; first `bank-a: approving can end the consent in use at once; finish the renewal to keep imports going`; at the end `bank-a: usable until 2026-03-31 12:00`, `LINKED`, `LASTS`; stored: `A` with `RT-9`, a new id, the end `2026-03-31T10:00:00.000Z` and `mayBeOpen` `["2026-03-21T10:00:00.000Z"]` |
-| W3 stop while linking | as W2 | `good`, null | as W1 | exit 2; `not linked: stopped`; the lines of T1, then `LASTS` with `2026-03-31 12:00`; stored: `A` with `mayBeOpen` `["2026-03-31T10:00:00.000Z"]` |
+| W1 first login | `give bank-a` | `good`, `1`, `1`, `y` | `POST` token, `GET` accounts | exit 0; the lines of T1; stored: `B` with `RT-9` and an id of its own |
+| W2 renewal | `give bank-a` | `good`, `1`, `1`, `y` | as W1 | exit 0; first `bank-a: approving can end the consent in use at once; finish the renewal to keep imports going`; at the end `bank-a: usable until 2026-03-31 12:00`, `LINKED`, `LASTS`; stored: `B` with `RT-9`, a new id, the end `2026-03-31T10:00:00.000Z` and `mayBeOpen` `["2026-03-21T10:00:00.000Z"]` |
+| W3 stop while linking | as W2 | `good`, null | as W1 | exit 2; `not linked: stopped`; the lines of T1, then `LASTS` with `2026-03-31 12:00`; stored: `B` with `mayBeOpen` `["2026-03-31T10:00:00.000Z"]` |
 | W4 code refused | 400 `{"error":"invalid_grant"}` | `good` | `POST` token | exit 2; `exchange failed: code-refused`; the document is empty |
 | W5 time-out | no answer to the exchange | `good` | `POST` token | exit 2; `exchange failed: network`; `LASTS` with `2026-03-22 11:00`; `mayBeOpen` is `["2026-03-22T10:00:00.000Z"]` |
 | W6 no list | the list of accounts gives 503 at every attempt | `good` | `POST` token, `GET` accounts with the adapter's retries | exit 2; `listing the accounts failed: server-error 503`; `current` and `unlinked` are null; `mayBeOpen` is `["2026-03-21T10:00:00.000Z"]` |
 | W7 other route | the store holds `D` for `bank-a` | none | none | exit 1; the line of T8; nothing changes |
 | W8 revoked meanwhile | `revoke bank-a` is saved at the last question of W2 | as W2 | as W1 | exit 2; `not saved: conflict`; `current` and `unlinked` are null; `mayBeOpen` has the ends of both logins |
+| W9 keys that stay the same | as W2 with `K`; `account_id_stable` is `yes` | `good`, empty, empty, `y` | as W1 | exit 0; the questions suggest `acc-001` and then `acc-002`; the lines of W2; stored: `K` with the changes of W2 |
+| W10 list with errors | as W2; the list has only the entry of `K-1`, and `"errors": ["E"]` | `good`, `1`, `yes` | as W1 | exit 0; on `err` `bank-a: the bank reported errors with the list of accounts; an account can be missing`; the overview is below; at the end `bank-a: usable until 2026-03-31 12:00`, `bank-a: acc-001 linked`, `bank-a: acc-002 not linked`, `LASTS`; stored: as W2 with only the link of `acc-001` |
+| W11 the same, stopped | as W10 | `good`, `1`, null | as W1 | exit 2; the line of W10, `not linked: stopped`; the rest as W3 |
+| W12 accounts left out | `LIST` with `K-2` in `EUR`, and with the entries `{"key":"K-3","currencyCode":"NOK"}` and `{"key":42,"owner":{}}` | `good`, `1`, `y` | as W1 | exit 0; on `err`, in this order, `bank-a: 1 accounts in another currency`, `bank-a: 1 accounts without an id`, `bank-a: 1 accounts that this route cannot import, such as credit cards`; `bank-a: usable until 2026-03-21 11:00`, `bank-a: acc-001 linked`, `bank-a: acc-002 not linked`; stored: as W1 with only the link of `acc-001` |
+| W13 nothing to link | the list has only the entry of `K-3` in W12 | `good` | as W1 | exit 2; the third line of W12, `not linked: nothing-to-link`; `bank-a: no consent`, `NOT`, `LASTS`; `mayBeOpen` is `["2026-03-21T10:00:00.000Z"]`, the rest of the document is empty |
+| W14 a fact of the reader | `row_limit` is "unknown" | none | none | exit 1; only `fact sb1.personal_client.api.row_limit: unknown`; no address; nothing changes |
+| W15 refreshed meanwhile | at the last question of W2 another process does a refresh with the answer `NEW` | as W2 | as W1, and the `POST` of the other process | as W2 |
+| W16 login not saved | every save after that of the note fails with `storage` | `good` | `POST` token | exit 2; `not saved: storage`; `bank-a: no consent`, `NOT`, `LASTS` with `2026-03-22 11:00`; stored as in W5 |
+| W17 empty list with errors | as W2; the list is `{"accounts":[],"errors":"E"}` | `good` | as W1 | exit 2; the line of W10 on `err`, then `not linked: nothing-to-link`; the rest as W3 |
+
+The overview of W10 (the space at the end of the last line is not shown here):
+
+```text
+account 1: Example Current …1111 -> acc-001
+not linked: acc-002
+changed: acc-002 is not linked any more
+yes saves, n starts again:
+```
 
 ### Config options of this section
 
-No option of its own. The table names what it reads; `src/config/SPEC.md` § SB1 route options (T154) has the type and default of the first three.
+No option of its own. The table names what it reads; `src/config/SPEC.md` § SB1 route options (T154) has the type and default of the first four rows.
 `accounts[]`, `sync.timezone` and `store` are read as before.
 
 | Option | Use here | Synthetic example |
 |---|---|---|
 | `adapters.sb1.redirect_url` | the page the bank sends the user back to; it need not exist | `"https://app.example/consent/callback"` |
 | `adapters.sb1.request_timeout_ms` | time limit of one request | `10000` |
+| `adapters.sb1.max_retries`, `adapters.sb1.retry_backoff_ms` (T178) | how often the `GET` for the list of accounts is sent again, and the wait before it | `2`, `1000` |
 | `banks[].bank_key` | names the bank within the group, when the login needs it | `"bank-x"` |
 | `banks[].credentials_ref` (existing) | the secret with the client id and the client secret; the app only reads it | `"secret:bank-a"` |
 | `alerts.consent_warn_days` (existing) | the alerts use it for this route too | `[14, 3]` |
@@ -1791,7 +1973,10 @@ changes. Until its task is merged, each command keeps its present behaviour for 
 | Status and revoke (T156) | § Invariants, "The new commands never send a `POST`" and "`current` changes only in …": then for aggregator banks only | `give.properties.test.ts`, when its config has an SB1 bank |
 | Status and revoke (T156) | S1 to S6, R1 to R5 and E3 to E7: their lines leave out the SB1 banks of the config | `world` and the lists of forms in `tests/helpers/consent-give.ts`, and `configure` in `tests/helpers/consent-entry.ts`, as below the table; through them `entry.start.test.ts` and `entry.signals.test.ts`, only when they need it |
 | Status and revoke (T156) | none: `give` still refuses an SB1 bank | `give.refusals.test.ts`: only the config of the case `bank-a` in the list of refused banks, and of the two cases in which `bank-b` has no account. They need an SB1 bank in the config; what they expect does not change |
-| Give | § Start, steps 3 to 5; § Output; § Messages; CC2 ("on another route") | `give.refusals.test.ts` (`bank-a` in the list of refused banks), `give.output.test.ts`, and the lists of forms in `tests/helpers/consent-give.ts` |
+| Give (T178) | § Purpose; § Start, steps 3 to 5; § Output; § Messages; CC2 ("on another route"); SL13 (`give` refuses an SB1 bank) | `give.refusals.test.ts`: only `bank-a` leaves the list of refused banks. `sb1-commands.test.ts`: only the block "SL13 give for an SB1 bank" goes. `give.output.test.ts`, only when the lists of forms need it |
+| Give (T178) | § Public API and CC1: one more function | `consent-command.exports.test.ts`: only the two lists of exports and the names of their tests |
+| Give (T178) | § Invariants of this section: `give` joins the sequences | `sb1-commands.properties.test.ts`: its `give` runs the command instead of saving a document, or a new file does so and this one stays as it is |
+| Give (T178) | the new lines; the fake bank | `tests/helpers/consent-give.ts`: the lists of forms, the forms that a run of `give` may have for an SB1 bank, and what the checks of every run know of a `StoredAccess`; `tests/helpers/consent-sb1-commands.ts`: the answers to the exchange and to the `GET`. No check gets weaker for the other tests |
 
 **The config of the consent tests** (T156). `setUp` and `writeConfig` in `tests/helpers/consent-give.ts` also serve the tests of the import, check and loan
 commands, and some of those need `bank-a` or its account `acc-001`. So what these two functions write does not change. Recommended: `world` and `configure`,
@@ -1807,23 +1992,24 @@ Follow-up tasks, in the order in which they must be built. Those marked (adapter
 - Follow-up task: Consent command: stored access and refresh for the SB1 route (T155). SL1 to SL6 and SL12. No command changes.
 - Follow-up task: Consent command: status and revoke for the SB1 route (T156). SL7 to SL9, SL12 and SL13.
 - Follow-up task: SB1 adapter: fetching (spec) (T160) (adapter).
-- Follow-up task: SB1 adapter: fetching (adapter). Its list of accounts is what `give` needs.
-- Follow-up task: Consent command: give on the SB1 route. SL10, SL11 and SL12. Its spec phase adapts step 5 of `give` to the approved list of accounts
-  (`Sb1AccountList`): what it says about credit cards and pension agreements, which are only counted, and about a list that is incomplete. An account that is
-  missing from an incomplete list must not lose its link without a word. It also gets the function that builds `Sb1ReaderOptions` from facts and config.
-- Follow-up task: SB1 adapter: parsing and profiles (spec) (adapter). `give` does not wait for it.
-- Follow-up task: SB1 adapter: parsing and profiles (adapter).
-- Follow-up task: Ingest: route for the SB1 adapter (spec, then code) (adapter). It takes the consent, the links and a function that gives the access token, and maps
-  `Sb1AccessError` to its own outcomes.
-- Follow-up task: Import command: banks on the SB1 route (adapter). It uses `readSb1Consent`, `refreshSb1Access` and `sb1LoginOptions`, and changes the lines in its
-  SPEC and `CLAUDE.md` that allow only two names of this module.
-- Follow-up task: Runbook for the SB1 personal client (adapter), with the checks by hand of these commands and how the access is ended at the bank.
+- Follow-up task: SB1 adapter: fetching (T177) (adapter). Its list of accounts is what `give` needs.
+- Follow-up task: Consent command: give on the SB1 route (T178). SL10 to SL12 and SL14 to SL16, with § Options of the reader and § Details of give.
+- Follow-up task: SB1 adapter: parsing and profiles (spec) (T179) (adapter). `give` does not wait for it.
+- Follow-up task: SB1 adapter: parsing and profiles (T180) (adapter).
+- Follow-up task: Ingest: route for the SB1 adapter (T184) (adapter). It takes the consent, the links and a function that gives the access token, and maps
+  `Sb1AccessError` to its own outcomes. Specified in T183 (`src/ingest/SPEC.md` § SB1 route). T182 (§ Incomplete answer there) is built before it.
+- Follow-up task: Import command: import the banks on the SB1 route (T186) (adapter). Specified in T185 (`src/import-command/SPEC.md` § Banks on the SB1 route). It uses
+  `readSb1Consent`, `refreshSb1Access`, `sb1LoginOptions` and `sb1ReaderOptions`, as § Imports and disk of this SPEC allows.
+- The runbook for the SB1 personal client (adapter), with the checks by hand of these commands and how the access is ended at the bank: done by T188.
 
 Not planned here:
 
 - A request that ends the access at the bank, until the fact `sb1.personal_client.api.revocation` is checked. It would need a change to the adapter's closed list
   of requests and a new look at ADR 0024.
 - Moving a consent from one route to the other, and ending a session of the other route.
+- Taking over the link of an account that is missing from the list of accounts, and asking for the list a second time when it has errors (T178). The user stops
+  and tries again later.
+- Sending the field `state` in the exchange. It would be a task for the adapter, only if the first login by hand is refused.
 - Waiting for another process that refreshes: the caller gets `busy` and decides.
 - Resuming an interrupted linking, a listener for the redirect, and opening a browser, as for the aggregator.
 - Refreshing only to keep the access alive. An import run refreshes when it fetches, and nothing else does but `status --check`.
@@ -1843,7 +2029,10 @@ Not planned here:
   The fact itself stays open and is checked by hand before the first import. If ids do change at a refresh, links work only until the next refresh, and a spec task
   must first find another way to recognise an account.
 - Of the first eight facts in § Options of the login only `api.login_scope` is still [?] (2026-12-29). It stops the login and the refresh, as
-  `src/adapters/sb1/SPEC.md` § Open questions says.
+  `src/adapters/sb1/SPEC.md` § Open questions says. Of the first five in § Options of the reader only `api.row_limit` is [?]. It stops `give` too. Neither
+  holds up building or testing `give`.
+- Whether a list of accounts for ordinary accounts can always carry errors, for example about credit cards only [?] (`src/adapters/sb1/SPEC.md` § Open questions
+  of fetching). The line about a list with errors would then come at every login, and the user would learn to ignore it.
 - Whether up to 11 minutes of `busy` after a crash is short enough [U]. Imports run hours apart, so only a check by hand would notice it.
 - When the access outlives the counted end [?], a `revoke` after that end writes no line about access that may last, because the app knows no later end
   [U: decision]. A `status --check` before the `revoke` shows whether the access still works; the runbook has to say so.

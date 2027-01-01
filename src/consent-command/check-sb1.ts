@@ -2,8 +2,6 @@
 // refresh is the only way to ask this bank, so it is done also after the end that the app counts. The access token is
 // not used, and nothing of the result but the stored end leaves this file.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
-import { createSb1Login } from "../adapters/sb1/index.js";
-// eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { Sb1Login } from "../adapters/sb1/index.js";
 import type { BankConfig } from "../config/index.js";
 import type { MoneyResult } from "../core/index.js";
@@ -12,6 +10,7 @@ import type { ConsentRepository } from "../store/index.js";
 import {
   type BankRun,
   type CommandRun,
+  createLogin,
   fail,
   isStopped,
   loadAccessOrReport,
@@ -19,7 +18,6 @@ import {
   type Stop,
 } from "./bank-run.js";
 import {
-  callLine,
   checkedActiveLine,
   checkedAfterEndLine,
   checkedNotActiveLine,
@@ -69,29 +67,18 @@ export async function checkSb1Bank(
 
 /** Step 5: what the request needs, in the SPEC's order; the first failure is the one reported. */
 function prepareLogin(
-  { io, err }: CommandRun,
+  command: CommandRun,
   bank: BankConfig,
   { config, readClient }: Sb1CheckSetup,
 ): MoneyResult<Sb1Login, Sb1SetupError> {
   if (config === undefined) return { ok: false, error: { kind: "config-missing" } };
-  const facts = loadFacts(io.factsPath);
+  const facts = loadFacts(command.io.factsPath);
   if (!facts.ok) return { ok: false, error: { kind: "facts-unreadable" } };
   const options = sb1LoginOptions(facts.value, config, bank);
   if (!options.ok) return options;
   const client = readClient(bank);
   if (!client.ok) return client;
-  const login = createSb1Login(
-    {
-      http: (req) => io.http(req),
-      client: client.value,
-      now: () => io.now(),
-      log: (entry) => {
-        err(callLine(entry));
-      },
-    },
-    options.value,
-  );
-  return { ok: true, value: login };
+  return { ok: true, value: createLogin(command, client.value, options.value) };
 }
 
 /** Step 6: one refresh. The end that it saved, or null when it failed, which is reported. */

@@ -1,4 +1,10 @@
-// Types of the SB1 adapter (SPEC.md § Adapter interface): login, tokens and HTTP client.
+// Types of the SB1 adapter (SPEC.md § Adapter interface, § Types of fetching and § Types of parsing and
+// profiles): login, tokens, HTTP client, fetching, parsing and profiles.
+
+import type { FetchBatch, IsoDate } from "../../core/index.js";
+
+/** Re-exported unchanged from core. */
+export type { AccountBalance, FetchBatch, FetchedTransaction } from "../../core/index.js";
 
 export type Sb1Result<T, E> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
@@ -115,4 +121,138 @@ export type Sb1Login = {
     readonly refreshToken: string;
     readonly refreshTokenUntil: Date;
   }): Promise<Sb1Result<TokenGrant, Sb1LoginError>>;
+};
+
+// ---- Fetching (SPEC.md § Types of fetching) ----
+
+/** No variant holds a token, an account key or text of an answer. `code` of `client-error` is always null here. */
+export type Sb1ReadError =
+  | Sb1TransportError
+  /** The bank did not take the access token. The caller refreshes; a new login is needed only when that gives `consent-expired`. */
+  | { readonly kind: "access-refused" }
+  | { readonly kind: "invalid-window" }
+  | { readonly kind: "invalid-link" }
+  /** The list of accounts does not have the account. It says nothing about whether the account is closed. */
+  | { readonly kind: "account-not-listed" };
+
+/** One account of the list. `name`, `numberEnd` and both keys are personal data and are never logged. */
+export type Sb1Account = {
+  /** The key with which the account is asked for. */
+  readonly accountKey: string;
+  /** Three capital letters, or null. */
+  readonly currency: string | null;
+  /** The account's own name, never its holder's. Cleaned, at most 40 characters; null when there is none. */
+  readonly name: string | null;
+  /** The last 4 characters of the account number; null when there is none. The full number is never returned. */
+  readonly numberEnd: string | null;
+  /** A key that is the same after a new login, or null while it is not known that there is one. */
+  readonly matchKey: string | null;
+};
+
+export type Sb1AccountList = {
+  readonly accounts: readonly Sb1Account[];
+  /** Entries without a usable key. */
+  readonly accountsWithoutKey: number;
+  /** Entries without an owner: credit cards and pension agreements, which this route does not support yet. */
+  readonly accountsWithoutOwner: number;
+  /** True when the bank reported errors with the list: an account can then be missing. */
+  readonly incomplete: boolean;
+};
+
+export type AccountLink = { readonly accountId: string; readonly accountKey: string };
+
+/** The answer with the transactions of one account, ready to be stored. */
+export type RawTransactions = {
+  readonly accountId: string;
+  readonly window: { readonly from: IsoDate; readonly to: IsoDate };
+  /** Always exactly one text on this route (§ What is stored). */
+  readonly pages: readonly string[];
+};
+
+/** The balances of one account, ready to be stored (§ What is stored). */
+export type RawBalance = { readonly accountId: string; readonly body: string };
+
+export type AccountFetch = {
+  readonly transactions: Sb1Result<RawTransactions, Sb1ReadError>;
+  readonly balance: Sb1Result<RawBalance, Sb1ReadError>;
+};
+
+export type Sb1ReaderOptions = {
+  readonly baseUrl: string;
+  /** Value of the `accept` header. */
+  readonly accept: string;
+  /** Path and query of the request for the list of accounts. */
+  readonly accountsRequest: string;
+  /** Path and query of the request for transactions, with `{account}`, `{from}` and `{to}` where the values go. */
+  readonly transactionsRequest: string;
+  /** Sent as `rowLimit`. A list with this many items may have been cut. */
+  readonly rowLimit: number;
+  /** True only when it is known that an account's key stays the same after a refresh and after a new login. */
+  readonly accountKeyStable: boolean;
+  readonly maxRetries: number;
+  readonly retryBackoffMs: number;
+  readonly requestTimeoutMs: number;
+};
+
+export type Sb1Reader = {
+  /** The accounts that the access covers and that this route supports. One request, plus retries. */
+  listAccounts(accessToken: string): Promise<Sb1Result<Sb1AccountList, Sb1ReadError>>;
+  /** The transactions of the window (both days asked for) and then the balance of one account. Two requests, plus retries. */
+  fetchAccount(req: {
+    readonly accessToken: string;
+    readonly link: AccountLink;
+    readonly window: { readonly from: IsoDate; readonly to: IsoDate };
+  }): Promise<AccountFetch>;
+};
+
+// ---- Parsing and profiles (SPEC.md § Types of parsing and profiles) ----
+
+/** Why an answer does not count as complete. */
+export type Sb1Incomplete = "errors" | "row-limit" | "skipped";
+
+/** An item that was left out because it cannot be read with certainty. `index` counts from 0. */
+export type SkippedItem = {
+  readonly index: number;
+  readonly reason: "status" | "amount" | "currency" | "date";
+};
+
+/** What a stored answer with transactions gives. */
+export type ParsedTransactions = {
+  readonly batch: FetchBatch;
+  /** Empty only for a complete answer. Else the caller must not count the window as imported (§ Incomplete answers). */
+  readonly incomplete: readonly Sb1Incomplete[];
+  /** In the order of the answer. */
+  readonly skipped: readonly SkippedItem[];
+};
+
+/** No variant holds text of an answer. `parseTransactions` gives only the first one. */
+export type Sb1ParseError =
+  | { readonly kind: "invalid-response"; readonly detail: "json" | "shape" }
+  | { readonly kind: "unsupported-currency" }
+  | { readonly kind: "invalid-amount" }
+  | { readonly kind: "missing-balance-type"; readonly balanceType: string };
+
+/** Why a bank or its profile cannot be used on this route. `bank` is the id of the bank in the config. */
+export type Sb1SetupError =
+  | { readonly kind: "wrong-adapter"; readonly bank: string }
+  | { readonly kind: "profile-not-found"; readonly bank: string; readonly profileId: string }
+  /** The setting names something that this route does not deliver, or cannot use there. */
+  | {
+      readonly kind: "unknown-field";
+      readonly profileId: string;
+      readonly setting: string;
+      readonly field: string;
+    }
+  /** The setting needs a value that stays the same, and this one is not known to. */
+  | {
+      readonly kind: "unstable-field";
+      readonly profileId: string;
+      readonly setting: string;
+      readonly field: string;
+    };
+
+/** What the caller knows from facts, and the parser cannot see in an answer. */
+export type Sb1ParseRules = {
+  /** True only when it is known that an answer lists every current pending item. */
+  readonly pendingComplete: boolean;
 };

@@ -378,8 +378,9 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
     }
   }
 
-  // Sections that another one needs, by presence of the key whatever its value (T014 plan D12, T131).
-  // One check for planner: dedupeIssues compares the message, so two checks could report it twice.
+  // Sections that another one needs, by presence of the key whatever its value (T014 plan D12, T131,
+  // T172). One check for planner: dedupeIssues compares the message, so two checks could report it twice.
+  const plannerWeb = input.planner_web;
   const hasBaseline = has(input, "planner_baseline");
   if ((has(input, "planner_web") || hasBaseline) && !has(input, "planner")) {
     add("invalid-schema", "planner", "required when planner_web or planner_baseline is present");
@@ -387,9 +388,15 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
   if (hasBaseline && !has(input, "reconcile")) {
     add("invalid-schema", "reconcile", "required when planner_baseline is present");
   }
+  if (isObj(plannerWeb) && has(plannerWeb, "stored_baseline") && !hasBaseline) {
+    add(
+      "invalid-schema",
+      "planner_baseline",
+      "required when planner_web.stored_baseline is present",
+    );
+  }
   if (isObj(input.planner_baseline)) checkBaselineRules(input.planner_baseline, input, add);
 
-  const plannerWeb = input.planner_web;
   if (isObj(plannerWeb) && Array.isArray(plannerWeb.allowed_hosts)) {
     // Repeats are reported at their own index; non-strings are left to the schema.
     const hosts: unknown[] = plannerWeb.allowed_hosts;

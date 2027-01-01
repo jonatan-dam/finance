@@ -362,7 +362,7 @@ All of these are merged [V: the modules' `index.ts`], apart from those marked T0
 - **`src/core`**: `rateToPercentString` (T013), the canonical percent string for `formatPercent`.
 - **`src/config`** (T014): the `planner` and `planner_web` sections. With `stored_baseline` (T132), `run.ts` also passes
   the whole config on to `src/planner-baseline`, and reads `sync.timezone` and `loans`.
-- **`src/planner-baseline`** (T132, not built yet): `readBaselineData`, `baselineDebts` and `buildBaseline`. Only `run.ts`
+- **`src/planner-baseline`** (T132, built by T174): `readBaselineData`, `baselineDebts` and `buildBaseline`. Only `run.ts`
   imports it.
 - **`src/planner`** (T026, T029): `parseScenario`, `serialiseScenario`, `applyChanges`,
   `evaluateScenario` and their types.
@@ -996,12 +996,14 @@ warning about unsaved amounts to them (§ Live updates, Warning about unsaved am
 | Compare page: summary band (T044) | `formatKroner` | `formatKronerDifference` |
 | Compare page: texts of the bars (T045) | `formatKroner` | none |
 | Compare page: interest deduction | `formatKroner` | none |
-| List page and compare page: the source block (T132) | `formatMoney` | none |
+| List page and compare page: the source block (T132), apart from a card balance | `formatMoney` | none |
+| List page and compare page: a card balance in the source block (T175) | `formatMoney` without its `-` | none |
 | Preview panel and charts, through `WireAmount.text` | `formatKroner` | `formatKronerDifference` |
 | Compare page: live updates, through `WireLive` (T046) | that of the element it replaces | that of the element it replaces |
 
 "Differences" are the fields of the planner's `Difference` only. A negative amount that is not a
-difference, such as a negative `available`, has `-` but never `+`.
+difference, such as a negative `available`, has `-` but never `+`. A card balance (T175) is an exception: it has
+neither, because the words next to it say who owes whom (§ Card balances).
 
 **Two new differences**: `Difference` has `available` and `unallocated` since T043 (`src/planner/SPEC.md`,
 P37). The compare page shows them in the rows "Available" and "Not allocated" as
@@ -1598,7 +1600,7 @@ array is overwritten with zeros as soon as `openStore` has settled. The file is 
 
 ### Baseline from stored data (T132)
 
-Specified in T132, not built yet. The page can use the baseline that `src/planner-baseline` builds from the
+Specified in T132, built by T174. The page can use the baseline that `src/planner-baseline` builds from the
 stored records, the entered loan balances, the rules in the config and the **baseline file** (§ Baseline
 document). It shows where each number comes from, which day or months it is from, and what is missing. "Item"
 means one entry of a list of the `Plan`.
@@ -1622,13 +1624,15 @@ means one entry of a list of the `Plan`.
 The page gets the stored part as a function, so only `run.ts` imports `src/planner-baseline`. The types stand
 in `types.ts` and are not exported from `index.ts`. `BaselineMonths`, `RecordTotals`, `BaselineNote`,
 `BaselineItem`, `AbsentItem` and `BaselineRest` are declared there again with the shape they have in
-`src/planner-baseline/SPEC.md` § Public API, as store's ports are. The rate of a loan in `BaselineItem` is written out
-there too (the shape of `ResolvedRate` of `src/loans`), because this module does not import `loans`.
+`src/planner-baseline/SPEC.md` § Public API, as store's ports are. So are the types they use: `Month`, `BaselineList`,
+`NoDebtReason` and `RecordSum`. The rate of a loan in `BaselineItem` is written out
+there too (the shape of `ResolvedRate` of `src/loans`), because this module does not import `loans`. Its label is written
+as `"V" | "L" | "U" | "?"`, because only `run.ts` imports `facts`.
 
 ```ts
 /** Why there is no baseline although the file was fine. `id` is an id from the config or the baseline file. */
 export type StoredBaselineProblem =
-  // Taken from the draft of `readBaselineData`
+  // `BaselineDataError`, the error of `readBaselineData`
   | {
       readonly kind: "storage" | "stored-invalid";
       readonly part: "imported-day" | "records" | "loan-balances" | "card-balance";
@@ -1650,6 +1654,8 @@ export type StoredBaselineView = {
   readonly rest: BaselineRest | null;
   /** `days` is `old_after_days`. A day before `oldBefore` (`YYYY-MM-DD`, today minus `days`) is old. */
   readonly age: { readonly days: number; readonly oldBefore: string };
+  /** (T175) One per configured credit card, in config order; empty without one. For show only, never in `plan` (§ Card balances). */
+  readonly cards: readonly ShownCard[];
 };
 
 /** Builds the baseline from the stored data and the parsed baseline file. Only reads. */
@@ -1662,9 +1668,8 @@ export type StoredBaselineSource = (
 //   readonly stored?: StoredBaselineSource;
 ```
 
-**From the draft.** `readBaselineData`, `baselineDebts` and the kinds and parts of the read error are only in
-`src/planner-baseline/SPEC.md` § Draft: reading and debts. If the spec task that completes the draft changes
-one of them, it also brings this section in line. Nothing else here depends on the draft.
+`readBaselineData`, `baselineDebts` and the kinds and parts of the read error are those of
+`src/planner-baseline/SPEC.md` § Reading and debts (T171).
 
 #### Startup and reading (T132)
 
@@ -1674,9 +1679,13 @@ the function `stored`. `settingsFromConfig` keeps its result; `run.ts` reads the
 
 Each call of `stored` does this, in order:
 1. `today` is `dayIn(now(), sync.timezone)`, and `oldBefore` is `daysBefore(today, old_after_days)` (below).
-2. `readBaselineData(store, config)`. An error ends the call.
-3. `baselineDebts(config.loans, data.loans, facts, today)`.
+2. `readBaselineData(store, config)`. An error ends the call. Its `cards` go to the view only (§ Card balances).
+3. `baselineDebts(config.loans, data.loans, facts, today)`, with the facts that step 5 of § Startup loaded.
 4. `buildBaseline` with these, the config and `manual`. An error ends the call.
+
+What one of these functions throws is not caught here: it is an exception from `stored` (§ Errors and log). An example is a
+clock outside the years 1970 to 9999 (`dayIn`, below). A booked record without a booking day is no such example:
+`readBaselineData` refuses the stored record first, so the page shows the `stored-invalid` line (`records`).
 
 **The day** is worked out in a new internal file, `day.ts`, which only `run.ts` and tests import. No index file that
 `run.ts` may import gives such a function, and this module may not import `alerts` or `ingest`, which have one of their
@@ -1747,7 +1756,7 @@ with the event `internal-error`, as any other.
 #### What the pages show (T132)
 
 Everything here is there only with a `StoredBaselineView`. It is HTML from the server, without a script. All
-amounts are `formatMoney` and all rates `formatPercent`. Days are shown as `YYYY-MM-DD` and months as `YYYY-MM`.
+amounts are `formatMoney`, that of a card balance without its `-` (T175, § Card balances), and all rates `formatPercent`. Days are shown as `YYYY-MM-DD` and months as `YYYY-MM`.
 The page compares days and months as texts to find what is old. It adds up nothing. No text of a bank is there, because the view has none.
 
 **The source block** is `<div data-baseline-sources>` with these parts, in this order:
@@ -1770,8 +1779,11 @@ The page compares days and months as texts to find what is old. It adds up nothi
 3. **Not in the baseline**, a list with one line per entry of `absent`: `<label>: <reason>`. Left out when
    `absent` is empty.
 4. **Stored money that is in no item**, a list. Left out when `rest` is null.
+5. **Card balances** (T175), a list. Left out when `cards` is empty (§ Card balances).
 
-Cells of an item:
+Cells of an item. The label and the amount are those of the plan's item at the same place, since `items` has the order of the
+plan. They are not looked up by id: `parseBaseline` accepts a file with the same id twice, and the list page then shows both
+rows, while the planner refuses the plan on the compare page.
 
 | Item in list | Text of Amount |
 |---|---|
@@ -1827,7 +1839,7 @@ Lines of part 4, in this order. `<n>` and `<sum>` are `records` and `amount`, an
 **What is old** [U: decision]: a loan balance is old when its day is before `oldBefore`. The newest counted
 month is old when its last day is before `oldBefore`, which is when it is before the month of `oldBefore`.
 Items from records are not marked one by one, since the months line covers them. An item entered by hand has no day, so the page
-cannot tell its age, and says `no day`.
+cannot tell its age, and says `no day`. For a card balance (T175), see § Card balances.
 
 **Places**:
 
@@ -1837,13 +1849,110 @@ cannot tell its age, and says `no day`.
   refused write:
   - Right after the disclaimer, `<p class="note" data-baseline-note>` with `The baseline is built from stored data and
     the baseline file.` When something needs a look, ` Some of it is old, missing or in doubt. See "Where the baseline comes
-    from" below.` follows. That is when a balance or the newest month is old, `months` is `none` or has fewer months than wanted,
+    from" below.` follows. That is when a loan balance or the newest month is old, `months` is `none` or has fewer months than wanted,
     `absent` has a reason other than `paid-off`, or `doubtful` is not empty.
   - Between "Interest deduction" and "Rename", a section with the heading "Where the baseline comes from" and one closed
     `details` with the `summary` "Sources of the baseline" that holds the source block.
 - No other page and no answer of the JSON routes shows it.
 
 No element of this section has a `data-value`, `data-summary` or `data-live`, so the rules for these stay as they are.
+
+<a id="card-balances"></a>
+
+#### Card balances (T175)
+
+Specified in T175, to be built by T176. With a baseline from stored data, the source block also says for each configured
+credit card what the bank says is owed and on which day that was fetched, or why it is not known. The user of the app can compare it
+with a credit line entered by hand; the app compares nothing and makes no debt from it.
+
+**Types.** `types.ts` declares `CardBalance` again, with the shape it has in `src/planner-baseline/SPEC.md` § Reading and debts, and
+adds `ShownCard`. Neither is exported from `index.ts`.
+
+```ts
+/** What the bank says is owed on a card. `day` is the day on which it was fetched. `owed` below 0: the bank owes the user of the app. */
+export type CardBalance =
+  | { readonly kind: "balance"; readonly accountId: string; readonly day: IsoDate; readonly owed: Money }
+  | {
+      readonly kind: "unknown";
+      readonly accountId: string;
+      readonly reason: "not-configured" | "balance-includes-pending" | "no-balance";
+    };
+
+/** A card balance as the page shows it. `label` is the `nickname` of the account, `onBudget` its `on_budget`. */
+export type ShownCard = CardBalance & { readonly label: string; readonly onBudget: boolean };
+```
+
+`run.ts` makes `cards` of the view from `cards` of `readBaselineData`: the same entries in the same order, each with the
+`nickname` and `on_budget` of the account with that id in the config. An id that is not in the config cannot come from
+`readBaselineData`; it would be an exception from `stored`. `cards` is an argument of neither `baselineDebts` nor `buildBaseline`.
+
+`cards` is a required field, so that `run.ts` cannot leave it out unnoticed. Until `run.ts` fills it in, a required field would fail the type check, so in the
+interface stub of the tests phase of T176 the field is optional (`cards?:`). The implement phase makes it required, and W149 checks that (T176).
+
+**The part** is the last one of the source block, on the list page and the compare page alike:
+`<div data-baseline-cards>` with the heading `Card balances`, at the level of the headings of parts 3 and 4, then the paragraph below, and
+then a list with one `<li data-card="<accountId>">` per entry of `cards`, in that order. With an empty `cards` the whole `div` is left out.
+
+> What the bank says is owed on each credit card. No card balance is in the plan, because the purchases on a card that is on budget
+> count as spending already.
+
+The line of a card is `<label>: ` and then these texts, one directly after the other:
+
+| # | When | Text |
+|---|---|---|
+| 1 | `owed` above 0 | `you owe <amount>, balance fetched <day>` |
+| | `owed` is 0 | `nothing is owed (<amount>), balance fetched <day>` |
+| | `owed` below 0 | `the bank owes you <amount>, balance fetched <day>` |
+| | `not-configured` | `balance not known, because the config does not say how to read it` |
+| | `balance-includes-pending` | `balance not known, because what the bank gives includes items that are not booked yet` |
+| | `no-balance` | `balance not known, because no balance that can be used is stored` |
+| 2 | `balance`, and `day` is before `oldBefore` | `, older than <days> days` |
+| 3 | `onBudget` is false | `; this card is not on budget, so its purchases do not count as spending` |
+
+- `<amount>` is `formatMoney(owed)` without its `-`. The words say who owes whom, so no line has a sign. This is work on the text, as in
+  `formatKroner`; nothing is calculated.
+- A balance that is not known never has an amount or a day, also not 0 or `-`.
+- **Old** is the same rule as for a loan balance, with the same option `old_after_days` [U: decision]. A balance that is not known is never marked old.
+- Text 3 is there because the reason in the paragraph does not hold for such a card: only records of accounts on budget are counted
+  (`src/planner-baseline/SPEC.md` § Months that count). Without it the user of the app could think that the purchases are in the plan [U: decision].
+- The nickname is shown whole and escaped, as that of a loan. Two cards with the same nickname are told apart only by their order and `data-card`.
+
+**The note on the compare page** does not change. An old or unknown card balance, or a card that is off budget, does not give its second
+sentence, because the note is about the numbers that are calculated with [U: decision].
+
+**What the cards never change**:
+- The plan, the results, the forms, the fingerprint and the JSON answers. When an import changes only a card balance, `live.baseline` stays the same, and
+  the new balance shows at the next page load.
+- The errors: a card balance that cannot be read, or is not valid, is a problem of the whole baseline with its line in § Errors and log, as
+  before. No card is shown then. A balance that is not known is no error.
+- The log: no label, id, day or amount of a card is in it.
+- A page without `stored`: it has no source block and so no cards, whatever the config says.
+
+**Existing rules and approved tests that change (T175).** Found by searching the SPECs, the `CLAUDE.md` files, the tests and the helpers for
+`StoredBaselineView`, the source block, the cards, `old_after_days`, `formatMoney` and the rules on signs. The rules in the SPECs are amended in T175
+already. The tests phase of T176 changes the helper file as the first two rows say, and nothing else in it:
+
+| What | Why it is wrong then | Amendment |
+|---|---|---|
+| `viewOf` and `viewOfPlan` in `tests/helpers/planner-web-stored.ts` | their views have no `cards` | `cards: []`; the views made from them get it too |
+| `sourceBlock` in the same file | `lines` has every `li` of the block, and `after` every later paragraph | both leave out what is in `data-baseline-cards`, and a new field `cards` has the text of each `data-card` |
+| the comment of `old_after_days` in `src/config/types.ts`, and the same one twice in `src/config/SPEC.md` | it names only a loan balance and the newest month | `A loan balance, a card balance on the planner page, or the newest month used, …`; the SPEC is amended in T175, the comment in the code in the implement phase of T176 |
+| § Scenario page, the table "Where each form is used" | the source block has only `formatMoney` | a row of its own for a card balance |
+| § Scenario page, the rule on signs below that table | a negative amount that is not a difference has `-` | a card balance is an exception |
+| § What the pages show, the first paragraph | all amounts are `formatMoney` | that of a card balance is without its `-` |
+| § What the pages show, What is old | it names only a loan balance and the newest month | it refers to this section for a card balance |
+| § What the pages show, Places, the note | "a balance" that is old could also be that of a card | "a loan balance" |
+| § Invariants, the one on every money value | an amount in the source block is `formatMoney` | that of a card is without its `-` |
+
+No approved test changes. These were looked at, all in `src/planner-web`:
+- `planner-web.stored-sources.test.ts` (W133 to W135) and `planner-web.stored-compare.test.ts` (W136 to W138): their views have no card, so every row, line and note
+  is as before. "The block is the one of the list page" compares the block of two pages and also holds with cards.
+- `planner-web.stored-properties.test.ts`: the number of lines in the first invariant holds with `cards: []`. The list of types that are mutually
+  assignable stays as it is; W149 checks `CardBalance` in a test of its own.
+- `planner-web.stored-errors.test.ts` has the two lines with `card balance` already. The invariant on writes in `planner-web.stored-startup.test.ts`
+  allows `imports.balances` already. The accounts of its setup have no credit card.
+- `planner-web.exports.test.ts`: no new import, no new export and no new name from `core`.
+- `planner-web.formatting.test.ts`: `formatMoney` itself does not change.
 
 #### Saved scenarios and live updates (T132)
 
@@ -1872,7 +1981,7 @@ Found by searching the SPECs, the `CLAUDE.md` files, the tests and the helpers f
 zone and the baseline. The tests phase of the named follow-up task (§ Out of scope) amends each test below, and changes
 nothing else in it.
 
-**With the config option** (`src/config`):
+**With the config option** (`src/config`), all done by T172:
 
 | Test or rule | Why it is wrong then | Amendment |
 |---|---|---|
@@ -1890,7 +1999,7 @@ The field has the inline type `{ readonly old_after_days: number }`, so config e
 hold. BL1 to BL12 and the property test of the invariant (`config.baseline-rules.properties.test.ts`) hold unchanged: none
 of their configs has `stored_baseline`.
 
-**With the page** (`src/planner-web`), both in `planner-web.exports.test.ts` (W1):
+**With the page** (`src/planner-web`, T174), both in `planner-web.exports.test.ts` (W1):
 
 | Test | Why it is wrong then | Amendment |
 |---|---|---|
@@ -1904,7 +2013,8 @@ of their configs has `stored_baseline`.
   money values. Apart from those of W1, their tests hold unchanged, because their pages have no `stored`.
 - Shared helpers and fixtures: `setUp` in `tests/helpers/planner-web.ts` gets an optional `stored`; without it, it does the
   same as before. `fixtures/config/valid.json` and `setUpStartup` do not change: a startup test adds `planner_baseline`,
-  `reconcile` and `stored_baseline` with `editConfig`.
+  `reconcile` and `stored_baseline` with `editConfig`. `start` in `tests/helpers/startup.ts` always uses its own fixed clock,
+  also when a test gives `now`; W130 needs another day, so `start` uses the given `now` (T174). No test gives one today.
 - `scenarios.exports.test.ts` of `src/store` and `secret-refs.boundaries.test.ts` hold unchanged: the five port types stay
   as they are, and `run.ts` may import `secret-refs` already. No approved test limits who imports `src/planner-baseline`.
 
@@ -1927,7 +2037,7 @@ Exports and boundaries
       `node:path`, `node:url` and the tool the plan chooses (`node:module` or `typescript`), and no other
       file imports it. `client-files.ts` imports nothing. Files in `client/` import values only from
       `./<name>.js` in `client/` and types only from `../wire.js`. Only `client/planner.ts` refers to the
-      browser globals listed in § Interactive pages, `fetch` included. Amended by T132, when W139 is built: `run.ts` may
+      browser globals listed in § Interactive pages, `fetch` included. Amended by T132 (built by T174, W139): `run.ts` may
       also import the index file of `planner-baseline`, and `Intl` is in `day.ts` and in no other file.
       Amended by § Investments (W116): the
       exports, the index file of `investments`, and the index file of `store` in `demo.ts`.
@@ -2480,6 +2590,34 @@ Page tests pass a fake `stored`. Startup tests use a synthetic store that the te
       the module. Labels, ids, days, amounts and fact ids of a view are in no log entry and on no stderr
       line. `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged.
 
+### Card balances (T175)
+
+Page tests pass a fake `stored`, and startup tests use a synthetic store. View V and the examples S10 to S13 are in § Synthetic
+examples. "The part" is `data-baseline-cards`.
+
+- [ ] W140 With view V, whose `cards` is empty, neither the list page nor the compare page has a `data-baseline-cards` or `data-card` element or the
+      text `Card balances`. Without `stored`, no page has them.
+- [ ] W141 With the cards of example S10, the list page has the part once, as the last part of the source block: the heading, the paragraph word for word, and
+      exactly the lines of S10 with their `data-card`, in that order. The other parts are those of example S1.
+- [ ] W142 A known balance gives the words for its sign and the amount without `-`: above 0, 0 and below 0, 1 øre on each side of 0, and the largest and
+      smallest safe integer (examples S10 and S11).
+- [ ] W143 Each of the three reasons for `unknown` gives its text, and the line then has no `kr`, no day and no mark for old, also when `oldBefore` is
+      far in the future.
+- [ ] W144 A card balance is marked old exactly from the first day before `oldBefore`, with the `days` of the view (example S11).
+- [ ] W145 A card that is off budget has text 3 at the end of its line: with a known balance, with an old one (after the mark) and with each
+      reason for `unknown`. A card that is on budget never has it.
+- [ ] W146 The compare page has the same part inside the closed `details` "Sources of the baseline": with an evaluation, with a planner error and after
+      a refused write (422). With a baseline error, one with the part `card-balance` included, no page has it.
+- [ ] W147 The note on the compare page has only its first sentence when a card balance is old, not known for each reason, or of a card off budget, each tried
+      alone on view V. With example S2 and the same cards it has both sentences (example S12).
+- [ ] W148 With `runPlannerWeb` and example S13: the line of the card is on the list page, with the nickname, `on_budget` and the balance from the config and the store, and the
+      rows are those of S1. A balance that is stored during the run is in the next page load, without a restart. The change of the profile and that of
+      `on_budget` in S13 give their lines. A stored balance that is not valid gives `Stored data is not valid (card balance of acc-002)`, and no part.
+- [ ] W149 A nickname and an id with `<>&"'` are escaped on both pages. No nickname, id, day or amount of a card is in a log entry or on a stderr line, after the list page was seen to
+      show them. `CardBalance` of `types.ts` and that of `src/planner-baseline` are mutually assignable, and `cards` is a required field of `StoredBaselineView`. `index.ts` exports
+      the same names as before, and still only `run.ts` imports `src/planner-baseline`.
+- [ ] W150 Property tests (fast-check) check both invariants marked T175 in § Invariants, over lists of 0 to 6 cards of every kind.
+
 ## Invariants
 
 Property tests over generated synthetic requests, baselines, scenarios and clocks:
@@ -2552,7 +2690,7 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
 - Every money value on the compare page is one of the module's display forms of the planner's exact value
   (§ Scenario page, T043). The module never computes money itself; rounding to whole kroner is for
   display only. Amended by T132: an amount in the source block is `formatMoney` of an exact value of the
-  `StoredBaselineView`.
+  `StoredBaselineView`. Amended by T175: that of a card is without its `-`, and the words next to it say who owes whom.
 - `formatMoney` round trip: removing the U+00A0 characters and the `kr` suffix and replacing `,` with
   `.` gives `toDecimalString(m)`.
 - Session expiry is monotonic: once a session is refused as idle, it is never accepted again.
@@ -2567,6 +2705,10 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
 - (T132) A page never shows a baseline made from only a part of its sources: the file and `stored` both succeed, or the
   page shows an error and no result.
 - (T132) No request writes a baseline, a record, a loan balance or an imported day.
+- (T175) For any view, the source block has exactly one `data-card` line per entry of `cards`, in its order, and the part is there
+  exactly when `cards` is not empty. A line has an amount and a day when the balance is known, and otherwise the text of its reason and neither.
+- (T175) For any view and any two lists of cards, the list page and the compare page are the same outside `data-baseline-cards`, and the answers of
+  `evaluation`, `preview-edits` and `preview-change` are the same.
 
 ## Synthetic examples
 
@@ -2855,7 +2997,7 @@ the browser console shows no CSP or Trusted Types errors, and with scripts turne
 as before.
 
 Baseline from stored data (T132). View V is the result of `src/planner-baseline/SPEC.md` § Synthetic examples, E2,
-with `age` `{ days: 45, oldBefore: "2026-03-26" }`, so today is 2026-05-10. Spaces in amounts are U+00A0.
+with `age` `{ days: 45, oldBefore: "2026-03-26" }`, so today is 2026-05-10, and an empty `cards` (T175). Spaces in amounts (before `kr` too) and before `%` are U+00A0.
 
 **S1**, the source block of V. The months line is `Months used: 2026-02, 2026-03, 2026-04 (3 of 3 wanted).`
 
@@ -2903,10 +3045,53 @@ Each of these is applied to V alone. S2 to S4 are rows of E3 there:
 | `scenarios.list` succeeds; `stored` gives `storage`, part `records`, id `acc-001` | 200, `baseline-error` | `Stored data could not be read (records of acc-001). Reload the page to try again.`, and the list of scenarios | the file once, then `stored` once |
 | the next request, where all succeed | 200, null | `Baseline loaded from stored data and the baseline file` | the same |
 
+Card balances (T175), worked out by hand and not run. "Off budget" below is `; this card is not on budget, so its purchases do not count as spending`.
+
+**S10**, view V with six cards. The first five are on budget, and the last one is not:
+
+| `accountId`, `label` | Balance | Line |
+|---|---|---|
+| `acc-101`, `first card` | 2026-05-09, `owed` 250000 | `first card: you owe 2 500,00 kr, balance fetched 2026-05-09` |
+| `acc-102`, `second card` | 2026-05-09, `owed` 0 | `second card: nothing is owed (0,00 kr), balance fetched 2026-05-09` |
+| `acc-103`, `third card` | 2026-05-09, `owed` -3000 | `third card: the bank owes you 30,00 kr, balance fetched 2026-05-09` |
+| `acc-104`, `fourth card` | `not-configured` | `fourth card: balance not known, because the config does not say how to read it` |
+| `acc-105`, `fifth card` | `balance-includes-pending` | `fifth card: balance not known, because what the bank gives includes items that are not booked yet` |
+| `acc-106`, `sixth card` | `no-balance` | `sixth card: balance not known, because no balance that can be used is stored`, then "off budget" |
+
+**S11**, view V with only the first card of S10, changed as stated:
+
+| Change | After `first card: ` |
+|---|---|
+| `day` 2026-03-26 | `you owe 2 500,00 kr, balance fetched 2026-03-26` |
+| `day` 2026-03-25 | `you owe 2 500,00 kr, balance fetched 2026-03-25, older than 45 days` |
+| `day` 2026-03-25, and not on budget | the same, then "off budget" |
+| `owed` 1 | `you owe 0,01 kr, balance fetched 2026-05-09` |
+| `owed` -1 | `the bank owes you 0,01 kr, balance fetched 2026-05-09` |
+| `owed` 9007199254740991 | `you owe 90 071 992 547 409,91 kr, balance fetched 2026-05-09` |
+| `owed` -9007199254740991 | `the bank owes you 90 071 992 547 409,91 kr, balance fetched 2026-05-09` |
+
+**S12**, the note on the compare page:
+
+| View | Note |
+|---|---|
+| V with the first card of S10 from 2026-03-25; V with only the fourth, the fifth or the sixth card; V with the first card, not on budget | only the first sentence |
+| example S2 with each of these cards | both sentences |
+
+**S13**, through `runPlannerWeb` on 2026-05-10. The config, the file and the store are those of E2, but `acc-002` is at `bank-b` and has the kind `credit_card` and the nickname
+`example card`. It stays off budget. The profile of `bank-b` has `balance_type` `ITAV` and `balance_check` `{ "includes_pending": false, "sign": "owed_negative" }`.
+
+| Stored balances of `acc-002` (number, day, type, amount) | Change to the config | Line |
+|---|---|---|
+| 1, 2026-05-08, ITAV, -250000 | – | `example card: you owe 2 500,00 kr, balance fetched 2026-05-08`, then "off budget" |
+| the same, and then during the run 2, 2026-05-09, ITAV, 3000 | – | `example card: the bank owes you 30,00 kr, balance fetched 2026-05-09`, then "off budget" |
+| none | – | `example card: balance not known, because no balance that can be used is stored`, then "off budget" |
+| 1, 2026-05-08, ITAV, -250000 | the profile has no `balance_check` | `example card: balance not known, because the config does not say how to read it`, then "off budget" |
+| 1, 2026-05-08, ITAV, -250000 | `acc-002` has `on_budget` true | `example card: you owe 2 500,00 kr, balance fetched 2026-05-08`. Its records count then, so the rows can be others than those of S1 |
+
 ## Config options
 
-In the instance-config schema since T014, apart from `access_link_file` (T032) and `stored_baseline` (T132, not
-there yet). Real values live in the private instance config. The values below are synthetic.
+In the instance-config schema since T014, apart from `access_link_file` (T032) and `stored_baseline` (T132, brought
+in by T172, `src/config/SPEC.md` § Stored baseline option). Real values live in the private instance config. The values below are synthetic.
 
 | Name | Type | Default | Description | Example |
 |---|---|---|---|---|
@@ -2918,7 +3103,7 @@ there yet). Real values live in the private instance config. The values below ar
 | `planner_web.baseline_path_ref` | `secret:<name>` | required | Reference to the baseline file's path | `"secret:planner-baseline-path"` |
 | `planner_web.access_link_file` (T032) | absolute path | absent | Private file for the access link; needed when stdout is not a terminal, for example under a service manager | `"/run/example-app/access-link"` |
 | `planner_web.stored_baseline` (T132) | object | absent | Present: the baseline is built from stored data and the baseline file. Absent: the baseline file alone. The key is not filled in when absent. When the key is present, whatever its value, the section `planner_baseline` is required; a missing one is one `invalid-schema` issue at `planner_baseline`. A value that is no object, `null` included, and an unknown key are `invalid-schema` at their own path | `{ "old_after_days": 45 }` |
-| `planner_web.stored_baseline.old_after_days` (T132) | integer 1–3650 | `45` | The page marks a loan balance, or the newest month used, that is more days old than this. 45 leaves about two weeks to enter the next month-end balance | `45` |
+| `planner_web.stored_baseline.old_after_days` (T132) | integer 1–3650 | `45` | The page marks a loan balance, a card balance (T175) or the newest month used that is more days old than this. 45 leaves about two weeks to enter the next month-end balance | `45` |
 | `store.path_ref`, `store.key_ref`, `store.tables_dir` (existing) | | | Store path, store key (64 hex digits) and tables directory, used at startup | see config SPEC |
 | `FINANCE_CONFIG`, `FINANCE_SECRETS_DIR` (env) | path | required | The config file and the secrets directory | see config and secret-refs SPECs |
 | `planner.*` (T006, T014) | | | Savings target and past months; mapped to `PlannerOptions` | see planner SPEC |
@@ -2938,14 +3123,17 @@ the port is part of the private instance setup (ADR 0010).
 
 - Building the baseline from stored data: that is `src/planner-baseline`, which `run.ts` calls (T132).
 - T132, follow-up tasks in the order in which they must be built. The building, the reading and the debts of
-  `src/planner-baseline` (§ Out of scope there) come before the second one:
-  - Follow-up task: Config: let the planner page use a baseline from stored data. The two fields `planner_web.stored_baseline`
+  `src/planner-baseline` (§ Out of scope there, built by T170 and T173) come before the second one:
+  - Config: let the planner page use a baseline from stored data (T172, built). The two fields `planner_web.stored_baseline`
     of § Config options, and the rules and the test of `src/config` in § Existing rules and approved tests that change. The fields
     do not go into `config/example.json` yet (§ Demo).
-  - Follow-up task: Planner page: show a baseline from stored data. W128 to W139, and the two tests of `src/planner-web` named there.
+  - Planner page: show a baseline from stored data (built by T174). W128 to W139, and the two tests of `src/planner-web` named there.
+  - Follow-up task: Planner page: show the card balances next to the baseline (T176). § Card balances, W140 to W150. Its spec is T175.
   - Follow-up task: Planner demo: synthetic stored data (spec). The demo fills its own temporary store, and the example config gets the option.
-  - Follow-up task: Planner page: show the card balances next to the baseline (spec). `readBaselineData` gives them, but they are never
-    in the plan.
+    It does not need the card balances, but can show them when it comes after them.
+- T175 also leaves out: a card balance in the plan or a debt made from one; a comparison by the app with a credit line entered by hand; the balances of
+  accounts that are no credit card, which are not read; the amount of a balance that includes pending items; the days between the balance and
+  the newest record.
 - T132 also leaves out: editing the baseline, a rule or a loan balance on the page; a switch on the page between the two baselines; an age
   for items entered by hand (the document has no day); a mark on the scenario when a baseline amount changed; the names of payees or
   single records; keeping a built baseline in memory.
@@ -3063,11 +3251,15 @@ the port is part of the private instance setup (ADR 0010).
 - T044: whether every current browser lets the keyboard scroll a `.table-scroll` box with nothing to focus
   in it [U]. The manual check covers this, so it does not block the task.
 - T132: how long it takes to read all stored records for each page and each live update [U]. The store's SPEC expects
-  ten years to be fast enough [L], but it is not measured. Not blocking: a slow answer shows "Updating…". It is measured with
-  a synthetic store in the code task; if it is too slow, a cache needs a task of its own.
-- T132: whether the draft of reading and debts keeps the names and errors used here [U]. § Port and types says what is taken
-  from it, and that its spec task brings this section in line.
+  ten years to be fast enough [L], but it is not measured there. Not blocking: a slow answer shows "Updating…". The implement phase of
+  T174 measures it once and writes the result in its task file: a synthetic store with 3 accounts, 100 records a month in each
+  for 10 years, and one loan; the list page, the compare page and `preview-edits`, five times each, with the middle time and
+  the longest. It is no test and has no limit to pass. If it is too slow, a cache needs a task of its own.
 - T132: whether 45 days is a good default for "old" [U: decision]. It is a config option.
+- T175: whether a balance that a bank gives for a card is right as it is shown, with the sign that the profile says [U]. It is checked with the user's own data,
+  outside this repository, before first use (`src/planner-baseline/SPEC.md` § Open questions of the second part). Not blocking: it is never in the plan.
+- T175: whether 45 days also suits a card balance, which each import can renew, or whether it needs a shorter limit of its own [U: decision, the same option].
+  Not blocking: the day is always shown.
 - T039: whether a module script on a page under this CSP also needs a `nonce` or hash [L: no;
   `script-src 'self'` allows same-origin module scripts and their static imports]. The manual check
   covers this.

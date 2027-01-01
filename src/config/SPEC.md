@@ -94,7 +94,7 @@ export type SavingsTargetConfig =
   | { readonly kind: "amount"; readonly monthly_ore: Money }
   | { readonly kind: "percent"; readonly percent: Rate };
 
-/** Local planner page settings; config fills in a default for every field but `baseline_path_ref` and `access_link_file` (T014). */
+/** Local planner page settings; config fills in a default for every field but `baseline_path_ref`, `access_link_file` and `stored_baseline` (T014). */
 export type PlannerWebConfig = {
   /** Loopback TCP port; integer 1024–65535; 8790 when absent. */
   readonly port: number;
@@ -108,6 +108,11 @@ export type PlannerWebConfig = {
   readonly baseline_path_ref: SecretRef;
   /** Absolute path of the private file for the access link when stdout is not a terminal; absent when the input has none (T032). */
   readonly access_link_file?: string;
+  /** Present: the page is to build its baseline from stored data and the baseline file; absent when the input has none (T172, § Stored baseline option). */
+  readonly stored_baseline?: {
+    /** A loan balance, a card balance on the planner page, or the newest month used, more days old than this is marked as old; integer 1–3650; 45 when absent. */
+    readonly old_after_days: number;
+  };
 };
 
 /** One access route to one institution (ADR 0003). */
@@ -429,6 +434,8 @@ export type StoreConfig = {
     rule of `store.tables_dir`: a non-empty string that starts with `/` and has no `..` segment. When
     it is absent, the returned `planner_web` has no such key. Whether it is needed depends on how the
     page is started, so planner-web checks that, not config.
+  - `planner_web.stored_baseline` (T172) is optional and is not filled in when absent. Its rules are in
+    § Stored baseline option. When its key is present, `planner_baseline` is required.
   - Config does not map these sections to `PlannerOptions` or `PlannerWebSettings`; that is
     `settingsFromConfig` in `src/planner-web`.
 
@@ -1030,7 +1037,7 @@ number. Unknown keys are rejected as everywhere. In the paths, `<list>` is `inco
 
 | Field | Rule | Issue path |
 |---|---|---|
-| `planner_baseline` | optional; an object with the four keys below. When absent, the returned config has no such key | `planner_baseline` |
+| `planner_baseline` | required when `planner_web.stored_baseline` is present (T172, § Stored baseline option), else optional; an object with the four keys below. When absent, the returned config has no such key | `planner_baseline` |
 | `from` | required; a date as in § Validation rules | `planner_baseline.from` |
 | `<list>` | optional, default `[]`; a list of objects | `planner_baseline.<list>`, or `planner_baseline.<list>[i]` for an entry that is no object |
 | rule `id` | required; matches `^[a-z0-9][a-z0-9-]*$` and has at most 64 characters. In `categories` it is not `unsorted` | `planner_baseline.<list>[i].id` |
@@ -1066,8 +1073,8 @@ and moving money between accounts would count as spending; without `planner` the
 
 **Defaults** are filled in by config: the returned section always has the three lists, every income has `monthly` and
 `special_months`, and every fixed cost has `monthly`. `from` has none, because nothing in the app can tell from when the records
-are complete. A config without the section stays valid, and its returned value is the same as before T131. An absent section is
-never filled in. Lists, rules and matchers are returned in the order of the input.
+are complete. A config without the section and without `planner_web.stored_baseline` (T172) stays valid, and its returned value is
+the same as before T131. An absent section is never filled in. Lists, rules and matchers are returned in the order of the input.
 
 A misspelled key gives an issue at the unknown key, and one more at the field that is then missing when that field is required.
 
@@ -1077,7 +1084,7 @@ A misspelled key gives an issue at the unknown key, and one more at the field th
 - Two rules with the same label or the same matchers, and the same matcher twice in one rule. The first rule that fits wins.
 - Any `from`, in the past or the future: config reads no clock. It is not compared with a date of an account or a loan.
 - A matcher that also fits the payments of a loan, and any relation to `loans[].detection`.
-- The section with or without `planner_web`.
+- The section with or without `planner_web`, and with a `planner_web` that has no `stored_baseline`.
 
 <a id="loan-balance-tolerance"></a>
 
@@ -1186,6 +1193,66 @@ same as before.
 - The same `bank_key` on two `sb1` banks.
 - A `redirect_url` with a query parameter `state`, `code` or `error`. The command that starts a login refuses it
   (`src/consent-command/SPEC.md` § The commands for an SB1 bank).
+
+<a id="stored-baseline-option"></a>
+
+### Stored baseline option
+
+Specified in T172. This is the instance-config field that `src/planner-web/SPEC.md` § Config options (T132) defines for the planner
+page: the optional object `planner_web.stored_baseline`. Its presence says that the page is to build its baseline from stored data
+together with the baseline file. Without it, the page uses the file alone. Names, types, limits and the default come from there. Config
+validates the object, fills in the default of its field and returns it. It reads no stored data and decides nothing about age.
+
+The planner page reads the option when it starts (T174, `src/planner-web/SPEC.md` § Baseline from stored data). Nothing else reads it.
+
+```ts
+/** (T014, T032; T172 adds `stored_baseline`) Local planner page settings. Fields not shown are unchanged. */
+export type PlannerWebConfig = {
+  // ...every field of PlannerWebConfig above, unchanged...
+  /** Present: the page is to build its baseline from stored data and the baseline file; absent when the input has none (T172). */
+  readonly stored_baseline?: {
+    /** A loan balance, a card balance on the planner page, or the newest month used, more days old than this is marked as old; integer 1–3650; 45 when absent. */
+    readonly old_after_days: number;
+  };
+};
+```
+
+`src/config/index.ts` exports `PlannerWebConfig` already. The type of the field is written inline, so no function or type is added.
+
+#### Validation rules (T172)
+
+All problems are `invalid-schema`, and all are reported together, as everywhere in config. Messages are fixed and contain no value from
+the file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `planner_web.stored_baseline` | optional; an object with at most the key below, so also `{}`. When absent, the returned `planner_web` has no such key | `planner_web.stored_baseline`; an unknown key at `planner_web.stored_baseline.<key>` |
+| `planner_web.stored_baseline.old_after_days` | optional; a JSON integer from 1 to 3650, default 45 | `planner_web.stored_baseline.old_after_days` |
+| `planner_baseline` | required when the key `planner_web.stored_baseline` is present | `planner_baseline` |
+
+Fractions, strings, `null`, booleans, lists, objects and values out of range are rejected for `old_after_days`. A JSON number counts by
+its value, so `45.0` is the integer 45. The limits and the default are choices of the app, not public facts.
+
+**Present or absent.** The key alone turns the option on, and `{}` means the same as `{"old_after_days": 45}`. No value turns it off:
+`null` and `false` are rejected, and are never read as "off".
+
+**The section it needs.** Presence of the key decides, whatever its value, as for `planner_web` and `planner_baseline`. So a
+`stored_baseline` with a problem of its own and no section `planner_baseline` give two issues. A missing section is one issue, at
+`planner_baseline`. `reconcile` is not reported then, because it is `planner_baseline` that needs it (§ Baseline rules). A
+`planner_baseline` that is present with a wrong value has its own issues only. When `planner_web` itself is no object, there is no such
+key, and the section is not asked for.
+
+**Defaults.** Only `old_after_days` is filled in, and only when the object is there. A config without the object stays valid, and its
+returned value is the same as before T172.
+
+A misspelled key gives one issue, at the unknown key, because both keys may be absent. A misspelled `stored_baseline` does not ask for
+the section.
+
+**No other rule.** These combinations load:
+- A `planner_baseline` without rules, or with any `from`.
+- Any number with any `planner.past_spending_months` or `alerts.import_max_age_days`.
+- The object with or without the other optional fields of `planner_web`. `baseline_path_ref` stays required.
+- `planner_baseline` without the object. The section alone changes nothing on the page.
 
 ## Acceptance criteria
 
@@ -2161,6 +2228,50 @@ about a field of `adapters.sb1` adds `S` with that field changed. "Rejected at" 
       check every T154 invariant below; the generators cover `adapters.sb1` and `bank_key` absent, valid and invalid, both adapters, and
       integers inside, at and outside all limits.
 
+### Stored baseline option (T172)
+
+The *base* of every case is that of § Baseline rules (T131) above: `fixtures/config/valid.json` with `reconcile` and `planner_baseline`
+`P` added. Its `planner_web` has the five T014 fields only. "The option" is `planner_web.stored_baseline`, and "the age" is
+`planner_web.stored_baseline.old_after_days`. "Rejected at" a path means `ok: false` with exactly one issue, `invalid-schema`, at that
+path. "Exactly" a number of issues at some paths means these and no others, all `invalid-schema`.
+
+- [ ] OB1 Approved tests: one test changes, and nothing else in its file. In `config.planner-types.test.ts` (PL14), the check
+      "PlannerWebConfig has exactly the five required readonly fields (…) and the optional access_link_file (T032)" also has
+      `readonly stored_baseline?: { readonly old_after_days: number }` in its type, and its title ends in "and the optional
+      access_link_file (T032) and stored_baseline (T172)". No other approved test, helper or fixture changes, and neither does
+      `config/example.json`. If another approved test fails, the phase stops and reports it.
+- [ ] OB2 Absent: the base loads, and so does the fixture as it is. In both, the returned `planner_web` has no `stored_baseline` key (`in`
+      is false).
+- [ ] OB3 Present: the base with the option `{}` loads, and the returned option deep-equals `{"old_after_days": 45}`. The rest of the
+      returned config is the same as for the base. With the option `{"old_after_days": 45}` the whole returned config deep-equals that one.
+- [ ] OB4 The age accepts `1`, `2`, `45`, `60`, `3649` and `3650`, each returned unchanged.
+- [ ] OB5 The age rejects `0`, `-0`, `-1`, `3651`, `0.5`, `45.5`, `3650.5`, `9007199254740992`, `"45"`, `""`, `null`, `true`, `false`, `[]`,
+      `[45]` and `{}` at `planner_web.stored_baseline.old_after_days`.
+- [ ] OB6 The option rejects `null`, `[]`, `[{}]`, `"x"`, `""`, `3`, `0`, `true` and `false` at `planner_web.stored_baseline`.
+- [ ] OB7 Keys: the options `{"note": 1}`, `{"_comment": "x"}` and `{"old_after_day": 30}` are each rejected at that key inside
+      `planner_web.stored_baseline`. `planner_web.stored_baselines` `{}` is rejected there, in the base and also in the fixture, which has
+      no `planner_baseline`. `stored_baseline` `{}` at the top level of the base is rejected at `stored_baseline`. The base with the
+      option `{}` and without `planner_web.baseline_path_ref` is rejected at `planner_web.baseline_path_ref`.
+- [ ] OB8 Without the section: the base without `planner_baseline` and with the option `{}` or `{"old_after_days": 60}` is rejected at
+      `planner_baseline`, both with and without `reconcile`. With the option `null`, `[]`, `"x"`, `3` or `false` instead there are exactly
+      two issues, at `planner_web.stored_baseline` and `planner_baseline`. With `{"old_after_days": 0}` there are exactly two, at the age
+      and `planner_baseline`. With `{}`, and without `planner` too, there are exactly two, at `planner` and `planner_baseline`. With
+      `planner_web` `null` or `"x"` and without `planner_baseline`, the config is rejected at `planner_web`.
+- [ ] OB9 The section with a problem of its own, with the option `{}`: `planner_baseline` `null` is rejected at `planner_baseline`, and
+      `{}` at `planner_baseline.from`. The base without `reconcile` is rejected at `reconcile`, and without `planner` at `planner`.
+- [ ] OB10 No other rule; each of these loads, with the option returned unchanged: the age `1` and `3650` with `planner_baseline`
+      `{"from": "2026-01-01"}` and `{"from": "2999-12-31"}`; the age `1` with `planner.past_spending_months` `100000` and
+      `alerts.import_max_age_days` `3650`; the age `60` with `planner_web.access_link_file` `"/run/example-app/access-link"`, and with
+      a `planner_web` that has only `baseline_path_ref` and the option.
+- [ ] OB11 Together and without values: the base without `planner_baseline`, with `version` `2` and the age `987654.5`, gives exactly
+      three issues, at `version`, the age and `planner_baseline`. With the age `"zz-distinct-age-zz"` the paths are the same. With the
+      option `"zz-distinct-option-zz"` they are `version`, `planner_web.stored_baseline` and `planner_baseline`. No issue `message` and
+      no `formatConfigIssues` line contains `987654.5` or `zz-distinct`.
+- [ ] OB12 Types, freezing and properties. Type-level test: `Pick<PlannerWebConfig, "stored_baseline">` is exactly
+      `{ readonly stored_baseline?: { readonly old_after_days: number } }`. The returned option is frozen (`Object.isFrozen`), both for
+      `{}` and for `{"old_after_days": 60}`. Property tests (fast-check) check every T172 invariant below; the generators cover the option
+      absent, `{}`, valid and invalid, integers inside, at and outside both limits, and `planner_baseline` absent and present.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -2383,7 +2494,8 @@ Property-test invariants (T131; generators as in BL12):
   account with `on_budget: true`.
 - For a valid config, the returned section equals the input, in the same order, with only the defaults added. Removing a field
   whose value is its default changes nothing in the returned config.
-- Removing `planner_baseline` from a valid config keeps it valid and changes nothing else in the returned config.
+- Removing `planner_baseline` from a valid config without `planner_web.stored_baseline` (T172) keeps it valid and changes nothing else in
+  the returned config.
 - Removing `planner` from a valid config that has the section gives exactly one issue, at `planner`, with and without `planner_web`.
   Removing `reconcile` from it gives exactly one issue, at `reconcile`.
 - For a list whose ids all match the id rule, the number of repeat issues is the number of rules minus the number of different ids.
@@ -2421,6 +2533,23 @@ Property-test invariants (T154; generators as in SO12):
   When it does not, there is exactly one issue, at that `bank_key`.
 - Removing `adapters.sb1` or any `bank_key` from a valid config keeps it valid, and changes nothing else in the returned config.
 - Adding a `bank_key` to any `enable-banking` bank of a valid config makes it invalid, with an issue at that `bank_key`.
+
+Property-test invariants (T172; generators as in OB12):
+- In every `ok` config, `planner_web.stored_baseline` is absent, or it has exactly the key `old_after_days`, an integer from 1 to 3650,
+  and `planner_baseline`, `planner` and `reconcile` are present.
+- In every `ok` config, the returned object is there exactly when the input has it, and its `old_after_days` is that of the input, or `45`
+  when the input has none.
+- For any safe integer `n` other than `-0` set as `old_after_days` in a valid config that has the object, the config is valid exactly when
+  `n` is from 1 to 3650. When it is not, there is exactly one issue, at that field. The same one issue is there for any JSON value that is
+  not an integer.
+- For any JSON value that is no object set as `stored_baseline` in a valid config that has `planner_baseline`, there is exactly one issue,
+  at `planner_web.stored_baseline`.
+- Adding `stored_baseline` `{}` to the `planner_web` of a valid config without it keeps the config valid exactly when `planner_baseline`
+  is present. When it is absent, there is exactly one issue, at `planner_baseline`.
+- Removing `stored_baseline` from a valid config keeps it valid and changes nothing else in the returned config.
+- Removing `planner_baseline` from a valid config that has `stored_baseline` gives exactly one issue, at `planner_baseline`.
+- Validity does not depend on how `old_after_days` relates to `planner_baseline.from`, `planner.past_spending_months` or
+  `alerts.import_max_age_days`: changing one of these to another value that is valid by its own rule adds or removes no issue.
 
 ## Synthetic examples
 
@@ -2559,7 +2688,13 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | the same without `key_ref` | `invalid-schema` at `backup.key_ref` |
 | the same with `"key_ref": "secret:store-key"`, which `store.key_ref` names too | `invalid-schema` at `backup.key_ref` |
 | `backup: {}` | `invalid-schema` at `backup.dir` and at `backup.key_ref` |
-| no `planner_baseline` (T131) | `ok: true`; no such key in the returned config |
+| no `planner_baseline` and no `planner_web.stored_baseline` (T131, T172) | `ok: true`; neither key in the returned config |
+| `planner_web.stored_baseline: {}`, with `planner_baseline`, `planner` and `reconcile` (T172) | `ok: true`, returned as `{"old_after_days": 45}` |
+| the same with `{"old_after_days": 60}` | `ok: true`, returned unchanged |
+| the same with `{"old_after_days": 0}` | `invalid-schema` at `planner_web.stored_baseline.old_after_days` |
+| the same with `null` | `invalid-schema` at `planner_web.stored_baseline` |
+| `planner_web.stored_baseline: {}` without `planner_baseline`, with or without `reconcile` | `invalid-schema` at `planner_baseline` |
+| `planner_web.stored_baseline: null` without `planner_baseline` | `invalid-schema` at `planner_web.stored_baseline` and at `planner_baseline` |
 | `planner_baseline: {"from": "2026-01-01"}`, with `planner` and `reconcile` (T131) | `ok: true`; the three lists are returned as `[]` |
 | the same without `reconcile` | `invalid-schema` at `reconcile` |
 | a category with the id `unsorted` | `invalid-schema` at `planner_baseline.categories[0].id` |
@@ -2630,6 +2765,10 @@ Backup example (synthetic, T117): `"store": {"path_ref": "secret:store-path", "k
 
 Baseline rules example (synthetic, T131): the section `P` of § Acceptance criteria, Baseline rules, which is also the one in
 `config/example.json`. It loads with `ok: true` next to a `planner` and a `reconcile` section.
+
+Stored baseline example (synthetic, T172), next to those three sections:
+`"planner_web": {"baseline_path_ref": "secret:planner-baseline-path", "stored_baseline": {"old_after_days": 60}}`. This loads with
+`ok: true`. It is not in `config/example.json`.
 
 Ingest example (synthetic, T010):
 `"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10}`.
@@ -2730,6 +2869,8 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `planner_web.cookie_secure` | boolean | `false` | Add `Secure` to the session cookie, for HTTPS through a proxy (T014) | `false` |
 | `planner_web.baseline_path_ref` | `secret:<name>` | required with the section | Reference to the baseline file's path (T014) | `"secret:planner-baseline-path"` |
 | `planner_web.access_link_file` | absolute path | absent | Private file for the access link, used when stdout is not a terminal (T032, `src/planner-web/SPEC.md` § Startup) | `"/run/example-app/access-link"` |
+| `planner_web.stored_baseline` | object, also `{}` | absent (the page uses the baseline file alone) | Present: the page is to build its baseline from stored data together with the baseline file; needs `planner_baseline` (T172; read by the page since T174, `src/planner-web/SPEC.md` § Baseline from stored data) | `{"old_after_days": 60}` |
+| `planner_web.stored_baseline.old_after_days` | integer 1–3650 | `45` within the object | The page marks a loan balance, a card balance (T175) or the newest month used that is more days old than this (T172) | `60` |
 | `accounts[].actual` | object | absent (the account is not pushed) | Maps the account to an account in Actual (T060, `src/actual-sync/SPEC.md` § Config options) | see below |
 | `accounts[].actual.account_id` | non-empty string, different for every account | required within `actual` | Id of the account in Actual, which the user has created there (T060) | `"synthetic-actual-account-1"` |
 | `accounts[].actual.start_date` | `YYYY-MM-DD` | required within `actual` | First day that is pushed; the starting balance in Actual covers everything before it (T060) | `"2026-03-01"` |
@@ -2739,8 +2880,8 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `actual.step_timeout_ms` | integer 1–2147483647 | required | Time limit for one client call, a full budget download included (T060) | `60000` |
 | `sync.max_fetches_per_day` | integer ≥ 1 | absent (the import run uses the fact `enable_banking.background_fetches_per_day`) | Lowers the number of fetch attempts per account and day. The import run refuses a value above the fact, and more `sync.times` than the limit (T066, `src/ingest/SPEC.md` § Schedule) | `2` |
 | `ingest.fetch` | object | absent (only the import command refuses to start) | Settings of the scheduled import (T066) | see below |
-| `ingest.fetch.overlap_days` | integer 0–3650 | required with the section | Days fetched again before the end of the last imported window. At least `ingest.pending_stale_after_days` is advised: a pending item older than the window is never marked as vanished (T066) | `10` |
-| `ingest.fetch.first_fetch_days` | integer 1–3650 | required with the section | How many days back the first fetch of an account goes. A bank may allow less (fact `enable_banking.background_history_depth`) (T066) | `90` |
+| `ingest.fetch.overlap_days` | integer 0–3650 | required with the section | Days fetched again before the end of the last imported window. At least `ingest.pending_stale_after_days` is advised: a pending item older than the window is never marked as vanished (T066). An import refuses a bank on the SB1 route when this is below 1 or below its match window (`src/ingest/SPEC.md` § SB1 route, T184); config itself does not check it | `10` |
+| `ingest.fetch.first_fetch_days` | integer 1–3650 | required with the section | How many days back the first fetch of an account goes, and each later one until a complete answer is imported (T182). A bank may allow less (fact `enable_banking.background_history_depth`) (T066) | `90` |
 | `ingest.fetch.raw_retention_days` | integer 1–3650 | required with the section | Raw bank responses are deleted when they are older than this; a lower value keeps less data (T066) | `30` |
 | `profiles.<id>.balance_check` | object | absent (accounts at banks with this profile are not checked) | How to read the balance that `balance_type` names (T087, `src/reconcile/SPEC.md` § Config options) | `{"includes_pending": false, "sign": "owed_negative"}` |
 | `profiles.<id>.balance_check.includes_pending` | boolean | required within `balance_check` | Whether that balance already includes pending items; with `true` it cannot be checked (T087) | `false` |
@@ -2751,7 +2892,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `backup` | object | absent (no backup is set up) | Settings of store backups (T117, `src/store/SPEC.md` § Backup) | see below |
 | `backup.dir` | absolute path without `..` | required within `backup` | Directory for the encrypted backups. It must exist when a backup is written, and the app never creates it. Choose one outside this repository; on another disk than the store, a backup also survives the loss of that disk (T117) | `"/var/lib/example-app/backups"` |
 | `backup.key_ref` | `secret:<name>`, another name than `store.key_ref` | required within `backup` | Reference to the backup key, a secret of its own. A restore needs this key and the store key, so keep both in another place than the backups (T117) | `"secret:backup-key"` |
-| `planner_baseline` | object | absent (no baseline is built from stored data; the file by hand is used) | Rules for the baseline from stored data; needs `planner` and `reconcile` (T131, `src/planner-baseline/SPEC.md` § Config options) | see `config/example.json` |
+| `planner_baseline` | object | absent (no baseline is built from stored data; the file by hand is used); required when `planner_web.stored_baseline` is present (T172) | Rules for the baseline from stored data; needs `planner` and `reconcile` (T131, `src/planner-baseline/SPEC.md` § Config options) | see `config/example.json` |
 | `planner_baseline.from` | `YYYY-MM-DD` | required within the section | First day from which the records of all on-budget accounts are complete. The app cannot tell when it is too early (T131) | `"2026-01-01"` |
 | `planner_baseline.incomes` | list of rules | `[]` | Rules for net incomes. In each list the first rule that fits wins, so put a narrow rule before a wide one (T131) | see `config/example.json` |
 | `planner_baseline.fixed_costs` | list of rules | `[]` | Rules for fixed monthly costs (T131) | see `config/example.json` |
@@ -2920,6 +3061,13 @@ values in `config/example.json`. Owner values live in the private instance confi
   - Checking that a bank knows a `bank_key`, and whether the API asks for one.
   - Defaults for the fields of `adapters.sb1`, and upper limits on the integers of `adapters.enable_banking`.
   - The default profile of the SB1 route, and a balance check on it.
+- T172 leaves these out:
+  - Reading the option, building the baseline and marking what is old (`src/planner-web/SPEC.md` § Baseline from stored data, T132, and
+    its code task).
+  - The option in `config/example.json`: the demo runs on that file and its store is empty. The demo task of T132 adds it.
+  - A value that turns the option off, and an age per loan, per account or for months apart from loan balances.
+  - Checking that the store holds anything, or that the baseline file exists.
+  - A change to `planner_baseline` and its fields, or to `planner_web.baseline_path_ref`, which stays required.
 
 ## Open questions
 
@@ -3024,3 +3172,5 @@ values in `config/example.json`. Owner values live in the private instance confi
   Config allows both, as on the other route (T154).
 - The upper limits of `adapters.sb1` and the form of `bank_key` are technical checks of the app, not the bank's, so they are not facts
   [U: decision] (T154, chosen in T133).
+- Whether 45 days is a good default for `planner_web.stored_baseline.old_after_days` shows in use [U]. The user of the app can set another
+  number. It and the limits 1 and 3650 are choices of the app, so they are not facts [U: decision] (T172, chosen in T132).

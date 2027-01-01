@@ -1,4 +1,4 @@
-// The steps that the commands share at their start (SPEC.md § Start of a command, T074, T077, T156). Every failure is the
+// The steps that the commands share at their start (SPEC.md § Start of a command, T074, T077, T156, T178). Every failure is the
 // lines of its message. The only file of the module that reads secrets; none of them comes into a message.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import { createSigner } from "../adapters/enable-banking/index.js";
@@ -21,6 +21,7 @@ import { type FactIndex, loadFacts } from "../facts/index.js";
 import { formatSecretError, openSecrets, type Secrets } from "../secret-refs/index.js";
 import { openStore, type Store } from "../store/index.js";
 import { aggregatorOptions } from "./aggregator-options.js";
+import type { FactError } from "./fact-options.js";
 import { MAX_SCENARIO_BYTES, STORE_BUSY_TIMEOUT_MS, STORE_KEY_BYTES } from "./limits.js";
 import {
   type CredentialsError,
@@ -72,13 +73,20 @@ export function readOptions(
   io: ConsentCommandIo,
   adapterConfig: EnableBankingConfig,
 ): Step<{ readonly facts: FactIndex; readonly options: EbOptions }> {
-  const facts = loadFacts(io.factsPath);
-  if (!facts.ok) return refuse(FACTS_UNREADABLE);
+  const facts = readFacts(io);
+  if (!facts.ok) return facts;
   const options = aggregatorOptions(facts.value, adapterConfig);
   if (options.ok) return { ok: true, value: { facts: facts.value, options: options.value } };
-  const { kind, id } = options.error;
-  return refuse(factLine(id, kind === "fact-unknown" ? "unknown" : "invalid"));
+  return refuseFact(options.error);
 }
+
+export function readFacts(io: ConsentCommandIo): Step<FactIndex> {
+  const facts = loadFacts(io.factsPath);
+  return facts.ok ? facts : refuse(FACTS_UNREADABLE);
+}
+
+export const refuseFact = ({ kind, id }: FactError): ReturnType<typeof refuse> =>
+  refuse(factLine(id, kind === "fact-unknown" ? "unknown" : "invalid"));
 
 /** Reads the credentials of one bank and gives them to the adapter's own check. */
 type ReadCredentials<T> = (bank: BankConfig) => MoneyResult<T, CredentialsError>;
@@ -108,7 +116,7 @@ async function openAfter<T>(
   io: ConsentCommandIo,
   config: InstanceConfig,
   /** What the command reads after the store key and before the store is opened. */
-  readMore: (readSigner: ReadSigner) => Step<T>,
+  readMore: (read: Pick<Opened, "readSigner" | "readClient">) => Step<T>,
 ): Promise<Step<Opened & { readonly more: T }>> {
   const secrets = openSecrets(io.env, io.repoDir);
   if (!secrets.ok) return refuse(formatSecretError(secrets.error));
@@ -119,7 +127,7 @@ async function openAfter<T>(
   try {
     const readSigner = credentialsReader(secrets.value, createSigner);
     const readClient = credentialsReader(secrets.value, createClient);
-    const more = readMore(readSigner);
+    const more = readMore({ readSigner, readClient });
     if (!more.ok) return more;
     const store = await openStore({
       path: path.value,
@@ -139,23 +147,37 @@ async function openAfter<T>(
 export const open = (io: ConsentCommandIo, config: InstanceConfig): Promise<Step<Opened>> =>
   openAfter(io, config, () => ({ ok: true, value: null }));
 
+/** The credentials of `bank`, or the refusal of the start. */
+function readOrRefuse<T>(read: ReadCredentials<T>, bank: BankConfig): Step<T> {
+  const credentials = read(bank);
+  if (credentials.ok) return credentials;
+  return refuse(
+    credentials.error.kind === "invalid-credentials"
+      ? credentialsLine(bank.id)
+      : formatSecretError(credentials.error),
+  );
+}
+
 /** Steps 5 and 6 with the credentials of `bank`. */
 export async function openWithSigner(
   io: ConsentCommandIo,
   config: InstanceConfig,
   bank: BankConfig,
 ): Promise<Step<{ readonly store: Store; readonly signer: Signer }>> {
-  const opened = await openAfter(io, config, (readSigner): Step<Signer> => {
-    const signer = readSigner(bank);
-    if (signer.ok) return signer;
-    return refuse(
-      signer.error.kind === "invalid-credentials"
-        ? credentialsLine(bank.id)
-        : formatSecretError(signer.error),
-    );
-  });
+  const opened = await openAfter(io, config, ({ readSigner }) => readOrRefuse(readSigner, bank));
   if (!opened.ok) return opened;
   return { ok: true, value: { store: opened.value.store, signer: opened.value.more } };
+}
+
+/** The same for an SB1 bank. */
+export async function openWithClient(
+  io: ConsentCommandIo,
+  config: InstanceConfig,
+  bank: BankConfig,
+): Promise<Step<{ readonly store: Store; readonly client: Sb1Client }>> {
+  const opened = await openAfter(io, config, ({ readClient }) => readOrRefuse(readClient, bank));
+  if (!opened.ok) return opened;
+  return { ok: true, value: { store: opened.value.store, client: opened.value.more } };
 }
 
 export function closeQuietly(store: Store): void {

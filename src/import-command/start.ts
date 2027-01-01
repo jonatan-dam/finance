@@ -4,6 +4,10 @@
 import { createSigner } from "../adapters/enable-banking/index.js";
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { EbOptions, Signer } from "../adapters/enable-banking/index.js";
+// eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
+import { createClient } from "../adapters/sb1/index.js";
+// eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
+import type { Sb1Client } from "../adapters/sb1/index.js";
 import {
   type BankConfig,
   configPathFromEnv,
@@ -45,7 +49,10 @@ export function readConfig(io: ImportCommandIo): Step<Configured> {
 // ---- Step 4 ----
 
 type FactValues = {
-  readonly options: EbOptions;
+  /** For the facts that only an SB1 bank needs, which are used in step 7. */
+  readonly facts: FactIndex;
+  /** Null when no aggregator bank has an account. */
+  readonly options: EbOptions | null;
   readonly maxPerDay: number;
   readonly pauseMinutes: number;
 };
@@ -62,17 +69,27 @@ function readCount(facts: FactIndex, id: string, unit: FactUnit): Step<number> {
   return fact.unit === unit && count.value >= 1 ? count : refuse(factLine(id, "invalid"));
 }
 
-function readFacts(io: ImportCommandIo, config: InstanceConfig): Step<FactValues> {
+/** The options of the aggregator's adapter; null, and no fact is needed, when no aggregator bank has an account. */
+function readOptions(facts: FactIndex, config: InstanceConfig): Step<EbOptions | null> {
+  const isNeeded = config.banks.some(
+    ({ id, adapter }) =>
+      adapter === "enable-banking" && config.accounts.some(({ bank }) => bank === id),
+  );
+  if (!isNeeded) return { ok: true, value: null };
   const adapterConfig = config.adapters.enable_banking;
-  // `loadConfig` makes sure of it for a bank on the route. It must never look like "nothing to import".
+  // `loadConfig` makes sure of it for a bank on this route. It must never look like "nothing to import".
   if (adapterConfig === undefined) throw new Error("the adapter settings are missing");
+  const options = aggregatorOptions(facts, adapterConfig);
+  if (options.ok) return options;
+  const { kind, id } = options.error;
+  return refuse(factLine(id, kind === "fact-unknown" ? "unknown" : "invalid"));
+}
+
+function readFacts(io: ImportCommandIo, config: InstanceConfig): Step<FactValues> {
   const facts = loadFacts(io.factsPath);
   if (!facts.ok) return refuse(FACTS_UNREADABLE);
-  const options = aggregatorOptions(facts.value, adapterConfig);
-  if (!options.ok) {
-    const { kind, id } = options.error;
-    return refuse(factLine(id, kind === "fact-unknown" ? "unknown" : "invalid"));
-  }
+  const options = readOptions(facts.value, config);
+  if (!options.ok) return options;
   const maxPerDay = readCount(
     facts.value,
     "enable_banking.background_fetches_per_day",
@@ -84,6 +101,7 @@ function readFacts(io: ImportCommandIo, config: InstanceConfig): Step<FactValues
   return {
     ok: true,
     value: {
+      facts: facts.value,
       options: options.value,
       maxPerDay: maxPerDay.value,
       pauseMinutes: pauseMinutes.value,
@@ -94,14 +112,17 @@ function readFacts(io: ImportCommandIo, config: InstanceConfig): Step<FactValues
 // ---- Steps 5 and 6 ----
 
 /** Reads and checks the credentials of one bank, again at every call. The error is only its kind. */
-type ReadSigner = (bank: BankConfig) => MoneyResult<Signer, string>;
+type ReadCredentials<T> = (bank: BankConfig) => MoneyResult<T, string>;
 
-const signerReader =
-  (secrets: Secrets): ReadSigner =>
+const credentialsReader =
+  <T>(
+    secrets: Secrets,
+    check: (credentials: string) => MoneyResult<T, { readonly kind: string }>,
+  ): ReadCredentials<T> =>
   (bank) => {
-    const credentials = secrets.text(bank.credentials_ref);
-    const signer = credentials.ok ? createSigner(credentials.value) : credentials;
-    return signer.ok ? signer : { ok: false, error: signer.error.kind };
+    const text = secrets.text(bank.credentials_ref);
+    const credentials = text.ok ? check(text.value) : text;
+    return credentials.ok ? credentials : { ok: false, error: credentials.error.kind };
   };
 
 /** The store key lives in this function only. */
@@ -127,7 +148,10 @@ async function openWithKey(secrets: Secrets, config: InstanceConfig): Promise<St
 export type Ready = FactValues & {
   /** The caller closes it. */
   readonly store: Store;
-  readonly readSigner: ReadSigner;
+  /** For an aggregator bank. */
+  readonly readSigner: ReadCredentials<Signer>;
+  /** For an SB1 bank: its client id and secret. */
+  readonly readClient: ReadCredentials<Sb1Client>;
 };
 
 export async function openAll(io: ImportCommandIo, config: InstanceConfig): Promise<Step<Ready>> {
@@ -135,9 +159,10 @@ export async function openAll(io: ImportCommandIo, config: InstanceConfig): Prom
   if (!facts.ok) return facts;
   const secrets = openSecrets(io.env, io.repoDir);
   if (!secrets.ok) return refuse(formatSecretError(secrets.error));
-  const readSigner = signerReader(secrets.value);
+  const readSigner = credentialsReader(secrets.value, createSigner);
+  const readClient = credentialsReader(secrets.value, createClient);
   // Last, so that nothing can fail between the opened store and the caller that closes it.
   const store = await openWithKey(secrets.value, config);
   if (!store.ok) return store;
-  return { ok: true, value: { ...facts.value, store: store.value, readSigner } };
+  return { ok: true, value: { ...facts.value, store: store.value, readSigner, readClient } };
 }

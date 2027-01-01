@@ -45,16 +45,25 @@ export const ASK_DAY_TO_ENTER = "day of the balance, YYYY-MM-DD, or Enter for to
 export const ASK_DAY_TO_WITHDRAW = "day to withdraw, YYYY-MM-DD: ";
 export const ASK_AMOUNT = "debt in kroner, for example 1234567,89: ";
 export const ASK_CONFIRMATION = "type yes to store this: ";
+export const ASK_YEAR_DEBT =
+  "tax return, debt of these loans at the end of the year, in kroner, or Enter if it is not there: ";
+export const ASK_YEAR_INTEREST =
+  "tax return, interest of these loans in the year, in kroner, or Enter if it is not there: ";
 
 // ---- Lines on stderr ----
 
-export const USAGE = "usage: show [--show-amounts] | enter <loan> | withdraw <loan>";
+export const USAGE =
+  "usage: show [--show-amounts] | payments [--show-amounts] | enter <loan> | withdraw <loan> | year-end <year> <loan> ...";
 export const AMOUNTS_NEED_TERMINAL = "--show-amounts needs a terminal as standard output";
 export const UNKNOWN_LOAN = "the loan is not in the config";
 export const FACTS_UNREADABLE = "facts: cannot be read";
 export const UNEXPECTED = "unexpected error";
+export const YEAR_NOT_OVER = "the year is not over";
+export const NOTHING_COMPARED = "nothing was compared";
+export const AMOUNT_NOT_USABLE =
+  "the amount is not usable: write kroner without a sign, for example 1234567,89 or 1 234 567,89";
 
-export const needsTerminalLine = (command: "enter" | "withdraw"): string =>
+export const needsTerminalLine = (command: "enter" | "withdraw" | "year-end"): string =>
   `${command} needs a terminal`;
 export const storeLine = (kind: string): string => `store: ${kind}`;
 export const unreadableLine = (loanId: string, kind: "storage" | "stored-invalid"): string =>
@@ -69,8 +78,7 @@ const DAY_PROBLEMS = {
 } as const;
 export const dayLine = (loanId: string, problem: keyof typeof DAY_PROBLEMS): string =>
   `${loanId}: the day is not usable: ${DAY_PROBLEMS[problem]}`;
-export const amountLine = (loanId: string): string =>
-  `${loanId}: the amount is not usable: write kroner without a sign, for example 1234567,89 or 1 234 567,89`;
+export const amountLine = (loanId: string): string => `${loanId}: ${AMOUNT_NOT_USABLE}`;
 
 export const nothingStoredLine = (loanId: string): string => `${loanId}: nothing was stored`;
 export const notStoredLine = (loanId: string, kind: string): string =>

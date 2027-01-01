@@ -1,20 +1,43 @@
-// Public API of src/adapters/sb1 (SPEC.md § Adapter interface): login, tokens and HTTP client.
+// Public API of src/adapters/sb1 (SPEC.md § Adapter interface): login, tokens and HTTP client; the reader
+// (SPEC.md § Types of fetching); and the parser and profiles (SPEC.md § Types of parsing and profiles).
 
 export type {
+  AccountBalance,
+  AccountFetch,
+  AccountLink,
+  FetchBatch,
+  FetchedTransaction,
   HttpClient,
   HttpRequest,
   HttpResponse,
   OAuthErrorCode,
+  ParsedTransactions,
+  RawBalance,
+  RawTransactions,
+  Sb1Account,
+  Sb1AccountList,
   Sb1Client,
+  Sb1Incomplete,
   Sb1LogEntry,
   Sb1Login,
   Sb1LoginError,
   Sb1LoginOptions,
+  Sb1ParseError,
+  Sb1ParseRules,
+  Sb1Reader,
+  Sb1ReaderOptions,
+  Sb1ReadError,
   Sb1Result,
+  Sb1SetupError,
   Sb1TransportError,
+  SkippedItem,
   TokenGrant,
 } from "./types.js";
 
 export { createClient } from "./client.js";
+export { SB1_BALANCE_TYPES, SB1_FIELDS, SB1_UNSTABLE_FIELDS } from "./fields.js";
 export { createHttpClient, MAX_RESPONSE_BYTES } from "./http-client.js";
 export { createSb1Login } from "./login.js";
+export { parseBalance, parseTransactions } from "./parse.js";
+export { checkBank } from "./profiles.js";
+export { createSb1Reader } from "./reader.js";

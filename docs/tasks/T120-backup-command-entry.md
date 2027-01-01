@@ -127,8 +127,8 @@ Generic results only: `ok`, or what went wrong. Never a path, host, key, file si
 
 | Step | Date | Result |
 |---|---|---|
-| H1 `pnpm finance:backup` in a terminal: one line, exit code 0 | | |
-| H2 one new file, with the name and size of H1 and mode `-rw-------`, and no temporary file | | |
-| H3 without the backup directory: `directory-missing`, exit code 2, and the directory is not made | | |
+| H1 `pnpm finance:backup` in a terminal: one line, exit code 0 | 2026-12-31 | ok |
+| H2 one new file, with the name and size of H1 and mode `-rw-------`, and no temporary file | 2026-12-31 | ok |
+| H3 without the backup directory: `directory-missing`, exit code 2, and the directory is not made | 2026-12-31 | ok |
 | H4 two starts by the scheduler, one as H1 and one as H3, with the exit codes it reports | | |
-| H5 the output of H1, H3 and H4 holds no path, key or financial data | | |
+| H5 the output of H1, H3 and H4 holds no path, key or financial data | 2026-12-31 | ok for H1 and H3; the scheduler's log (H4) not seen yet |

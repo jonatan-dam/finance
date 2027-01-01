@@ -9,6 +9,7 @@ import {
 } from "../config/index.js";
 import type { MoneyResult } from "../core/index.js";
 import { type FactsData, formatFactsIssues, loadData, pinnedTables } from "../facts/index.js";
+import { baselineDebts, buildBaseline, readBaselineData } from "../planner-baseline/index.js";
 import { formatSecretError, openSecrets } from "../secret-refs/index.js";
 import {
   type AccessLinkFile,
@@ -16,6 +17,7 @@ import {
   createBaselineSource,
   loadWithholdingTables,
   openStore,
+  type Store,
 } from "../store/index.js";
 import {
   parseWithholdingTables,
@@ -23,6 +25,7 @@ import {
   withholdingRules,
   type WithholdingTables,
 } from "../tax/index.js";
+import { dayIn, daysBefore } from "./day.js";
 import { createPlannerWeb } from "./handler.js";
 import {
   MAX_BASELINE_BYTES,
@@ -33,6 +36,7 @@ import {
 import { fail, ok } from "./rules.js";
 import { startServer } from "./server.js";
 import { settingsFromConfig } from "./settings.js";
+import type { AbsentItem, CardBalance, ShownCard, StoredBaselineSource } from "./types.js";
 
 /** Everything the composition root takes from the process; injected so tests need no real one. */
 export type RunIo = {
@@ -157,6 +161,55 @@ async function buildRules(
   return null;
 }
 
+/** The label of the rule, or the nickname of the loan. An id is unique only within its own list. */
+function absentLabel(
+  { loans, planner_baseline: rules }: InstanceConfig,
+  { list, id }: AbsentItem,
+): string {
+  const lists = {
+    incomes: rules?.incomes,
+    debts: loans.map((loan) => ({ id: loan.id, label: loan.nickname })),
+    fixedCosts: rules?.fixed_costs,
+    categories: rules?.categories,
+  };
+  const found = lists[list]?.find((entry) => entry.id === id);
+  if (found === undefined) throw new Error("an absent item is not in the config");
+  return found.label;
+}
+
+/** The card with the `nickname` and `on_budget` of its account. */
+function shownCard({ accounts }: InstanceConfig, card: CardBalance): ShownCard {
+  const account = accounts.find(({ id }) => id === card.accountId);
+  if (account === undefined) throw new Error("a card balance is not in the config");
+  return { ...card, label: account.nickname, onBudget: account.on_budget };
+}
+
+/** The baseline from stored data (SPEC § Baseline from stored data, Startup and reading). Only reads the store. */
+function storedSource(
+  store: Store,
+  config: InstanceConfig,
+  { facts }: FactsData,
+  days: number,
+  now: () => number,
+): StoredBaselineSource {
+  return async (manual) => {
+    const today = dayIn(now(), config.sync.timezone);
+    const oldBefore = daysBefore(today, days);
+    const data = await readBaselineData(store, config);
+    if (!data.ok) return data;
+    const { accounts, loans } = data.value;
+    const debts = baselineDebts(config.loans, loans, facts, today);
+    const built = buildBaseline({ config, accounts, debts, manual, today });
+    if (!built.ok) return built;
+    const absent = built.value.absent.map((item) => ({
+      ...item,
+      label: absentLabel(config, item),
+    }));
+    const cards = data.value.cards.map((card) => shownCard(config, card));
+    return ok({ ...built.value, absent, age: { days, oldBefore }, cards });
+  };
+}
+
 /** The steps of § Startup, in order. Pushes a closer for each thing it opens; the caller runs them. */
 async function serve(io: RunIo, closers: Closer[]): Promise<0 | 1> {
   const { env, err } = io;
@@ -220,9 +273,13 @@ async function serve(io: RunIo, closers: Closer[]): Promise<0 | 1> {
   closers.push(() => {
     links.close();
   });
+  const option = config.planner_web?.stored_baseline;
   const web = createPlannerWeb({
     scenarios: store.scenarios,
     baseline: createBaselineSource({ path: baselinePath.value, maxBytes: MAX_BASELINE_BYTES }),
+    ...(option === undefined
+      ? {}
+      : { stored: storedSource(store, config, data.value, option.old_after_days, io.now) }),
     context: { data: data.value, withholdingRules: rules },
     options: page.options,
     settings: page.settings,

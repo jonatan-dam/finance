@@ -31,6 +31,8 @@ type StoredRaw = { readonly raw: RawResponse; readonly rawRef: string };
 type ReadyTransactions = {
   readonly plan: ImportPlan;
   readonly leftOut: number;
+  /** Why the answer is not complete, as the route says it; empty for a complete one (SPEC § Incomplete answer). */
+  readonly incomplete: readonly string[];
   /** The end of the stored window. */
   readonly to: IsoDate;
 };
@@ -94,12 +96,14 @@ async function prepareTransactions(
   const parsed = guarded(() => {
     const result = route.parseTransactions(accountId, pages, rawRef);
     if (!result.ok) return failed(result.error);
-    return result.value.batch.accountId === accountId
-      ? ready(result.value)
-      : failed("account-mismatch");
+    const { batch, leftOut, incomplete = [] } = result.value;
+    if (batch.accountId !== accountId) return failed("account-mismatch");
+    // Reasons that are no list must not count as a complete answer (SPEC § Incomplete answer).
+    if (!Array.isArray(incomplete)) return failed("unexpected");
+    return ready({ batch, leftOut, incomplete });
   });
   if (parsed.kind === "failed") return parsed;
-  const { batch, leftOut } = parsed.value;
+  const { batch, leftOut, incomplete } = parsed.value;
 
   const read = await stored(() => imports.records(accountId));
   if (!read.ok) return failed("storage");
@@ -109,9 +113,11 @@ async function prepareTransactions(
   if (records === null) return failed("stored-invalid");
 
   return guarded(() => {
-    const plan = planImport(records, batch, route.rules, today);
+    // An item that an incomplete answer lacks has not vanished (SPEC § Incomplete answer).
+    const planned = incomplete.length > 0 ? { ...batch, pendingComplete: false } : batch;
+    const plan = planImport(records, planned, route.rules, today);
     return plan.ok
-      ? ready({ plan: plan.value, leftOut, to: pages.window.to })
+      ? ready({ plan: plan.value, leftOut, incomplete, to: pages.window.to })
       : failed(plan.error.kind);
   });
 }
@@ -143,11 +149,13 @@ function changesOf(
   let next = state;
   let changes: Omit<ImportChanges, "state"> = {};
   if (transactions !== null) {
-    const { plan, to } = transactions;
+    const { plan, incomplete, to } = transactions;
     const { importedTo } = state;
+    // The day stays after an incomplete answer, so that the next fetch asks again (SPEC § Incomplete answer).
+    const stays = incomplete.length > 0 || (importedTo !== null && importedTo > to);
     next = {
       ...next,
-      importedTo: importedTo !== null && importedTo > to ? importedTo : to,
+      importedTo: stays ? importedTo : to,
       pendingTransactions: null,
     };
     changes = {
@@ -206,13 +214,19 @@ async function importOnce(
   };
 }
 
-function importedCounts({ plan, leftOut }: ReadyTransactions): ImportOutcome["transactions"] {
+function importedCounts({
+  plan,
+  leftOut,
+  incomplete,
+}: ReadyTransactions): ImportOutcome["transactions"] {
   return {
     kind: "imported",
     inserted: plan.inserts.length,
     updated: plan.updates.length,
     events: plan.events.length,
     leftOut,
+    // The outcome of a complete answer has no such key (SPEC § Incomplete answer).
+    ...(incomplete.length > 0 ? { incomplete } : {}),
   };
 }
 

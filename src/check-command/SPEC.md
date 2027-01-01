@@ -190,11 +190,14 @@ account, in config order, by the `kind` of what `storedImportProgress` gives, or
 | `error` | `import of <account>: error, <code>`, with `storage` or `stored-invalid` (§Failures) |
 
 - `<day>` is the stored `YYYY-MM-DD`, as it is. More transactions of the day `to` can still come (`src/ingest/SPEC.md` §Imported day).
+- `never imported` means that no complete answer was imported yet. Records of an answer that was not complete can be stored (T182,
+  `src/ingest/SPEC.md` § Incomplete answer).
 - The line is the same for both values of `triedOnOtherDay`. Nothing else of the stored state is known here: no number of attempts, time
   of day, pause, consent or raw response.
-- Every configured account has the line, also one without balance check settings. An account at a bank without a route has no stored
-  state, so it is `never tried`. The command does not know which banks have a route; the import command names such an account in every
-  run (`src/import-command/SPEC.md` §Accounts without a route). If a state is stored for it all the same, that is what the line says.
+- Every configured account has the line, also one without balance check settings. An account for which no fetch was ever
+  tried, for example because its bank has a problem or no consent, is `never tried`. This command does not know why; the import command
+  names such an account in every run (`src/import-command/SPEC.md` §Output). If a state is stored for it all the same, that is what the
+  line says. Since T186 the import command has a route for every configured bank.
 - The command shows the import and does not judge it. It reads no consent, no clock and not `alerts.import_max_age_days`, so the line of a
   day long ago or far ahead has the same form as any other. Judging it is the work of the alert (`src/alerts/SPEC.md` §Import that
   fails or stops).
@@ -425,8 +428,8 @@ can only show that the lines are the same as in H1; the result then says so.
 For H8, the test config has invented amounts in `tax.card_interest_ore` and `tax.expected_interest_ore`, with the expected one higher,
 and an `income_year` whose tax file is adopted.
 
-For H9, the test config also has an account at a bank with the adapter `sb1`, as `acc-001` in §Synthetic examples. If it has none, the
-result says that this part was not seen.
+For H9, the test config also has an account at a bank with the adapter `sb1`, as `acc-001` in §Synthetic examples, and
+no access is stored for that bank (T185). If it has none, the result says that this part was not seen.
 
 The result of each step (`ok`, or a generic description of the problem) and the date go in the table of the task file of T094 for H1
 to H5, of T095 for H6 and H7, of T102 for H8, and of T107 for H9 and H10: never an amount, date of a balance or a record, account, path or real value. Lines that `pnpm`
@@ -442,7 +445,7 @@ itself adds do not count in any step.
 | H6 | `pnpm finance:check --show-transfers` in a terminal | the lines of H1, and after that of the transfers as many pairs and ambiguous groups as it says; each has its accounts, booking dates and amounts, and no description or record id |
 | H7 | H3 with `--show-transfers` | both times only `finance check: --show-transfers needs a terminal as standard output`; the file is empty |
 | H8 | `pnpm finance:check` and `pnpm finance:check --show-amounts` in a terminal | the last line is `tax card: gap computed`; with the option it goes on with the year, the two amounts as typed in, a gap without a sign, and `too much is withheld` |
-| H9 | `pnpm finance:check --show-imports` in a terminal, on the day of an import | the lines of H1, and directly before that of the transfers one line for each configured account, in the order of the config: `transactions up to` that day for each account that the import command imported, and `never tried` for the account at the bank with the adapter `sb1` |
+| H9 | `pnpm finance:check --show-imports` in a terminal, on the day of an import | the lines of H1, and directly before that of the transfers one line for each configured account, in the order of the config: `transactions up to` that day for each account that the import command imported, and `never tried` for the account at the bank with the adapter `sb1`, for which nothing could be fetched (T185) |
 | H10 | H3 with `--show-imports` | both times only `finance check: --show-imports needs a terminal as standard output`; the file is empty |
 
 If a step fails, a new task repairs it before first use.
@@ -899,7 +902,7 @@ Not part of the command:
 - Alerts (`src/alerts/SPEC.md` §What runs the alerts): their own command calls `checkBalances` itself, not this command.
 - Judging the tax-card gap, with `alerts.tax_card_gap_ore` or otherwise: the alert for it (T104). Changing how it is computed
   (`src/tax`), what was already withheld, and what to do about a gap: the runbook `docs/runbooks/tax-card-check.md`.
-- Judging the import of an account, by its age, its consent or whether its bank has a route: the alert for it (`src/alerts/SPEC.md`
+- Judging the import of an account, by its age, its consent or a problem of its bank: the alert for it (`src/alerts/SPEC.md`
   §Import that fails or stops). Why an import fails, and repairing a stored state that is not valid (`src/ingest`).
 - An option for the tax card alone, and naming the problems in `data/`: `pnpm facts:due` does that.
 - Checking one account only, a period, and output in another format such as JSON.
@@ -927,7 +930,8 @@ Not part of the command:
   §Balance that does not match) [U]. Only its line shows it.
 - A terminal can keep what it shows, for example in its scroll-back or in a recording. The options cannot prevent that; the check
   for a terminal only keeps amounts and days out of files and pipes [U].
-- `never tried` does not say whether the bank of the account has a route in the app [U]. The import command does.
+- `never tried` does not say why nothing was fetched for the account, for example that its bank has a problem or no consent [U]. The
+  account's line in the import command does (amended in T185).
 - `--show-imports` shows up to which day an account is imported, but not whether that is too long ago, nor that a stored response still
   waits for its import [U]. The user of the app compares the day with today's.
 - A state that is not valid, of an account without balance check settings, is seen only with `--show-imports`; without it the exit code

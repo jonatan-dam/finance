@@ -194,11 +194,10 @@ describe("CC2 step 2: the config", () => {
 });
 
 describe("CC2 step 3: the bank", () => {
-  for (const id of ["bank-x", "bank-a", "Bank-B", " bank-b", "constructor", MARK.argument])
-    it(`${JSON.stringify(id)} is not a configured bank on this route`, () =>
+  for (const id of ["bank-x", "Bank-B", " bank-b", "constructor", MARK.argument])
+    it(`${JSON.stringify(id)} is not a configured bank`, () =>
       expectRefused((s) => {
         s.args = ["give", id];
-        if (id === "bank-a") s.config.push(withBankA("acc-001"));
       }, NO_BANK));
 
   it("an error of checkBank gives its kind", async () => {

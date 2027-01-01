@@ -73,7 +73,10 @@ export type FetchedTransaction = {
 /** One fetch of one account. */
 export type FetchBatch = {
   readonly accountId: string;
-  /** Whole days, inclusive: every booked item of each covered day is in `transactions`. */
+  /**
+   * Whole days, inclusive: every booked item of each covered day is in `transactions`, except when the parser that made the
+   * batch says beside it that the answer is not complete (`src/ingest/SPEC.md` § Incomplete answer).
+   */
   readonly window: { readonly from: IsoDate; readonly to: IsoDate };
   /** True when the fetch succeeded and its pending list is the bank's full current pending list. */
   readonly pendingComplete: boolean;

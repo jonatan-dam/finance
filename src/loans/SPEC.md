@@ -1,7 +1,7 @@
 # Loans: specification
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
-Year-end check: specified by T153, not built yet.
+Year-end check: specified by T153, built by T165.
 
 ## Purpose
 
@@ -1296,7 +1296,9 @@ leaves those loans out and says so, and never shows them as loans without a paym
 record belongs only to loans that name its account.
 
 For `missingLoanPayments`, `days` starts at the earliest booking date among the account's booked records and ends at its
-imported day (`storedImportedTo`). Without either, the caller does not call it.
+imported day (`storedImportedTo`). Without either, the caller does not call it. After a first import that was not complete, the first of these
+days can lack records (T182, `src/ingest/SPEC.md` § Incomplete answer, What it means for the readers). A payment that was made then can be in the list, because
+rule 1 of § Missing payments holds for its day although nobody could see it. The caller cannot tell: a known limit.
 
 **Nothing is stored.** The results are computed again from the records each time. A changed rule, a late record or a new balance
 entry therefore changes older results too, and no stored data needs a repair.
@@ -1336,7 +1338,7 @@ matchers in `notFound`. Amounts and dates are shown only at a terminal and on re
 
 ### Year-end check
 
-Specified in T153, not built yet. One pure function compares two amounts that the app has with the two figures that the user of the
+Specified in T153, built by T165. One pure function compares two amounts that the app has with the two figures that the user of the
 app reads in the pre-filled tax return: the debt at the end of a year, and the interest of that year. The app's debt is the entered
 balance. Its interest is **an estimate** (§ Payment detection). The check is for information: it changes no balance, no record and
 no config value, and it does not say which side is right.
@@ -1540,6 +1542,8 @@ What is not known about the tax return, and how it would show. The section claim
 | shows whole kroner [?] | off by less than one krone for each figure that was rounded |
 | shows only the user's part of a shared loan [?] | above 0 by about the same share of the debt and of the interest |
 
+Several rows can hold at once, and a row can hold only in part, for example for some fees only, or only for interest that is not yet due [?]. The difference is then the sum of these parts.
+
 Interest by day at the lender [L] gives a small difference of either sign (§ Known limits of the comparison).
 
 #### A shared loan
@@ -1569,6 +1573,8 @@ error holds a record id, an account, a text of a record or a detection rule.
   of the year are `undivided` until the next entered balance.
 - A payment day without a payment is a gap also when it was really not paid. The estimate is then right.
 - The covered days start at the first booked record (§ How the stored records reach these functions), so the year in which an account was first imported often has a `not-covered` gap.
+  When that import was not complete, this gap can be absent although records of the first days are missing (T182, the same section). A planned payment is then in the gap `missing`, but a missing
+  extra payment or return gives no gap, so `complete` can be true.
 - A loan that was not in the config, or whose id was changed in the year, has only the part that the config of today finds.
 
 ## Acceptance criteria
@@ -1946,7 +1952,7 @@ A16 stay as they are. They read no test file, so a test may import the type `Ing
 
 ### Year-end check (T153)
 
-T153 wrote no code; a follow-up task builds the function and meets these criteria. YE1 to YE28 are in § Synthetic examples. In the examples the divisions come from
+T153 wrote no code; T165 builds the function and meets these criteria. YE1 to YE28 are in § Synthetic examples. In the examples the divisions come from
 `divideLoanPayments`, and not from hand-made objects.
 
 - [ ] YC1 Exports and imports (adds to the list of LP1): `src/loans/index.ts` also exports `checkLoanYear` and the eight types of § Year-end check with exactly those
@@ -1968,7 +1974,7 @@ T153 wrote no code; a follow-up task builds the function and meets these criteri
 - [ ] YC12 Properties: the function changes no argument and accepts frozen ones. Property tests (fast-check) check every T153 invariant below over the generated loans, records and balances of LP12, with 1 to 3 loans in
       the group, years before, in and after the records, and figures that are null or from 0 to 10¹² øre.
 
-**Approved tests that change (T153).** The tests phase changes only these two, and only as stated. If any other approved test fails, it stops and reports it.
+**Approved tests that change (T153).** The tests phase of T165 changes only these two, and only as stated. If any other approved test fails, it stops and reports it.
 
 | Approved test | Change |
 |---|---|
@@ -2863,7 +2869,7 @@ Monthly balances (T127). Later pieces, in the order in which they must be built:
 - The parts of that command, in the order of its § Out of scope: the function (T146), the entry file and the script (T150), and the
   chore that brings `docs/runbooks/monthly-loan-balances.md` in line with § What the runbook leaves open: done by T151.
 - Loans: recognise loan payments in the stored records: specified by T129, built by T147 (§ Payment detection).
-- Specified by T153: Loans: year-end check against the pre-filled tax return (§ Year-end check). Its later pieces are in the list of T153 below.
+- Specified by T153, built by T165: Loans: year-end check against the pre-filled tax return (§ Year-end check). Its later pieces are in the list of T153 below.
 
 Not planned:
 - Deleting or rewriting a stored entry, and entries of a loan that is no longer in the config.
@@ -2875,12 +2881,13 @@ Not planned:
 
 Payment detection (T129). Later pieces, in the order in which they must be built:
 - Built by T147: Loans: find, divide and add up the payments on a loan (the four functions, LP1 to LP12).
-- Specified by T152, not built yet: Loan command: show the payments, what is unclear and what is missing
+- Specified by T152, built by T164: Loan command: show the payments, what is unclear and what is missing
   (`src/loan-command/SPEC.md` § Payments, LY1 to LY12). It reads the records as in § How the stored records reach these functions.
 - Follow-up task: Enable Banking adapter: deliver the payment reference in a field of its own, and compare `kid` with it. Only
   if the aggregator has such a field (fact `enable_banking.api.transaction_payment_reference`) and a bank fills it.
 
-The spec of the adapter `sb1` (roadmap G10) should give the other party's account and name the field names that § Which records are read uses.
+The spec of the adapter `sb1` (`src/adapters/sb1/SPEC.md` § Parsing, T179) gives the other party's name and account under the field names that § Which records
+are read uses.
 
 Not planned:
 - Any change to a record, to the budget in Actual, or to how transfers are matched, and finding loans that are not in the config.
@@ -2890,12 +2897,8 @@ Not planned:
 - An alert for a missing payment.
 
 Year-end check (T153). Later pieces, in the order in which they must be built:
-- Follow-up task: Loans: compare a year's debt and interest with the pre-filled tax return (the function `checkLoanYear`, YC1 to YC12).
-- Follow-up task: Loan command: ask for the figures of the tax return and show the year-end check (spec). It decides how the user of the app names the year and the loans of a
-  group, refuses a year that is not over, reads the records as `payments` does (`src/loan-command/SPEC.md` § Reading for `payments`), and always shows that the interest is an estimate, every gap, the day of each balance, `recordsAfter`, the
-  labels of the rates and that the amounts are of whole loans.
-- Follow-up task: Loan command: the year-end check (the code of that spec).
-- Follow-up task: Docs: the runbook for monthly loan balances describes the year-end check. It adds the step for the end of the year to `docs/runbooks/monthly-loan-balances.md`.
+- Built by T165: Loans: compare a year's debt and interest with the pre-filled tax return (the function `checkLoanYear`, YC1 to YC12).
+- Specified by T166, built by T167: Loan command: ask for the figures of the tax return and show the year-end check (`src/loan-command/SPEC.md` § Year-end check, LR1 to LR12). The step in the runbook was done by T169.
 
 Not planned:
 - Storing the figures or the result, and reading the tax return from a file or from Skatteetaten. Filing or correcting a tax return.

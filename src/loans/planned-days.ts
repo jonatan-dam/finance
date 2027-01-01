@@ -8,6 +8,7 @@ import {
   firstPaymentMonthOnOrAfter,
   fixedPaymentOf,
   lastPaymentMonthOnOrBefore,
+  nextDay,
   parseDay,
   rowPaymentDay,
   validDay,
@@ -74,6 +75,24 @@ export function lastDayNumberOf(loan: LoanConfig, month: number): number {
   const here = dayNumber(plannedDay(loan, month));
   const next = dayNumber(plannedDay(loan, month + 1));
   return Math.floor((here + next) / 2);
+}
+
+/** The last day whose due day is the planned payment day of `month`: `lastDayNumberOf` as a calendar day. */
+export function lastDayOf(loan: LoanConfig, month: number): Day {
+  const last = lastDayNumberOf(loan, month);
+  let day = plannedDay(loan, month);
+  // At most half a month of steps, or to the end of the calendar's last month.
+  while (dayNumber(day) < last) day = nextDay(day);
+  return day;
+}
+
+/**
+ * The first day whose due day is the planned payment day of `month`. `first` is `firstPlannedMonth(loan)`:
+ * before the first payment of a term the days do not count, and without a term they start with the calendar.
+ */
+export function firstDayOf(loan: LoanConfig, first: number, month: number): Day {
+  if (month > first) return nextDay(lastDayOf(loan, month - 1));
+  return fixedPaymentOf(loan) === null ? plannedDay(loan, month) : FIRST_ISO_DAY;
 }
 
 /** The month index of the planned payment day nearest to `day`. `first` is `firstPlannedMonth(loan)`. */

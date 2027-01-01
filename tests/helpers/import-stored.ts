@@ -220,18 +220,21 @@ type FakePage = {
   readonly items: readonly FetchedTransaction[];
   readonly pendingComplete: boolean;
   readonly leftOut: number;
+  /** Why the answer is not complete (T182); the fake route gives the key only when the page has it. */
+  readonly incomplete?: readonly string[];
 };
 
 /** The transactions part of a raw response whose only page holds `items` for the fake route. */
 export function fakePages(
   items: readonly FetchedTransaction[],
   window: RawTransactionPages["window"],
-  o: { readonly pendingComplete?: boolean; readonly leftOut?: number } = {},
+  o: Partial<Omit<FakePage, "items">> = {},
 ): RawTransactionPages {
   const page: FakePage = {
     items,
     pendingComplete: o.pendingComplete ?? true,
     leftOut: o.leftOut ?? 0,
+    ...(o.incomplete === undefined ? {} : { incomplete: o.incomplete }),
   };
   return { window, pages: [JSON.stringify(page)] };
 }
@@ -263,8 +266,12 @@ export function fakeRoute(over: Partial<BankRoute> = {}) {
     rules: RULES,
     fetchAccount: () => Promise.reject(new Error("importStored sent a request")),
     parseTransactions: (accountId, raw, rawRef) => {
-      const { leftOut } = JSON.parse(raw.pages[0] ?? "") as FakePage;
-      return { ok: true, value: { batch: fakeBatch(accountId, raw, rawRef), leftOut } };
+      const { leftOut, incomplete } = JSON.parse(raw.pages[0] ?? "") as FakePage;
+      const batch = fakeBatch(accountId, raw, rawRef);
+      return {
+        ok: true,
+        value: { batch, leftOut, ...(incomplete === undefined ? {} : { incomplete }) },
+      };
     },
     parseBalance: (accountId, raw, rawRef) => ({
       ok: true,
@@ -297,5 +304,13 @@ export const SAVED = { kind: "saved" } as const;
 export const failed = (code: string) => ({ kind: "failed", code }) as const;
 export const imported = (inserted: number, updated: number, events: number, leftOut = 0) =>
   ({ kind: "imported", inserted, updated, events, leftOut }) as const;
+/** The outcome of an answer that is not complete, with the reasons of the route (T182). */
+export const partly = (
+  incomplete: readonly string[],
+  inserted: number,
+  updated = 0,
+  events = 0,
+  leftOut = 0,
+) => ({ ...imported(inserted, updated, events, leftOut), incomplete }) as const;
 /** The outcome when both parts failed with `code`. */
 export const bothFailed = (code: string) => ({ transactions: failed(code), balance: failed(code) });

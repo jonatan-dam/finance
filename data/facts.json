@@ -1079,8 +1079,8 @@
         "publisher": "Skatteetaten",
         "published": "2026-12-07"
       },
-      "checked_on": "2026-12-24",
-      "next_check": "2026-12-31",
+      "checked_on": "2027-01-01",
+      "next_check": "2027-12-01",
       "trigger": "Weekly in December",
       "notes": "The 2026 version was merged on 2025-12-08. The 2027 version (PR #24 'Trekkrutine 2027') was merged to master on 2026-12-07; PR #25 'oppdatere satser etter budsjettavtale' (2026-12-02) updated the rates after the budget agreement. Check weekly in December for further rate updates."
     },
@@ -1632,17 +1632,22 @@
     },
     {
       "id": "sb1.personal_client.api.login_scope",
-      "value": "unknown",
+      "value": "none",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "SB1 developer portal: guide Create a customer client",
+        "url": "https://developer.sparebank1.no/#/documentation/gettingstarted",
+        "publisher": "SB1",
+        "published": null
+      },
+      "checked_on": "2026-12-31",
       "next_check": "2027-01-29",
       "trigger": null,
-      "notes": "The value of the scope parameter of the login that gives only read access to accounts and transactions, or exactly 'none' when the login takes no scope; no other text (T133, option scope). Both official tutorials log in without a scope (read 2026-12-28), but they do not say that no scope exists, so it is not known whether read-only access can be asked for. The developer portal (read 2026-12-29) logs in without a scope and names none on any page that was read, and its FAQ says that the tokens can be used to transfer money. The owner decided on 2026-12-29 to keep this unknown, so no login starts."
+      "notes": "The value of the scope parameter of the login that gives only read access to accounts and transactions, or exactly 'none' when the login takes no scope; no other text (T133, option scope). 'none' does not mean read-only: the FAQ of the portal says that the tokens can be used to transfer money. This is an accepted risk since 2026-12-31; only the adapter is read-only, not the token. L because the guide has no date and no page says outright that no scope exists: the portal (read by hand 2026-12-31) and both official tutorials (read 2026-12-31, the Python one last changed 2024-03-26) log in without one."
     },
     {
       "id": "sb1.personal_client.api.bank_parameter",
@@ -2021,7 +2026,7 @@
       "checked_on": "2026-12-29",
       "next_check": "2027-01-29",
       "trigger": null,
-      "notes": "The agreement that a user accepts when creating a client was not read. L because the FAQ has no date (T133, needed by the import route)."
+      "notes": "The agreement that a user accepts when creating a client was read by hand on 2026-12-31: it does not mention automatic calls, so it neither allows nor forbids them, and it says that documented limits must not be circumvented. The 60 requests are from the FAQ, last read 2026-12-29. L because the FAQ has no date (T133, needed by the import route)."
     },
     {
       "id": "sb1.personal_client.api.row_limit",
@@ -2031,11 +2036,16 @@
       "applies_to": null,
       "status": "unknown",
       "label": "?",
-      "source": null,
-      "checked_on": null,
+      "source": {
+        "title": "SB1 developer portal: API page Transactions, version 1",
+        "url": "https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422",
+        "publisher": "SB1",
+        "published": null
+      },
+      "checked_on": "2026-12-31",
       "next_check": "2027-01-29",
       "trigger": null,
-      "notes": "Placeholder from T160 (option rowLimit). Only digits: a value of the parameter rowLimit of the Transactions API that the API accepts and really applies, so that a longer list comes back with exactly that many items. The largest such value is best. Also of use: the default of rowLimit, and what happens above the largest value. The portal could not be read on 2026-12-29. A third-party copy of the bank's specification (May 2026) gives the type integer (int64) and no default or maximum, so the portal may not state one either; a request after the first login may be the only way to find it."
+      "notes": "Placeholder from T160 (option rowLimit). Only digits: a value of the parameter rowLimit of the Transactions API that the API accepts and really applies, so that a longer list comes back with exactly that many items. The largest such value is best. Also of use: the default of rowLimit, and what happens above the largest value. The portal (read by hand 2026-12-31) says only 'Maximum number of transactions returned', type integer (int64), and states no default and no maximum. So the documentation does not answer this; an answer of the API after a login, or a written answer from the publisher, may be the only way to find it."
     },
     {
       "id": "sb1.personal_client.api.card_transactions",
@@ -2651,6 +2661,132 @@
       "next_check": "2026-12-29",
       "trigger": null,
       "notes": "Placeholder from T153 (year-end check of loans). How the debt and the interest of a loan with two borrowers are divided between them in the pre-filled tax returns."
+    },
+    {
+      "id": "tax.yearly_tax.standard_deduction_rule",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder (T157). Question: from which income the minimum deduction for wages (minstefradrag) is computed, whether holiday pay is part of it, whether it is the rate times that income up to the maximum, and whether there is a lower limit. Likely primary source: skatteloven §§ 6-30 to 6-32."
+    },
+    {
+      "id": "tax.yearly_tax.ordinary_income_rule",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder (T157). Question: whether the personal allowance and the special deduction for Finnmark and Nord-Troms are both subtracted from ordinary income before the rate on ordinary income, and whether a part that is larger than the income is lost for a wage earner. Likely primary source: skatteloven chapter 15 and Stortingets skattevedtak."
+    },
+    {
+      "id": "tax.yearly_tax.national_insurance_rule",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder (T157). Question: how national insurance on wages (trygdeavgift) is computed for a year: which income it applies to (holiday pay included or not), that nothing is paid at or below the floor, that the rate applies to the whole income above it, and that it is at most a share of the income above the floor. Likely primary source: folketrygdloven § 23-3."
+    },
+    {
+      "id": "tax.yearly_tax.bracket_tax_rule",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder (T157). Question: from which income bracket tax (trinnskatt) is computed for a wage earner (before all deductions or not, holiday pay included or not), and whether each rate applies only to the part between its threshold and the next. Likely primary source: Stortingets skattevedtak and skatteloven chapter 12."
+    },
+    {
+      "id": "tax.yearly_tax.rounding",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Placeholder (T157). Question: how the yearly tax of a person is rounded: the minimum deduction, ordinary income, each of the three taxes, each bracket and the total. The golden tests of the projection need it; the projection itself does not. Searched 2026-12-29 without an answer: the regulation of 1984 on rounding was repealed from 2017 and the skattevedtak for 2027 has no rounding rule. To read next: skattebetalingsforskriften § 10-4-4 (seen only in a search result) and the regulation that repealed the one of 1984 (FOR-2016-12-09-1533)."
+    },
+    {
+      "id": "tax.interest_deduction.timing",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder (T157). Question: for which income year a private person deducts interest on a loan: the year in which it is paid, falls due or accrues, and which of these a lender reports for the pre-filled tax return. Likely primary source: skatteloven chapter 14 and Skatteetaten's guidance on interest."
+    },
+    {
+      "id": "tax.interest_deduction.loan_fees",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder (T157). Question: whether fees on a loan (a fee for each payment, a fee when the loan is set up) are deducted in the same way as interest, and whether a lender includes them in the interest that it reports."
+    },
+    {
+      "id": "tax.interest_deduction.joint_loans",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder (T157). Question: how two people who have one loan together divide the interest that they deduct: by what each has paid, equally, or freely, and what differs for spouses."
+    },
+    {
+      "id": "tax.holiday_pay.base",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder (T157). Question: which earnings of the year before holiday pay is computed from (last year's holiday pay included or not), and how the pay for the days of holiday is taken out of the wages of a monthly-paid employee. Likely primary source: ferieloven §§ 10 and 11."
     }
   ]
 }
