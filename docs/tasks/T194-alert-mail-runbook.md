@@ -54,11 +54,11 @@ Not in this task:
       `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. `docs/tasks/T194-plan.md` is ready for the plan gate: 6 steps, no open questions, and the task can be done as specified.
-- **Done:** the plan, in the commit "T194: hand-off plan".
-- **Next step:** the plan gate, then step 1 of the plan (the new runbook).
-- **Failing checks:** none known from this phase; only the plan, this file and `docs/STATUS.md` changed.
-- **Files changed:** `docs/tasks/T194-plan.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** implement, done. All steps of `docs/tasks/T194-plan.md` are built.
+- **Done:** the commit "T194: runbook for the alert mail and corrections in four runbooks".
+- **Next step:** the merge gate, with its reviews.
+- **Failing checks:** `pnpm check` stops at 9 tests of B11 and B14 in `src/actual-sync`, which `docs/STATUS.md` lists as failing in the AI sandbox only. Its other parts pass, the later ones run one by one.
+- **Files changed:** `docs/runbooks/alert-mail.md`, `enable-banking-app.md`, `consent-renewal.md`, `sb1-personal-client.md`, `tax-card-check.md` and `README.md` in `docs/runbooks/`, `src/alert-command/SPEC.md`, this file, `docs/STATUS.md`.
 - **Follow-ups outside `paths:`** (for the task that adds the service of the alert command, roadmap G7): `docs/runbooks/install-linux.md` § Daily use says that no command sends alerts, and its table in § The secrets lacks
   `alerts.mail_server.password_ref`.
 
