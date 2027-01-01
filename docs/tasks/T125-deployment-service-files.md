@@ -63,13 +63,15 @@ Not in this task:
       `__` is left, and every `ExecStart=` has exactly three words, of which the first and the third start with `/`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. The plan is ready for the plan gate.
-- **Done:** `docs/tasks/T125-plan.md` (3 steps, no open questions), in the commit `T125: hand-off plan`. Before it, in `T125: hand-off tests`, the
-  approved tests: `src/deployment/systemd-files.test.ts`, `src/deployment/systemd-files.properties.test.ts` and `tests/helpers/deployment.ts`.
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan, the four service files in `src/deployment/systemd/`.
-- **Failing checks:** `pnpm test`, and so `pnpm check`: the 138 tests of `src/deployment` fail until the seven files exist, as intended. `pnpm typecheck` and
-  `pnpm lint` pass. The other parts of `pnpm check` were not run in this session, which changed only text in `docs/`.
-- **Files changed:** `docs/tasks/T125-plan.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** implement, done. All 3 steps of the plan are finished.
+- **Done:** the seven files of the SPEC, in the commits `T125: add the four service files` and `T125: add the target and the two timers`. The 138 tests of
+  `src/deployment` pass. The four services were compared: only the lines that the SPEC gives to one service differ.
+- **Next step:** the code review and the security review of the branch, then the merge gate. The check by hand H1 to H10 comes before first use.
+- **Failing checks:** `pnpm test`: 9 of 16426 tests fail, all of B11 and B14 in `src/actual-sync`, which are known to fail in the AI sandbox only
+  (`docs/STATUS.md`); so `pnpm check` as one command does not pass here. Its parts were run one by one: `format:check` reports only a placeholder file of
+  the sandbox that it cannot read, and `typecheck`, `lint`, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass.
+- **Files changed:** `src/deployment/systemd/` (`finance-import.service`, `finance-push.service`, `finance-check.service`, `finance-backup.service`,
+  `finance.target`, `finance.timer`, `finance-backup.timer`), `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase copies the criteria of T124 and adds only what is missing for a test. [U]
@@ -78,6 +80,10 @@ Not in this task:
 - The tests read the files and need no systemd, because the machine that runs the checks may not have it. A check with systemd's own tool is
   part of the check by hand. [U]
 - One test makes sure that no file starts the restore program, because only a person may do that. [U]
+
+Decided in the implement phase:
+
+- No deviation from the plan. Each file has one comment at the top, and the services have two more that separate the common lines from their own. [U]
 
 Decided in the plan phase:
 
