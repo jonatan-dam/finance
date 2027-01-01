@@ -116,6 +116,15 @@ Decided in the implement phase, as the plan recommends:
 - More than 65_536 bytes before `secureConnect` give `protocol` only after the check of the certificate; when that check fails, the result is `tls`. [U]
 - All pieces that arrive before `secureConnect` are joined and read as one piece. No test covers a second piece after a complete greeting. [U]
 
+## Follow-ups
+The three decisions of the implement phase are where the code goes beyond or departs from the text of `src/alerts/SPEC.md`. For each, the follow-up either writes the rule of the code into the SPEC or changes the code and its tests.
+
+Follow-up task: Alerts: SPEC and code agree on bytes that arrive before the certificate check (§ Connection): the pieces are joined and read as one, so a second piece after a complete greeting gives `protocol`, while § Conversation names only the same piece.
+
+Follow-up task: Alerts: SPEC and code agree on more than `MAX_ANSWER_BYTES` before the certificate check (§ Conversation): the SPEC counts when a piece arrives and gives `protocol`; the code judges after the check, so a failed check gives `tls`.
+
+Follow-up task: Alerts: SPEC says that in steps 1 to 6 more bytes in the same piece give `protocol` before the code is judged, also for a refusing answer (§ Conversation), with a test.
+
 ## Before first use
 - With a mail server and a mailbox of their own, the user of the app does the checks H1 to H5 of `src/alerts/SPEC.md` § Check by hand. It can only be done once the alert command can be
   started. Never by an AI session.
