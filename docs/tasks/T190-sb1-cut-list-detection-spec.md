@@ -74,24 +74,29 @@ Not in this task:
 - The login, its scope and the tokens.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-- [ ] CL1 **Options and request.** `Sb1ReaderOptions` has no `rowLimit`, and no request has a parameter of that name; a `transactionsRequest` with one is still refused. `maxRequests` or `othersMost` of −1, 1.5 or `NaN` gives `RangeError` without a request.
-- [ ] CL2 **Order.** `fetchAccount` sends the first list, the balance, and then at most the longer period, from 366 days before `from` to `to`. Without `maxRequests` it sends only the first two.
-- [ ] CL3 **No extra request** is sent for an empty list; a close list below `othersMost`; a list with errors; a body without a list `transactions`; a first list that failed; a balance with `access-refused` or `rate-limited`; and when `sent` has reached `maxRequests`, retries included.
+- [ ] CL1 **Options and request.** `Sb1ReaderOptions` has no `rowLimit`, and no request has a parameter of that name; a `transactionsRequest` with one is still refused. An `othersMost` of −1, 1.5 or `NaN` gives `RangeError` without a request.
+- [ ] CL2 **Order.** `fetchAccount` sends the first list, the balance, and then at most the longer period, from 366 days before `from` to `to`.
+- [ ] CL3 **No extra request** is sent for an empty list; a close list below `othersMost`; a list with errors; a body without a list `transactions`; a first list that failed; a balance with `access-refused` or `rate-limited`; and when the first list needed as many requests as one call may send (C7).
 - [ ] CL4 **Faults.** For each error of a `GET`, and for an answer that is not JSON, has no list or has errors, the longer period is sent once, the first list and the balance stay as they were, `longer` is null, and `stoppedBy` is as in § Requests (null after a `client-error`).
 - [ ] CL5 **Stored text.** `pages` has exactly the one text of § What is stored for a cut list, with the body unchanged. No item of the longer period is in the result. `requests` has the right numbers.
 - [ ] CL6 **Parser, shape.** Each other form named in § What the parser gives, and a text of the old form, gives "shape". For any text the parser gives a result and never throws.
-- [ ] CL7 **Parser, complete or not.** C1 to C6 give the named `incomplete`. A list has `not-shown` exactly when it is not whole. `pendingComplete` is false for every incomplete answer.
+- [ ] CL7 **Parser, complete or not.** C1 to C8 give the named `incomplete`. An answer has `not-shown` exactly when it has no errors and its list is not whole. `pendingComplete` is false for every incomplete answer.
 - [ ] CL8 **Facts.** With `api.row_limit` unknown, missing or of a wrong form, `sb1ReaderOptions` gives the options, `give` shows an address, and the import sends its requests.
 - [ ] CL9 **Secrecy and wiring.** SF11 holds for the extra request, whose `op` is "transactions". `index.ts` also exports the type `Sb1RequestCount` and no other new name.
 - [ ] CL10 **Invariants.** Property tests check all invariants below. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for its gate.
-- **Done:** § Cut lists in the SPEC of the SB1 adapter, notes in three other SPECs that point to it, and one placeholder fact. The second session reduced the section from 24 to 10 criteria (CL1 to CL10) and moved the quota in the route and
-  dividing a window to follow-ups. Two commits "T190: hand-off spec".
-- **Next step:** the spec gate. Then the three follow-up tasks in § Out of scope of cut lists, in that order, and `pnpm task facts sb1.personal_client.api.requests_per_hour` before the second one.
+- **Phase and state:** spec, repaired after the gate said no in round 1 (S6); waits for its gate again.
+- **Done:** § Cut lists in the SPEC of the SB1 adapter (CL1 to CL10), notes in four other SPECs that point to it, and one placeholder fact.
+- **The repair of S6:** the gate found approved tests that would fail and were not named: those of T189, and two files of the import command. Naming them was not enough. Without an extra request no list with items could be complete, so BV5 to
+  BV8 could not hold. So the rule changed: the extra request now takes the place of a retry that was not needed, and is part of this step. An answer with errors has the reason `errors` and never `not-shown`. BV1 to BV9 and their
+  tests then stay as they are. The tables "Approved tests that change" and "Approved text that changes" were made again, by file and case, from a search for the row limit and from reading the tests that run an SB1 import, their
+  helpers and the SPECs that they test. A list of what stays was added.
+- **Checked:** a small model of the rules, run once and not kept, gave the results of C1 to C8, and no cut list as complete in 300000 random cases. The approved tests were read, not run against new code, because there is none.
+- **Next step:** the spec gate. Then the three follow-up tasks in § Out of scope of cut lists, in that order, and `pnpm task facts sb1.personal_client.api.requests_per_hour` before the third one.
 - **Failing checks:** `pnpm test` has 9 failures, all in B11 and B14 of `src/actual-sync`, which fail inside the AI sandbox only (`docs/STATUS.md` § Known limits). The other parts of `pnpm check` were run one by one and pass.
-- **Files changed:** `src/adapters/sb1/SPEC.md`, `src/consent-command/SPEC.md`, `src/import-command/SPEC.md`, `src/ingest/SPEC.md`, `data/facts.json`, `docs/STATUS.md`, this file.
+- **Files changed:** `src/adapters/sb1/SPEC.md`, `src/consent-command/SPEC.md`, `src/import-command/SPEC.md`, `src/ingest/SPEC.md`, `src/reconcile/SPEC.md`, `data/facts.json`, `docs/STATUS.md`, this file; `docs/facts-log.md` by the facts
+  session.
 
 ## Decisions and assumptions (with labels)
 - The first assessment and the recommended rule were reasoned out when this task was written, and not tried. The spec phase checks both. [U]
@@ -109,15 +114,19 @@ Not in this task:
 - An empty list without errors is complete, because a limit is at least 1. `rowLimit` is no longer sent. [U]
 - The reason `row-limit` becomes `not-shown`. A stored text of the old form gives "shape"; none can exist, so nothing stored is deleted or converted. [U]
 - An extra request is never tried again, and the balance is asked for before it. [U]
-- The reader sends an extra request only when its caller allows it with `maxRequests`. How the route shares the quota is a follow-up with its own spec; until then no extra request is sent, and an account with items stays incomplete. [U]
-- The placeholder fact `sb1.personal_client.api.requests_per_hour` [?] stays in `data/facts.json`, so that it can be read before that follow-up. Nothing in this part needs it. [U]
+- The extra request takes the place of a retry that the first list did not need: at most `maxRetries` + 1 requests for transactions in one call, or 2 when `maxRetries` is 0. So the most that a round can send does not rise for `maxRetries`
+  of at least 1, and no module has to count over the accounts. This replaces the earlier choice of this task, a `maxRequests` from the caller. [U]
+- With `maxRetries` 1, a first list that needed its retry stays `not-shown` until a later fetch. Accepted, because the next fetch repairs it. [U]
+- An answer with errors is not judged for a cut and has only the reason `errors`, beside `skipped`. It is incomplete in any case, and approved lines of the import and the balance check stay true. [U]
+- The fake bank of the import tests gets older items, so that approved tests keep their complete lines. This is better than making them expect incomplete ones, which would take away the test of the whole chain. [U]
+- The placeholder fact `sb1.personal_client.api.requests_per_hour` [?] stays in `data/facts.json`, so that it can be read before the follow-up about dividing. Nothing in this part needs it. [U]
 - The fact `row_limit` stays as a record that no code reads. [U]
-- The first version had 24 criteria, more than the limit of 12. This task keeps the first 10 (CL1 to CL10). The quota in the route and dividing a window are follow-ups with their own specs, so two points of "In scope" above are only
+- The first version had 24 criteria, more than the limit of 12. This task keeps 10 (CL1 to CL10). Dividing a window, with one number of requests for all accounts, and passing the answers for other accounts are follow-ups with their own specs, so these points of "In scope" above are only
   noted here, not specified. What this part lacks makes a list incomplete, never complete. [U]
 - The stored text keeps a list `lists` with one entry, so that dividing can add entries later without making stored texts invalid. [U]
-- The rules and examples were worked out by hand and not run. The property tests of the code task check them. [U]
+- The rules and examples were worked out by hand and tried with a small model only (Progress). The property tests of the code task check them. [U]
 
 ## Before first use
 - By the user of the app, once this is built: one month of a busy account compared with the bank by hand, to see that no item is missing from a list that counted as complete.
-- By the user of the app, with their own access and outside this repository, once the follow-up about the quota is built too: whether the list of an account with few items and that of one with many both become complete within a day or two, and whether the
+- By the user of the app, with their own access and outside this repository, once this is built: whether the list of an account with many items becomes complete within a day or two (one with few items can need the follow-up about other accounts), and whether the
   bank ever answers `rate-limited`. Only the rule is reported, never the data.

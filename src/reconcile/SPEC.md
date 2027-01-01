@@ -936,7 +936,8 @@ Done by the user of the app with the user's own access, outside this repository.
 
 For the tests-only follow-up task (§ Out of scope on the SB1 route). They describe what the present code does, so each test passes without a change to code or to an approved test. When one fails, the task stops and
 reports it. BV1 to BV4 and BV9 are tests of this module and import no adapter. BV5 to BV8 run the functions of the import command and the check command on one store, with a fake bank and a fixed
-clock, as the tests of T101 do. In these, a day is a day with one import, `acc` is one account at an SB1 bank with a booked item in the first answer, every other change of its balance is explained by an item unless stated, and "own profile" is
+clock, as the tests of T101 do. (T190: from the code task of `src/adapters/sb1/SPEC.md` § Cut lists on, the fake bank also has older items than each window, so that an answer without errors is shown to be complete. These
+items are never imported, and BV5 to BV8 do not change.) In these, a day is a day with one import, `acc` is one account at an SB1 bank with a booked item in the first answer, every other change of its balance is explained by an item unless stated, and "own profile" is
 the synthetic one of §Settings.
 
 - [ ] BV1 **Lags.** Every row Q1 to Q13 gives the named results of `compareBalances` at each stage; the fixture carries `"_synthetic": true`.

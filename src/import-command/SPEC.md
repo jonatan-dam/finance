@@ -730,8 +730,9 @@ Step 7 handles all banks in config order, whatever their route. An SB1 bank with
 - **What is written.** A refresh changes the stored access (ADR 0024). It is the only way in which this command changes `bank_consents`: only for an SB1 bank, and only after the attempt
   of one of its accounts was saved. An access token is only in memory, in the route.
 - **With the facts of today** (2026-12-31) only `sb1.personal_client.api.row_limit` is unknown [?]. Each SB1 bank then gets the line about it (IX4), and nothing is sent.
-- **T190:** from the code task of `src/adapters/sb1/SPEC.md` § Cut lists on, that fact is not read, and IX3, IX4 and the reason `row-limit` change as named there. An account whose list is not empty is then
-  incomplete until the follow-up about the quota is built (§ Out of scope of cut lists there).
+- **T190:** from the code task of `src/adapters/sb1/SPEC.md` § Cut lists on, that fact is not read, and the reason `row-limit`, the time of § Stop signal on the
+  SB1 route for `max_retries` 0, "SB1 calls" and the examples IX1, IX3 to IX6 and IX12 change as named there ("Approved text that changes"). An account with items then costs one more request, and it is complete when the
+  bank has more, older items of it.
 
 ### Lines and exit codes of the SB1 route
 
