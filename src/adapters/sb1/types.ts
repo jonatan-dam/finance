@@ -175,8 +175,8 @@ export type RawBalance = { readonly accountId: string; readonly body: string };
 export type AccountFetch = {
   readonly transactions: Sb1Result<RawTransactions, Sb1ReadError>;
   readonly balance: Sb1Result<RawBalance, Sb1ReadError>;
-  /** What was sent for the transactions (§ Types of cut lists). Stub of T201: the code task makes it required. */
-  readonly requests?: Sb1RequestCount;
+  /** What was sent for the transactions (§ Types of cut lists). */
+  readonly requests: Sb1RequestCount;
 };
 
 /** What one call of `fetchAccount` sent for transactions. It holds numbers and an error only. */
