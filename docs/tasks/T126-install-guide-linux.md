@@ -46,8 +46,9 @@ command, `src/config/SPEC.md` and `src/secret-refs/SPEC.md`. Documentation only:
       example of one. `pnpm public:check` passes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** merge gate: status written as merged
-- **Done:** all 6 steps of the plan, in one commit: `T126: install guide for Linux with systemd`.
+- **Phase and state:** implement: done, with both findings of the merge gate (round 1) repaired.
+- **Done:** all 6 steps of the plan (`T126: install guide for Linux with systemd`), then
+  `T126: check the service files on test paths, then remove the test and fill in the instance paths`.
 - **Next step:** review and merge gate.
 - **Failing checks:** `pnpm check` stops in `pnpm test`: 9 tests in two files of `src/actual-sync` (B11 and B14, known to fail only in the AI sandbox).
   Typecheck, lint and format ran before it; `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` were run one by one and pass.
@@ -70,6 +71,11 @@ Decided in the implement phase:
 - The guide was written as one file in one commit, not one commit for each plan step. [V]
 - Names, options and links were compared with the SPECs and service files by reading; no command of the guide was run, and the anchors were not
   tried in a rendered page. [U]
+
+Decided in the repair after the merge gate:
+
+- The guide fills in the copies with test paths for H1 to H10, then turns off both timers, stops the services, removes every drop-in of the units and
+  copies the files again with the instance paths. At a first installation no other drop-in of these units should exist. None of these commands was run. [U]
 
 Decided when the task was written:
 
