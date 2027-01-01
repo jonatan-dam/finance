@@ -45,9 +45,10 @@ Not in this task:
       passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan: done, ready for the plan gate
-- **Done:** `docs/tasks/T199-plan.md` (7 steps, no open question). The two runbooks are not changed yet.
-- **Next step:** the plan gate, then the implement phase from step 1 of the plan.
+- **Phase and state:** plan: done, ready for the plan gate (round 2)
+- **Done:** `docs/tasks/T199-plan.md` (7 steps, no open question). Round 1 of the gate asked for a named command for each criterion. Each of the 12 now has one (C1 to C12 in the plan), with what it must find or no longer find, and the
+  reading beside it. The two runbooks are not changed yet.
+- **Next step:** the plan gate, then the implement phase from step 1 of the plan. Run each search of the plan by itself: a longer chain of commands was refused in this session.
 - **Failing checks:** none known from this phase, which changes no code. `docs/STATUS.md` § Known limits names the tests that fail in the AI sandbox only.
 - **Files changed:** `docs/tasks/T199-plan.md`, this file, `docs/STATUS.md`.
 
@@ -63,6 +64,8 @@ Decided in the plan phase:
 - The alert runbook now says to keep the test secret with the mail password until the check of the services is done, because H12 of `src/deployment/SPEC.md` needs it. Before, it said to remove it after the first check. [U]
 - After a refused login the runbook names `finance.timer`, and as the other way taking `alerts.mail_server` out of the config, which keeps the imports running. [V] (both read in `src/deployment/SPEC.md` § Alerts without mail settings on
   2027-01-01)
+- The criteria are checked by searches for fixed texts, which the plan names, because no test covers a runbook and this task may not add one. A search shows only that a text is there, so the reading against the SPECs stays. [U]
+- Someone with the older files notes their own drop-ins first and puts them back afterwards, because the cleaning up after the test steps removes every drop-in. [V] (read in `docs/runbooks/install-linux.md` on 2027-01-01)
 - The guide does not offer to leave `finance-alert.service` out of the copies for someone who wants no alerts, because the SPEC says that this was not tried. [U]
 
 ## Before first use
