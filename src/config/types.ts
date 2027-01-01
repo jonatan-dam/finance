@@ -372,6 +372,21 @@ export type AlertsConfig = {
   readonly tax_card_gap_ore: Money;
   /** Most calendar days between the last imported day of an account and today that is not an alert; integer 1–3650; 3 when absent (T106). */
   readonly import_max_age_days: number;
+  /** Absent when the input has none; the app can then send no alert (T162). */
+  readonly mail_server?: MailServerConfig;
+};
+/** The mail submission server for alerts (T162, `src/alerts/SPEC.md` § Config options). Every field is required. */
+export type MailServerConfig = {
+  /** DNS name in lower case, with at least two labels; the name that the server's certificate must have. */
+  readonly host: string;
+  /** The port on which the server speaks TLS from the first byte; integer 1–65535. */
+  readonly port: number;
+  /** User name for the login; 1 to 254 characters from U+0021 to U+007E. */
+  readonly user: string;
+  /** The address of the sender. */
+  readonly from: string;
+  /** Reference to the password for the login; no other field of the config names the same secret. */
+  readonly password_ref: SecretRef;
 };
 export type ActualConfig = {
   readonly server_url: string;

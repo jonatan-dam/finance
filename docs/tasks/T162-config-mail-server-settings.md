@@ -85,16 +85,21 @@ issues at some paths means these and no others, all `invalid-schema`.
       with one invalid field, integers inside, at and outside both limits of `port`, and strings near the edge of each rule.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done again after round 1 of the spec gate; waits for the spec gate.
-- **Done:** `src/config/SPEC.md` § Alert mail server with its rules, MS1 to MS12, invariants, examples, config options, out of scope and open
-  questions; the matching lines in `src/alerts/SPEC.md` § Config options; one invariant in `src/config/CLAUDE.md`. Repaired after the gate (S5,
-  S6): the older rules that "a secret of its own" limits now have an exception for T162 at their own place, and the new section names them
-  under "Older rules that this limits". They are the rule of `actual.encryption_password_ref` (T060), and for `backup` (T117) the list of
-  combinations that load, two invariants, one line of Out of scope and the row in Config options. MS1 to MS12 are unchanged. Both commits:
-  "T162: hand-off spec".
-- **Next step:** the spec gate, then the tests phase from MS1 to MS12 and the T162 invariants.
-- **Failing checks:** none known. Only text changed, so the tests were not run.
-- **Files changed:** `src/config/SPEC.md`, `src/config/CLAUDE.md`, `src/alerts/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** the type `MailServerConfig` and the optional field `alerts.mail_server` as interface stubs, and three new test files (commit
+  "T162: hand-off tests"):
+  - `src/config/config.mail-server.test.ts`: MS2 to MS11, one test per value of the lists (the two longest `host` and `from` values are tested
+    together with the first refused one), and from the SPEC text also one issue when `password_ref` equals two other references, and
+    `password` in place of `password_ref`.
+  - `src/config/config.mail-server-types.test.ts`: MS12, the types and freezing.
+  - `src/config/config.mail-server.properties.test.ts`: MS12, every T162 invariant as a property test.
+  - MS1 has no test of its own: no approved test, helper or fixture changed, and the proof runs all other tests too.
+  - Proof: 228 tests in 3 files pass with the throwaway implementation. Shown to fail: 214 on the stubs, 14 on 29 deliberate faults, 0 by the
+    type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test`: the new tests fail until the rules are built, and two of them until `config/example.json` has the object
+  (MS2). Type check, lint, format and `pnpm fixtures:check` pass.
+- **Files changed:** `src/config/types.ts`, `src/config/index.ts`, the three test files above, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The names, types, rules and defaults come from `src/alerts/SPEC.md` § Config options (T161) and are not chosen again here. If that section leaves one open, the spec phase picks
@@ -121,3 +126,7 @@ Decided in the spec phase, without an interview:
 - 12 acceptance criteria, so no split. [U]
 - `docs/runbooks/install-linux.md` tells the user of the app to replace or take out every example, which covers the new object. Its table of secrets gets the mail password
   together with the service of the alert command, because nothing reads it before that. [U]
+
+Decided in the tests phase:
+- Only ASCII letters may be upper case after the `@` of `from`. The property tests therefore also try U+212A, which becomes a `k` in lower case;
+  the SPEC allows only ASCII letters there, but no example in MS7 shows this case. [U]
