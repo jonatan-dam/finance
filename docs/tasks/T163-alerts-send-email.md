@@ -57,8 +57,9 @@ approved test file changes, `src/alerts/alert-conditions.exports.test.ts`, as th
       base64 are in nothing that is written to the server.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** tests for EM1 to EM12 and the five property tests of the SPEC, two test helpers, and stubs. Commit: "T163: hand-off tests". All in `src/alerts/`:
+- **Phase and state:** plan phase done; `docs/tasks/T163-plan.md` is ready for the plan gate.
+- **Done in the plan phase:** the plan, with 7 steps, six new files `src/alerts/mail-*.ts` and three open questions, each with a recommended answer. Commit: "T163: hand-off plan".
+- **Done in the tests phase:** tests for EM1 to EM12 and the five property tests of the SPEC, two test helpers, and stubs. Commit: "T163: hand-off tests". All in `src/alerts/`:
   - `alert-conditions.exports.test.ts` (approved file, changed as the SPEC says): EM1. Exports, types, the imports of `mail-*.ts`, and timers only there.
   - `send-mail.input.test.ts`: EM2. V1 to V10 with the last accepted and first refused value of each limit, input that throws when read, and changes after the call.
   - `send-mail.connection.test.ts`: EM3 and EM4. The seven options, one call of `connect`, and nothing written before the check.
@@ -70,15 +71,15 @@ approved test file changes, `src/alerts/alert-conditions.exports.test.ts`, as th
   - `send-mail.properties.test.ts`: the five invariants of § Invariants › Sending by e-mail.
 - Proof: 231 tests in 9 files pass with the throwaway implementation. Shown to fail: 223 on the stubs, 6 on 55 deliberate faults, 2 by the type check only. Not checked
   (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase. The stubs hold the types in `types.ts` and the function in `index.ts`, because this phase may write no other source file.
-  EM1 allows `node:tls` and `node:stream` only in `mail-*.ts`, so the implementation moves the types and the function to such files and `index.ts` re-exports them. Until then
-  the import tests of EM1 fail on purpose.
-- **Failing checks:** `pnpm test` fails on the stubs, as intended in this phase. `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check` and `pnpm secrets:scan` pass.
-  `pnpm format:check` found nothing to fix, but reports that it may not read a file that the sandbox puts in the root folder; that file is not in the repository.
-- **Files changed:** the nine test files above, `src/alerts/index.ts`, `src/alerts/types.ts`, `tests/helpers/mail.ts`, `tests/helpers/certificates.ts`, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase, which starts with step 1 of the plan (the mail types move from `types.ts` to `mail-types.ts`).
+- **Failing checks:** `pnpm test`: 224 tests in `src/alerts` fail on the stubs, as intended until step 5 of the plan. One of them is in `import-alerts.test.ts`, because the stubs
+  hold the mail types in `types.ts`; step 1 repairs it. 9 tests in `src/actual-sync` fail too (B11 and B14, inside the AI sandbox only).
+- **Files changed:** in the plan phase `docs/tasks/T163-plan.md`, `docs/STATUS.md` and this file; in the tests phase the nine test files above, `src/alerts/index.ts`,
+  `src/alerts/types.ts`, `tests/helpers/mail.ts`, `tests/helpers/certificates.ts`.
 
 SPEC-QUESTION: In steps 1 to 6, one piece holds a complete answer that refuses and then more bytes. Is the result `protocol` or the reason of the step? Recommended: `protocol`, as the rule on more bytes in the same piece has only step 7 as its exception. Not tested.
 SPEC-QUESTION: When more than 65_536 bytes arrive before `secureConnect`, does the result `protocol` come at once or after the check of the certificate? Recommended: after the check, as the bytes are looked at only then. The tests accept both, and require `protocol` and that nothing is written.
+SPEC-QUESTION: When several pieces arrive before `secureConnect`, do they count as one piece for the rule on more bytes after a complete answer? Recommended: yes, they are joined and read as the start of the greeting. Not tested.
 
 ## Decisions and assumptions (with labels)
 - The spec phase takes the criteria from § Sending by e-mail and does not write new rules, unless that section has a gap. [U]
@@ -106,6 +107,12 @@ Decided in the tests phase:
 - The certificates of the tests have fixed days of validity (2020 to 2049, the expired one until 2021), so that the tests do not depend on the day. [U]
 - An `end`, `error` or `close` is given to the function as the event alone, so each is tested by itself. [U]
 - The exports test also refuses `AbortSignal`, `crypto` and `Math.random` in `mail-*.ts`, for "no other timer, clock or random source" in the SPEC. [U]
+
+Decided in the plan phase:
+- Only `mail-send.ts` touches the connection and the timers. The input check, the message, the reader of answers and the conversation are pure files of their own. [U]
+- The rules for a host name and an address are written again in `mail-input.ts`: `src/config` does not export them, and EM1 allows no import from it. [V] (read in the code and the
+  exports test on 2027-01-01)
+- The three SPEC-QUESTION lines are open questions of the plan, each with a recommended answer. [U]
 
 ## Before first use
 - With a mail server and a mailbox of their own, the user of the app does the checks H1 to H5 of `src/alerts/SPEC.md` § Check by hand. It can only be done once the alert command can be
