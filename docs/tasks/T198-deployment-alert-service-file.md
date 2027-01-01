@@ -65,7 +65,7 @@ How the tests read the files, and which approved tests and helpers change, is in
       `__` is left, and every `ExecStart=` has exactly three words, of which the first and the third start with `/`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all four steps of the plan are carried out. DP1 to DP12 are met: 162 of 162 tests in `src/deployment` pass.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits "T198: add the service file of the alert command", "T198: the sequence asks for the alert command and the backup waits for it" and
   "T198: descriptions and comments name the alert command". The two diffs of step 4 show only the lines that the plan names.
 - Done in the tests phase, commit "T198: hand-off tests"; these tests are frozen now:
