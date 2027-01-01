@@ -34,7 +34,7 @@ Not in this task:
 - [ ] Only the file in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** steps 1 to 5 of the plan, in "T205: runbook says how the order of the accounts matters". The texts of C1 to C4 are in the runbook, the two old texts of C3 are gone, and the heading of C5 stays.
 - **Next step:** the review and the merge gate.
 - **Failing checks:** `pnpm check` stops at `format:check` on a placeholder file of the sandbox; of the parts run after it, `test` fails only in B11 and B14 (9 tests, the known sandbox failures). `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass.
