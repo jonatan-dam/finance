@@ -1,0 +1,234 @@
+{
+  "_synthetic": true,
+  "_comment": "Examples X1 to X16 of src/alert-command/SPEC.md (Synthetic examples). Every value is invented. `setup` names what differs from the setup of that section: `E is due` (the consent of bank-a ends soon), `list` (the keys that are saved before, at revision 1), `acc-003 as B3`, `nothing for acc-001`, `interest` (both amounts of the tax card), `consent of bank-a not valid`, `no data`, `list damaged`, `clock not valid`, `no mail server and no store`, `no bank and no store`, `another command saves`, `argument`. `runs` holds the commands, one after the other on the same machine: `login` is `refused` when the server answers the login with 535. `lines` names the texts of the mail in order, or is null without one. `list` is the list after the command; null: none is saved. In a key, `E` and `S` stand for the keys of that name in the SPEC. `err` is shown without its prefix.",
+  "source": "src/alert-command/SPEC.md, Synthetic examples (T191)",
+  "examples": [
+    {
+      "name": "X1 nothing due",
+      "setup": [],
+      "runs": [{ "lines": null, "out": ["alerts: none new"], "err": [], "list": null, "exit": 0 }]
+    },
+    {
+      "name": "X2 a consent ends soon",
+      "setup": ["E is due"],
+      "runs": [
+        {
+          "lines": ["ending 14"],
+          "out": ["alerts: sent"],
+          "err": [],
+          "list": { "revision": 1, "keys": ["E"] },
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "name": "X3 next run",
+      "setup": ["E is due"],
+      "runs": [
+        {
+          "lines": ["ending 14"],
+          "out": ["alerts: sent"],
+          "err": [],
+          "list": { "revision": 1, "keys": ["E"] },
+          "exit": 0
+        },
+        {
+          "lines": null,
+          "out": ["alerts: none new"],
+          "err": [],
+          "list": { "revision": 1, "keys": ["E"] },
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "name": "X4 login refused",
+      "setup": ["E is due"],
+      "runs": [
+        {
+          "login": "refused",
+          "lines": null,
+          "out": ["alerts: not sent"],
+          "err": ["the message was not sent: login-refused"],
+          "list": null,
+          "exit": 2
+        }
+      ]
+    },
+    {
+      "name": "X5 after X4",
+      "setup": ["E is due"],
+      "runs": [
+        {
+          "login": "refused",
+          "lines": null,
+          "out": ["alerts: not sent"],
+          "err": ["the message was not sent: login-refused"],
+          "list": null,
+          "exit": 2
+        },
+        {
+          "lines": ["ending 14"],
+          "out": ["alerts: sent"],
+          "err": [],
+          "list": { "revision": 1, "keys": ["E"] },
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "name": "X6 all rules",
+      "setup": ["E is due", "acc-003 as B3", "nothing for acc-001", "interest"],
+      "runs": [
+        {
+          "lines": ["ending 14", "gap", "too much", "stopped"],
+          "out": ["alerts: sent"],
+          "err": [],
+          "list": {
+            "revision": 1,
+            "keys": [
+              "balance-gap:2026-03-02:acc-003",
+              "E",
+              "S",
+              "tax-card-gap:2030:10000000:15000000"
+            ]
+          },
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "name": "X7 over",
+      "setup": ["list"],
+      "list": ["S"],
+      "runs": [
+        {
+          "lines": null,
+          "out": ["alerts: none new"],
+          "err": [],
+          "list": { "revision": 2, "keys": [] },
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "name": "X8 over, and not sent",
+      "setup": ["list", "E is due"],
+      "list": ["S"],
+      "runs": [
+        {
+          "login": "refused",
+          "lines": null,
+          "out": ["alerts: not sent"],
+          "err": ["the message was not sent: login-refused"],
+          "list": { "revision": 2, "keys": [] },
+          "exit": 2
+        }
+      ]
+    },
+    {
+      "name": "X9 consent not valid",
+      "setup": ["consent of bank-a not valid"],
+      "runs": [
+        {
+          "lines": null,
+          "out": ["alerts: none new"],
+          "err": ["bank-a: the stored consent cannot be read: stored-invalid"],
+          "list": null,
+          "exit": 2
+        }
+      ]
+    },
+    {
+      "name": "X10 no data",
+      "setup": ["E is due", "no data"],
+      "runs": [
+        {
+          "lines": ["ending 14"],
+          "out": ["alerts: sent"],
+          "err": ["the data for the tax card cannot be loaded"],
+          "list": { "revision": 1, "keys": ["E"] },
+          "exit": 2
+        }
+      ]
+    },
+    {
+      "name": "X11 list not readable",
+      "setup": ["E is due", "list damaged"],
+      "runs": [
+        {
+          "lines": null,
+          "out": [],
+          "err": ["the list of sent alerts cannot be read"],
+          "list": "damaged",
+          "exit": 2
+        }
+      ]
+    },
+    {
+      "name": "X12 clock",
+      "setup": ["E is due", "clock not valid"],
+      "runs": [
+        {
+          "lines": null,
+          "out": [],
+          "err": ["the clock of this machine is wrong"],
+          "list": null,
+          "exit": 1
+        }
+      ]
+    },
+    {
+      "name": "X13 no mail server",
+      "setup": ["no mail server and no store"],
+      "runs": [
+        {
+          "lines": null,
+          "out": [],
+          "err": ["alerts.mail_server is not in the config"],
+          "list": "no store file",
+          "exit": 1
+        }
+      ]
+    },
+    {
+      "name": "X14 no bank",
+      "setup": ["no bank and no store", "interest"],
+      "runs": [
+        {
+          "lines": ["too much"],
+          "out": ["alerts: sent"],
+          "err": [],
+          "list": { "revision": 1, "keys": ["tax-card-gap:2030:10000000:15000000"] },
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "name": "X15 two commands",
+      "setup": ["E is due", "another command saves"],
+      "runs": [
+        {
+          "lines": ["ending 14"],
+          "out": ["alerts: sent"],
+          "err": ["the list of sent alerts was not saved: revision-conflict"],
+          "list": { "revision": 1, "keys": ["other:x"] },
+          "exit": 2
+        }
+      ]
+    },
+    {
+      "name": "X16 argument",
+      "setup": ["argument"],
+      "runs": [
+        {
+          "lines": null,
+          "out": [],
+          "err": ["the command takes no arguments"],
+          "list": null,
+          "exit": 1
+        }
+      ]
+    }
+  ]
+}

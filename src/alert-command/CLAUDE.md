@@ -23,8 +23,8 @@ Read SPEC.md first. Public API: `src/alert-command/index.ts` (nothing else is im
 - No real data, host or credentials. Synthetic fixtures only, each with "_synthetic": true.
 
 ## Imports
-- May import: `src/core/index.ts`, `src/config/index.ts`, `src/store/index.ts`, `src/secret-refs/index.ts` (only in `start.ts`), and besides types only the
-  named values of: `src/consent-command/index.ts` (`readBankConsent`), `src/ingest/index.ts` (`storedImportProgress`), `src/reconcile/index.ts`
+- May import: `src/core/index.ts` (only types), `src/config/index.ts`, `src/store/index.ts` (`openStore`), `src/secret-refs/index.ts` (only in `start.ts`), and
+  besides types only the named values (all of them in SPEC § Imports and disk) of: `src/consent-command/index.ts` (`readBankConsent`), `src/ingest/index.ts` (`storedImportProgress`), `src/reconcile/index.ts`
   (`checkBalances`), `src/facts/index.ts` (`loadData`), `src/tax/index.ts` (`taxCardGap`), `src/alerts/index.ts` (the four rules, `planAlerts`, `sendAlertMail`).
 - No package, no `node:` built-in, no global `process`, timer, `fetch`, random source or clock. The entry file `main.ts` (T193) will be the one exception.
 - Nothing imports this module but its entry file and its tests.
