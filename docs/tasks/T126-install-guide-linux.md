@@ -46,11 +46,12 @@ command, `src/config/SPEC.md` and `src/secret-refs/SPEC.md`. Documentation only:
       example of one. `pnpm public:check` passes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T126-plan.md` is ready for the plan gate.
-- **Done:** the plan, in 6 steps, with no open question. Commit `T126: hand-off plan`.
-- **Next step:** the plan gate, then step 1 of the plan.
-- **Failing checks:** none known; only `pnpm public:check` was run, because this phase changes only documents.
-- **Files changed:** `docs/tasks/T126-plan.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** implement phase done; ready for review.
+- **Done:** all 6 steps of the plan, in one commit: `T126: install guide for Linux with systemd`.
+- **Next step:** review and merge gate.
+- **Failing checks:** `pnpm check` stops in `pnpm test`: 9 tests in two files of `src/actual-sync` (B11 and B14, known to fail only in the AI sandbox).
+  Typecheck, lint and format ran before it; `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` were run one by one and pass.
+- **Files changed:** `docs/runbooks/install-linux.md`, `docs/runbooks/README.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 Decided in the plan phase:
@@ -63,6 +64,12 @@ Decided in the plan phase:
 - For a first push by hand the guide makes `/run/finance-push` itself, because its service makes it only when it starts. [U]
 - The packages are installed as in CI, with the development packages, because an install without them was not tried. [U]
 - Follow-up outside this task's paths: `docs/runbooks/enable-banking-app.md` still says that its adapter is not built. [V] (read on 2027-01-01)
+
+Decided in the implement phase:
+
+- The guide was written as one file in one commit, not one commit for each plan step. [V]
+- Names, options and links were compared with the SPECs and service files by reading; no command of the guide was run, and the anchors were not
+  tried in a rendered page. [U]
 
 Decided when the task was written:
 

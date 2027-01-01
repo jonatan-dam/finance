@@ -7,7 +7,7 @@ Keep this file short, because every session reads it: at most 60 lines, and no l
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only. ADRs 0007 to 0024 are accepted.
 
 ## Current task
-T189 (tests only: the balance check on the SB1 route): merged. T190 (SB1 adapter: notice a cut list without the row limit, spec only): not started. T157 (yearly projection of tax, spec only): merged. T161 (alerts: sending by e-mail, spec only): merged; ADR 0025 is proposed. T162 and T163 (its config and code): open. T126 (install guide): plan written, waits for the plan gate. T125 (service and timer files): merged.
+T189 (tests only: the balance check on the SB1 route): merged. T190 (SB1 adapter: notice a cut list without the row limit, spec only): not started. T157 (yearly projection of tax, spec only): merged. T161 (alerts: sending by e-mail, spec only): merged; ADR 0025 is proposed. T162 and T163 (its config and code): open. T126 (install guide): written, waits for review and merge; before first use, try it on a test machine. T125 (service and timer files): merged.
 
 ## Next 3 tasks
 1. SB1 route (roadmap G10): T190 and the task that builds it; then a spec for an item that can never be read, which keeps the imported day still, and one for the first day from which the records are complete (`src/ingest/SPEC.md` § Out of scope of an incomplete answer). Repair of a stored state that is not valid is a follow-up of T064 (same SPEC, § Out of scope).
