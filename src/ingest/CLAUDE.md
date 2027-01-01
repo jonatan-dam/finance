@@ -33,7 +33,7 @@ Read SPEC.md first. Public API: `src/ingest/index.ts` (nothing else is imported 
   sent, and at most once more for an account when the bank refuses it. The token stays in memory, for one run, and is never in an error, a message or
   anything stored. A refused token is `failed`, never `consent-expired`: that would block a valid access until a new login. After an error of the
   access, a second refusal or a rate limit the route sends nothing more in that run. It never imports the consent command; the access comes in as a function.
-- SPEC § Numbers of other accounts, in § SB1 route (OM1 to OM10; specified in T203, not built yet): the route tells the reader the longest answer for the other
+- SPEC § Numbers of other accounts, in § SB1 route (OM1 to OM10; specified in T203, built by T204): the route tells the reader the longest answer for the other
   accounts of the bank in this run, never that of the account itself. The numbers stay in memory; a stored answer is judged by its own text alone. When the bank refuses the
   token at the extra request the route forgets it, and a rate limit there stops the route.
 - Fetch frequency never exceeds the configured limit; the default limit comes from facts.

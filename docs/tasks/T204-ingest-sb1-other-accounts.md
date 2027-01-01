@@ -30,16 +30,46 @@ Not in this task:
 - Dividing a window (T206), and an item that can never be read.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/ingest/SPEC.md` § SB1 route, Numbers of other accounts.
+
+- [ ] OM1 **Request.** Every call of the reader has exactly the keys `accessToken`, `link`, `window` and `othersMost`. OX1 gives the named values. An account never gets its own number, also when it is asked for again on the same
+      route: after the numbers 100 for `acc-001` and 2 for `acc-002`, a second request for `acc-001` has `othersMost` 2.
+- [ ] OM2 **What counts.** OX2 gives the named values. After a reader that rejects or throws, the next account gets the `othersMost` that it would have got without that account. A number counts beside each error of the balance
+      and beside each `stoppedBy` after which the route goes on.
+- [ ] OM3 **Second call.** OX3 gives the named values: both calls of an account have the same `othersMost`, and the number of the second answer counts for later accounts.
+- [ ] OM4 **Extra request refused.** OX4 gives the named result and calls. When the answer with this `stoppedBy` is the second one of the account, both parts are kept too, nothing is asked for a third time, the route does not
+      stop, and the next account gets a new token.
+- [ ] OM5 **Extra request limited.** OX5 gives the named outcomes, calls and `pausedUntil`. With `retryAfterSeconds` null, both parts of a later account are `rate-limited` with null. A later account without a link still gets
+      `invalid-response`.
+- [ ] OM6 **Other errors of it.** For each other kind of `Sb1ReadError` as `stoppedBy`, and for null, both parts are as they arrived, and the next account is asked for with the same token.
+- [ ] OM7 **One run, one bank.** A new route passes null for its first account, whatever numbers earlier routes got. Two routes that are used in turns never pass each other's numbers.
+- [ ] OM8 **Leftover.** For each text of OX6, `parseTransactions` gives the same on a new route, on one that has numbers, and on one that has stopped. In a run, a leftover with the second text of OX6 is imported as complete, without a
+      call, and `importedTo` is then the last day of its window.
+- [ ] OM9 **In the import command.** With the real reader and the fake bank of `src/import-command/SPEC.md` § Banks on the SB1 route, OX7 and OX8 give the named lines, requests, stored numbers and exit codes.
+- [ ] OM10 **Secrecy, examples and invariants.** With the number 987654321 in each answer, and with each kind of error as `stoppedBy`, no error, outcome or stored fetch state holds that number, and neither does `JSON.stringify` or
+      `util.inspect` (with `showHidden` and unlimited depth) of the route. No outcome of the account whose `stoppedBy` has the error names it. Every example passes as a test, property tests check the invariants below, and every fixture
+      carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, done. It waits for the spec gate.
+- **Done:** the section of T203 was read against the code of the reader and the route, the fake bank and the approved tests of the route. No gap was found, so no rule, criterion, invariant or example changed. The text that said that this
+  part is not built yet is gone from the three SPECs and `src/ingest/CLAUDE.md`. OM1 to OM10 are copied above ("T204: hand-off spec").
+- **Next step:** the spec gate, then the tests phase: OM1 to OM10, OX1 to OX8, the five invariants, and only the approved tests and helpers in the first table of § Approved text and tests that change for other accounts.
+- **Failing checks:** none. `pnpm check:fast` (type check; no test file is affected), `pnpm public:check` and `pnpm secrets:scan` pass. The full test suite was not run, because no code changed.
+- **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`, `src/adapters/sb1/SPEC.md`, `src/import-command/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The criteria are OM1 to OM10 of the section. The spec phase writes no new rule, unless the section has a gap. [U]
 - One limit for all accounts of a bank stays an assumption (A1 in `src/adapters/sb1/SPEC.md` § Cut lists). If it is wrong, a close list that was cut can count as complete. No test can show it for the bank. [U]
 - The risk is security: the route holds the access token and decides when the app stops asking the bank. [U]
 - No new dependency, outside host, config option, stored field or exported name is expected. [L]
+
+Decided in the spec phase, which ran unattended:
+
+- The section has no gap, so its rules stay as T203 wrote them. Ten criteria, so the task is not split. [U]
+- The SPECs now describe the route as built by T204, as T201 did for its section. Until the code of this task is there, that text is ahead of the code on this branch only. [U]
+- The two lines `Follow-up task:` in § Out of scope of the SB1 route are replaced, because T204 and T205 have task files. [U]
+- The two rules of T201 that `docs/STATUS.md` keeps for a later spec phase of `src/adapters/sb1/SPEC.md` are not added here: they are outside the goal of this task. T206 is the next task that changes that SPEC. [U]
 
 ## Before first use
 - By the user of the app, with their own access and outside this repository: the comparison of one month with the bank in `docs/runbooks/sb1-personal-client.md` § Checks by hand, also for an account with few items.
