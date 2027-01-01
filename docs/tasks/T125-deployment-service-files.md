@@ -128,6 +128,14 @@ Decided in the spec phase, without an interview:
 - The tests hold the expected directives themselves and do not read the SPEC. [U]
 - 12 criteria, so no split. No ADR, no new fact and no new config option. [U]
 
+## Follow-ups
+Follow-up task: Deployment: count the SB1 route in the time to stop
+
+- The open question of `src/deployment/SPEC.md` that says the aggregator is the one route of the import command is out of date: the command also
+  has the SB1 route (T186). DP9 and its test cover only `adapters.enable_banking`. The follow-up corrects the text and adds the longest time of
+  the SB1 route to DP9 and its test. This also replaces the reason in the decision above that the command has no route for it yet. That
+  `TimeoutStopSec=30min` still fits is in the decisions of the tests phase. [V]
+
 ## Before first use
 - The check by hand of `src/deployment/SPEC.md` on a machine with systemd, with the test store, the test config and synthetic data only. It
   is done after the checks by hand of the four commands, and it can also cover their steps for a start by a scheduler: H5 of the import
