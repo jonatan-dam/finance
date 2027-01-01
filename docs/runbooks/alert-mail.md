@@ -61,19 +61,24 @@ Do [the check by hand](../../src/alert-command/SPEC.md#check-by-hand) before you
 - Try a wrong password once only, because a provider can lock an account [L].
 - Report only `ok` or the failure word of each step, never an address, host or other real value.
 
-Afterwards fill in the instance config and make the instance secret, and remove the test secret with the password.
+Afterwards fill in the instance config and make the instance secret. If you also do the check of the services (H1 to H12
+of [the check by hand of the files](../../src/deployment/SPEC.md#check-by-hand)), keep the test settings and the test
+secret until it is done. Then remove the test secret with the password.
 
 ## Starting the command
 
+On a machine set up with [install-linux.md](install-linux.md), `finance.target` starts the command after the check, at
+every planned time of `finance.timer` ([the services and timers](install-linux.md#the-services-and-timers)). With the
+instance config a start can send a real mail.
+
 By hand, run `pnpm finance:alert` with `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR` set and no arguments. On a machine set
-up with [install-linux.md](install-linux.md), use the form in
+up with that guide, use the form in
 [§ Before a timer is turned on](install-linux.md#before-a-timer-is-turned-on) with `src/alert-command/main.ts`. A
 scheduler of your own does as [§ Starting the command](../../src/alert-command/SPEC.md#starting-the-command) says: it
 runs `node --disable-sigusr1` with that file, not `pnpm`.
 
-- Start it after the import, and after the push and the check when these run too.
+- With a scheduler of your own, start it after the import, and after the push and the check when these run too.
 - After exit code 1 or 2, do not start it again at once. Wait for the next planned time.
-- The repository has no service for it yet. Without a start by hand or by a scheduler of your own, no alert is sent.
 
 ## Reading the result
 
@@ -147,8 +152,12 @@ The word stands for `<reason>`.
 | `recipient-refused` | the server does not accept `alerts.to` | correct `alerts.to` |
 | `message-refused` | the server did not take the message, for example because of rules of its own [L] | ask the provider |
 
-After `login-refused`, **stop the scheduler until the password is right**. The command tries once per start, but every
+After `login-refused`, **stop `finance.timer` until the password is right**, with `sudo systemctl stop finance.timer`, or
+stop your own scheduler. The command tries once per start, but every
 planned start tries again while an alert is due, and a provider can lock the account [L].
+Stopping the timer stops the imports too. To stop only the alerts, take `alerts.mail_server` out of the config instead.
+A timer that is turned on starts again after a restart of the machine [L]. When the password is right, run
+`sudo systemctl start finance.timer`.
 
 An alert that was not sent is sent at the next start, if it still holds; nothing has to be reset. After `network`,
 `timeout` or `protocol` the server can have taken the mail all the same, so it can come twice.
@@ -174,4 +183,5 @@ There are four kinds of alerts:
 - A tax-card gap that is `unknown` gives no alert ([tax-card check](tax-card-check.md#if-there-is-no-gap-to-read)).
 - Exit code 0 does not mean that all is well, only that there was nothing new to tell or that it was sent.
 - With a wrong store path the command makes a new, empty store and can say `alerts: none new` with exit code 0.
-- Nobody is told when the command itself fails or is not started. Look at its exit code now and then.
+- Nobody is told when the command itself fails or is not started. Look at its exit code now and then
+  ([daily use](install-linux.md#daily-use)).
