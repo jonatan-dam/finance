@@ -4,6 +4,7 @@
 
 import type { IsoDate } from "../../core/index.js";
 import { isAccountKey, readAccountList, readBalance } from "./accounts-answer.js";
+import { isDay } from "./day.js";
 import { getBody, type GetContext } from "./get-request.js";
 import { parseJson } from "./json.js";
 import { checkedReaderOptions } from "./reader-options.js";
@@ -19,17 +20,7 @@ import type {
   Sb1Result,
 } from "./types.js";
 
-const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const PLACEHOLDER_PATTERN = /\{(account|from|to)\}/g;
-
-/** A date `YYYY-MM-DD` that the calendar has. */
-function isDay(text: string): boolean {
-  if (!DAY_PATTERN.test(text)) return false;
-  const start = `${text}T00:00:00.000Z`;
-  const ms = Date.parse(start);
-  // A day such as 30 February is either refused or moved to another day.
-  return !Number.isNaN(ms) && new Date(ms).toISOString() === start;
-}
 
 /** The first thing that is wrong, in the order token, window, link; null when the requests can be sent. */
 function refusal(
