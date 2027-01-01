@@ -41,7 +41,7 @@ The examples N11 to N22 are in `src/alerts/SPEC.md` § Synthetic examples, Sendi
       `failed`, `reason`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done. It waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the three rules are in § Connection and § Conversation of `src/alerts/SPEC.md`, with EM13 to EM18, one property, the examples N11 to N22 and a line for T196 in § Out of scope (commit "T195: hand-off spec").
 - **Next step:** the spec gate. After the merge, T196 writes the tests for EM13 to EM18.
 - **Failing checks:** none known; this phase changed only text and ran no tests.
