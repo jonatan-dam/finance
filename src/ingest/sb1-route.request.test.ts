@@ -54,7 +54,7 @@ describe("SX3 the request of an account", () => {
     ]);
     expect(second.transactions).toStrictEqual({
       ok: true,
-      value: { window: other, pages: [textOf(1)] },
+      value: { window: other, pages: [textOf(1, other)] },
     });
   });
 

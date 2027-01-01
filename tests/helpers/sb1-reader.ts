@@ -86,14 +86,18 @@ export type ReaderHarness = {
   readonly logs: Sb1LogEntry[];
 };
 
+/** An answer to the `n`th request for transactions, counted from 1, made from the query of that request. */
+export type Answering = (query: URLSearchParams, n: number) => Reply;
+
 /**
  * A reader whose requests get the answers of their address in order. The last answer is given again and
  * again, so a request too many is counted. Without a list, every answer is a good one.
+ * In place of a list, `transactions` can be a function: a fake server (sb1-cut-lists.ts).
  */
 export function readerHarness(
   setup: {
     readonly accounts?: readonly Reply[];
-    readonly transactions?: readonly Reply[];
+    readonly transactions?: readonly Reply[] | Answering;
     readonly options?: Partial<Sb1ReaderOptions>;
   } = {},
 ): ReaderHarness {
@@ -118,7 +122,11 @@ export function readerHarness(
         const address = addressOf(request.url);
         if (address === null) return Promise.reject(new Error("a request to a third address"));
         const list = answers[address];
-        const answer = list[Math.min(sentTo(address).length, list.length - 1)];
+        const before = sentTo(address).length;
+        const answer =
+          typeof list === "function"
+            ? list(new URL(request.url).searchParams, before + 1)
+            : list[Math.min(before, list.length - 1)];
         requests.push(request);
         events.push(address);
         if (answer === undefined) return Promise.reject(new Error("the list of answers is empty"));
@@ -217,7 +225,7 @@ export const PARTS: readonly Part[] = [
 ];
 
 /** What a call reports of its requests for transactions; fails the test when it reports nothing. */
-export function requestsOf(result: AccountFetch): Sb1RequestCount {
+export function requestsOf(result: Partial<Pick<AccountFetch, "requests">>): Sb1RequestCount {
   if (result.requests === undefined) throw new Error("expected the member requests");
   return result.requests;
 }

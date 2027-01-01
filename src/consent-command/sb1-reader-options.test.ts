@@ -1,4 +1,5 @@
-// T178 consent command: `sb1ReaderOptions` (src/consent-command/SPEC.md § Options of the reader; examples Q1 to Q8, SL14).
+// T178 consent command: `sb1ReaderOptions` (src/consent-command/SPEC.md § Options of the reader; examples Q1 to Q8, SL14;
+// CL8 of src/adapters/sb1/SPEC.md: the row limit is not read).
 // The facts are those of fixtures/consent-command/sb1.json; every value is synthetic.
 import { inspect } from "node:util";
 import * as fc from "fast-check";
@@ -11,6 +12,7 @@ import {
   type ReaderFactChanges,
   readerFactsWith,
   type ReaderKey,
+  ROW_LIMIT_KEY,
   SB1_CONFIG,
   sb1FactId,
   STABLE_KEY,
@@ -53,7 +55,7 @@ describe("SL14 options of the reader: the examples", () => {
     expect(optionsOf().ok).toBe(true);
   });
 
-  it("Q1 gives the values of the facts and of the config, and the row limit as a number", () => {
+  it("Q1 gives the values of the four needed facts and of the config, and nothing else", () => {
     expect(optionsOf()).toEqual({ ok: true, value: READER_OPTIONS });
   });
 
@@ -121,11 +123,6 @@ describe("SL14 options of the reader: the examples", () => {
         "/syn?account={account}&from={from}&to={to}&rowLimit=5",
       ],
     ],
-    [
-      "Q6 a row limit that is not 1 to 9 digits without a zero in front",
-      "api.row_limit",
-      ["0", "03", "1.5", "-3", "3 ", "1e3", "1000000000"],
-    ],
   ];
   for (const [what, key, values] of invalid)
     it(`${what} is invalid`, () => {
@@ -133,18 +130,14 @@ describe("SL14 options of the reader: the examples", () => {
         expect(optionsOf({ [key]: value }), value).toEqual(failing("fact-invalid", key));
     });
 
-  it("takes a row limit of 1 and one of 9 digits", () => {
-    for (const rowLimit of [1, 999_999_999])
-      expect(optionsOf({ "api.row_limit": String(rowLimit) })).toEqual({
-        ok: true,
-        value: { ...READER_OPTIONS, rowLimit },
-      });
+  it("Q5 with an unknown row limit the options are those of Q1", () => {
+    for (const change of ["unknown", { value: "unknown", unit: "days" }] as const)
+      expect(optionsOf({ [ROW_LIMIT_KEY]: change })).toEqual({ ok: true, value: READER_OPTIONS });
   });
 
-  it("Q5 an unknown row limit is an unknown fact", () => {
-    expect(optionsOf({ "api.row_limit": "unknown" })).toEqual(
-      failing("fact-unknown", "api.row_limit"),
-    );
+  it("Q6 with a row limit of any form the options are those of Q1", () => {
+    for (const change of ["0", "03", "1.5", "3", "many", { value: "3", unit: "days" }] as const)
+      expect(optionsOf({ [ROW_LIMIT_KEY]: change })).toEqual({ ok: true, value: READER_OPTIONS });
   });
 
   it("Q7 the accept header is reported before the request for the transactions", () => {
@@ -181,7 +174,7 @@ describe("SL14 options of the reader: each fact", () => {
           failing("fact-unknown", first),
         );
       }
-    expect(pairs).toBe(10);
+    expect(pairs).toBe(6);
   });
 });
 
@@ -197,7 +190,6 @@ describe("SL14 options of the reader: any texts", () => {
       "/t?a={account}&f={from}&t={to}&row%4cimit=1",
       "/t?a={{to}account}&f={from}",
     ],
-    "api.row_limit": ["1", "999999999", "1000000000", "0"],
     [STABLE_KEY]: ["yes", "no"],
   };
   const textOf = (key: ReaderKey) =>
@@ -210,7 +202,6 @@ describe("SL14 options of the reader: any texts", () => {
     "api.accept_header": textOf("api.accept_header"),
     "api.accounts_request": textOf("api.accounts_request"),
     "api.transactions_request": textOf("api.transactions_request"),
-    "api.row_limit": textOf("api.row_limit"),
     [STABLE_KEY]: textOf(STABLE_KEY),
   });
 

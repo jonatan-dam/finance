@@ -67,8 +67,6 @@ describe("SF1 each option of G1 gives a RangeError that holds none of the option
       { transactionsRequest: "/syn/{account}/transactions?from={from}&to={to}" },
     ],
     ["transactionsRequest with a rowLimit", { transactionsRequest: `${TRANSACTIONS}&rowLimit=9` }],
-    ["rowLimit 0", { rowLimit: 0 }],
-    ["rowLimit 1.5", { rowLimit: 1.5 }],
     ["maxRetries -1", { maxRetries: -1 }],
     ["maxRetries NaN", { maxRetries: NaN }],
     ["requestTimeoutMs 0", { requestTimeoutMs: 0 }],
@@ -206,7 +204,7 @@ describe("SF1 transactionsRequest", () => {
 });
 
 describe("SF1 numbers", () => {
-  const LEAST = { rowLimit: 1, requestTimeoutMs: 1, maxRetries: 0, retryBackoffMs: 0 };
+  const LEAST = { requestTimeoutMs: 1, maxRetries: 0, retryBackoffMs: 0 };
   const names = Object.keys(LEAST) as (keyof typeof LEAST)[];
 
   it.each(names)("%s: the number below the least one, and one that is no safe integer", (name) => {

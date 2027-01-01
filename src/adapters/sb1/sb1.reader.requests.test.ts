@@ -108,6 +108,7 @@ async function expectRefused(over: Partial<FetchRequest>, error: Sb1ReadError) {
   expect(await fetchAccount(h, over)).toStrictEqual({
     transactions: failed(error),
     balance: failed(error),
+    requests: { sent: 0, most: null, stoppedBy: null },
   });
   expect(h.requests).toEqual([]);
   expect(h.sleeps).toEqual([]);

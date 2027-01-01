@@ -193,7 +193,7 @@ describe("SP8 the batch", () => {
   const RAW = {
     accountId: "acc-other",
     window: { from: "2026-03-02", to: "2026-03-30" },
-    pages: [stored(ITEMS)],
+    pages: [stored(ITEMS, { from: '"2026-03-02"', to: '"2026-03-30"' })],
   };
 
   it("window, accountId and rawRef are those passed in, in the batch and in every transaction", () => {

@@ -106,9 +106,8 @@ describe("IB4 problems of step 2", () => {
     "api.accept_header": "æ",
     "api.accounts_request": "https://api.example/syn/accounts",
     "api.transactions_request": "/syn/transactions?account={account}&from={from}",
-    "api.row_limit": "0",
   } as const;
-  // Eight of the login and five of the reader; the type check refuses a key without an entry in `WRONG`.
+  // Eight of the login and four of the reader; the type check refuses a key without an entry in `WRONG`.
   it.each([...NEEDED_KEYS, ...READER_NEEDED_KEYS])(
     "the fact %s unknown, missing, and of a wrong form",
     async (key) => {
@@ -137,7 +136,7 @@ describe("IB4 problems of step 2", () => {
   });
 
   it("with two causes only the first is told: the settings, the facts of the login, bank_key, the facts of the reader", async () => {
-    const reader = { "api.row_limit": "unknown" } as const;
+    const reader = { "api.base_url": "unknown" } as const;
     const scope = { "api.login_scope": "unknown" } as const;
     const noSettings = await sb1World({ config: [withoutSb1Settings], facts: { login: scope } });
     await expectProblem(noSettings, ["bank-a: adapters.sb1 is not set"]);

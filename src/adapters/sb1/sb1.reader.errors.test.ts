@@ -210,7 +210,12 @@ describe("SF10 the two parts of fetchAccount", () => {
   const refused = G9.filter(({ error }) => error.kind === "access-refused");
   const others = [
     ...G9.filter(({ error }) => error.kind !== "access-refused"),
-    { what: "a body that is not JSON", answers: [reply(200, "<html>")], error: NOT_JSON },
+    {
+      what: "a body that is not JSON",
+      answers: [reply(200, "<html>")],
+      error: NOT_JSON,
+      requests: 1,
+    },
   ];
 
   it("G9 has both kinds of errors", () => {
@@ -226,6 +231,7 @@ describe("SF10 the two parts of fetchAccount", () => {
       expect(await fetchAccount(h)).toStrictEqual({
         transactions: failed(ACCESS_REFUSED),
         balance: failed(ACCESS_REFUSED),
+        requests: { sent: requests, most: null, stoppedBy: null },
       });
       expect(h.sentTo("transactions")).toHaveLength(requests);
       expect(h.sentTo("accounts")).toEqual([]);
@@ -234,7 +240,7 @@ describe("SF10 the two parts of fetchAccount", () => {
 
   it.each(others)(
     "after $what for the transactions, the balance is still asked for",
-    async ({ answers, error }) => {
+    async ({ answers, error, requests }) => {
       const h = readerHarness({ transactions: answers });
       expect(await fetchAccount(h)).toStrictEqual({
         transactions: failed(error),
@@ -245,6 +251,7 @@ describe("SF10 the two parts of fetchAccount", () => {
             body: '{"balance":1500.00,"availableBalance":-20.5,"currencyCode":"NOK"}',
           },
         },
+        requests: { sent: requests, most: null, stoppedBy: null },
       });
       expect(h.sentTo("accounts")).toHaveLength(1);
       expect(h.events.at(-1)).toBe("accounts");
@@ -256,6 +263,7 @@ describe("SF10 the two parts of fetchAccount", () => {
     expect(await fetchAccount(h)).toStrictEqual({
       transactions: failed(serverError(503, 3)),
       balance: failed(network("timeout", 3)),
+      requests: { sent: 3, most: null, stoppedBy: null },
     });
     expect(h.sentTo("transactions")).toHaveLength(3);
     expect(h.sentTo("accounts")).toHaveLength(3);

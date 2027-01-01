@@ -201,6 +201,8 @@ describe("invariant: incomplete and leftOut follow the adapter for any text that
 
   it("incomplete is there and not empty exactly when the adapter's is not empty; leftOut is the length of skipped", () => {
     const seen = { complete: 0, errors: 0, "not-shown": 0, skipped: 0 };
+    /** The same object, for a reason as any text. */
+    const counts: Record<string, number> = seen;
     fc.assert(
       fc.property(items, fc.integer({ min: 1, max: 7 }), errors, fc.boolean(), (list, n, e, p) => {
         const text = stored(list, { longer: String(n), more: { errors: e } });
@@ -214,10 +216,7 @@ describe("invariant: incomplete and leftOut follow the adapter for any text that
           ...(expected.incomplete.length === 0 ? {} : { incomplete: expected.incomplete }),
         });
         if (expected.incomplete.length === 0) seen.complete += 1;
-        for (const reason of expected.incomplete) {
-          if (reason === "row-limit") throw new Error("a reason that no longer exists");
-          seen[reason] += 1;
-        }
+        for (const reason of expected.incomplete) counts[reason] = (counts[reason] ?? 0) + 1;
       }),
     );
     expectSeen(seen);

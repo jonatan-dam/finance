@@ -90,6 +90,7 @@ describe("LT12 exports", () => {
       "Sb1ReadError",
       "Sb1Reader",
       "Sb1ReaderOptions",
+      "Sb1RequestCount",
       "Sb1Result",
       "Sb1SetupError",
       "Sb1TransportError",

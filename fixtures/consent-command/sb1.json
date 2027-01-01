@@ -49,7 +49,6 @@
       "value": "/syn/transactions?account={account}&from={from}&to={to}",
       "unit": "text"
     },
-    "api.row_limit": { "value": "3", "unit": "text" },
     "api.account_id_stable": { "value": "unknown", "unit": "text" }
   },
   "readerOptions": {
@@ -57,7 +56,6 @@
     "accept": "application/json",
     "accountsRequest": "/syn/accounts?all=true",
     "transactionsRequest": "/syn/transactions?account={account}&from={from}&to={to}",
-    "rowLimit": 3,
     "accountKeyStable": false,
     "maxRetries": 2,
     "retryBackoffMs": 1000,

@@ -23,7 +23,7 @@ import { NONE, partly, SAVED } from "../../tests/helpers/import-stored.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { ACC } from "../../tests/helpers/ingest.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
-import { item, stored } from "../../tests/helpers/sb1-parse.js";
+import { item } from "../../tests/helpers/sb1-parse.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   arrived,
@@ -37,6 +37,7 @@ import {
   runSb1,
   SB1,
   sb1Route,
+  storedFor,
   type Setup,
   textOf,
 } from "../../tests/helpers/sb1-route.js";
@@ -214,9 +215,11 @@ describe("SX11 secrecy in a run", () => {
     { accountId: ACC, accountKey: `${KEY}-1` },
     { accountId: ACC_2, accountKey: `${KEY}-2` },
   ];
-  const marked = stored(
+  /** With the days of a first import, which every account is asked for. */
+  const marked = storedFor(
     [item({ description: TEXT, remoteAccountName: TEXT }), item({ bookingStatus: TEXT })],
     { more: { errors: `[${TEXT}]` } },
+    { from: "2025-12-10", to: DAY },
   );
   const body = `{"currencyCode":"NOK","balance":1.00,"note":${TEXT}}`;
   const boom = () => Promise.reject(new Error(`${TOKEN} ${KEY} ${CONSENT}`));
@@ -286,7 +289,7 @@ describe("SX12 answers that are not complete, in a run", () => {
     const giving =
       (...items: readonly string[]): NonNullable<Setup["reader"]> =>
       (request) =>
-        arrived(request, { text: stored(items) });
+        arrived(request, { text: storedFor(items, {}, request.window) });
 
     const first = await runSb1(imports, MORNING, { ...only, reader: giving(coffee) });
     expect(first.outcomes).toStrictEqual([outcomeOf(FETCHED, { imported: both(1) })]);

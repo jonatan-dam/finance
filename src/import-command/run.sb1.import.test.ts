@@ -36,6 +36,7 @@ import {
   headerOf,
   importedOf,
   itemsText,
+  LONGER_CALL,
   onlySb1,
   opOf,
   opsOf,
@@ -142,7 +143,10 @@ describe("IB3 import", () => {
       client_id: CLIENT_ID,
       client_secret: CLIENT_SECRET,
     });
-    expect(gets.map(opOf)).toEqual(["transactions", "balance", "transactions", "balance"]);
+    expect(gets.map(opOf)).toEqual([
+      ...["transactions", "balance", "transactions"],
+      ...["transactions", "balance"],
+    ]);
     expect(gets.map((req) => headerOf(req, "authorization"))).toEqual(
       gets.map(() => "Bearer AT-2"),
     );
@@ -151,6 +155,7 @@ describe("IB3 import", () => {
       .map((req) => new URL(req.url).searchParams);
     expect(asked.map((q) => [q.get("account"), q.get("from"), q.get("to")])).toEqual([
       ["K-1", "2025-12-10", "2026-03-10"],
+      ["K-1", "2024-12-09", "2026-03-10"],
       ["K-2", "2025-12-10", "2026-03-10"],
     ]);
   });
@@ -179,24 +184,32 @@ describe("IB3 import", () => {
     expect(await run(w, now, { now: () => new Date(now) })).toMatchObject({
       code: 0,
       out: IX1_OUT,
-      err: [REFRESH_CALL, ...SB1_PAIR, REFRESH_CALL, ...SB1_PAIR],
+      err: [REFRESH_CALL, ...SB1_PAIR, LONGER_CALL, REFRESH_CALL, ...SB1_PAIR],
     });
     expect(accessDoc(w).current).toMatchObject({ refreshToken: "RT-3", validUntil: END });
   });
 
-  it("with max_retries 1, a 503 for a GET is followed by sleep(retry_backoff_ms) and one more request", async () => {
+  it("with max_retries 1, a 503 for a GET is followed by sleep(retry_backoff_ms) and one more request, and C7: none is left for a longer period", async () => {
     const w = await sb1World({
       config: [withoutBankB, sb1AdapterOf({ max_retries: 1, retry_backoff_ms: 700 })],
       consents: [],
     });
     w.bank.on = (op, _key, n) => (op === "transactions" && n === 2 ? reply(503) : undefined);
     const ran = await run(w);
-    expect(ran).toMatchObject({ code: 0, out: IX1_OUT, sleeps: [700] });
+    expect(ran).toMatchObject({ code: 2, sleeps: [700] });
+    expect(ran.out).toEqual([
+      `acc-001: fetched, transactions ok, balance ok; import: ${importLine(1).replace(
+        ", balance",
+        " incomplete not-shown, balance",
+      )}`,
+      done("acc-002"),
+    ]);
     expect(ran.err).toEqual([
       REFRESH_CALL,
       "call transactions, status 503, attempt 1",
       "call transactions, status 200, attempt 2",
-      ...SB1_CALLS.slice(2),
+      "call balance, status 200, attempt 1",
+      ...SB1_PAIR,
     ]);
   });
 
@@ -255,13 +268,20 @@ describe("IB8 incomplete answers and pending items", () => {
   });
 
   it("each reason of a real answer is shown, and what could be read is imported", async () => {
-    const w = await sb1World({ facts: { reader: { "api.row_limit": "2" } } });
-    w.bank.answers["K-1"] = itemsText([COFFEE_SB1, { amount: '"x"' }], { errors: '["E"]' });
-    const ran = await run(w);
-    expect(ran.code).toBe(2);
-    const reasons = / incomplete ([a-z -]+), balance saved$/.exec(ran.out[0] ?? "")?.[1];
-    expect(reasons?.split(" ").sort()).toEqual(["errors", "row-limit", "skipped"]);
-    expect((await importedOf(w, "acc-001")).records).toHaveLength(1);
-    expect(ran.out.slice(1)).toEqual([done("acc-002"), ...N1]);
+    const items = [COFFEE_SB1, { amount: '"x"' }];
+    for (const [answer, shown] of [
+      [itemsText(items, { errors: '["E"]' }), "errors skipped"],
+      [itemsText(items), "not-shown skipped"],
+    ] as const) {
+      const w = await sb1World();
+      w.bank.answers["K-1"] = answer;
+      // The longer period has no more items, so it shows nothing.
+      w.bank.longer["K-1"] = itemsText(items);
+      const ran = await run(w);
+      expect(ran.code).toBe(2);
+      expect(/ incomplete ([a-z -]+), balance saved$/.exec(ran.out[0] ?? "")?.[1]).toBe(shown);
+      expect((await importedOf(w, "acc-001")).records).toHaveLength(1);
+      expect(ran.out.slice(1)).toEqual([done("acc-002"), ...N1]);
+    }
   });
 });
