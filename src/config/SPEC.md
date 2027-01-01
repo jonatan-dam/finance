@@ -1254,6 +1254,93 @@ the section.
 - The object with or without the other optional fields of `planner_web`. `baseline_path_ref` stays required.
 - `planner_baseline` without the object. The section alone changes nothing on the page.
 
+<a id="alert-mail-server"></a>
+
+### Alert mail server
+
+Specified in T162. This is the optional object `alerts.mail_server` that `src/alerts/SPEC.md` § Config options (T161, ADR 0025) defines: the one
+mail submission server that sends the alerts. Names, types and rules come from there, except the rule "a secret of its own" below. Config
+validates the object and returns it. It does not resolve the password, look up the host or connect to it; `sendAlertMail` in `src/alerts`
+(T163) and the alert command (a follow-up task there) do that.
+
+```ts
+/** The mail submission server for alerts (T162, `src/alerts/SPEC.md` § Config options). Every field is required. */
+export type MailServerConfig = {
+  /** DNS name in lower case, with at least two labels; the name that the server's certificate must have. */
+  readonly host: string;
+  /** The port on which the server speaks TLS from the first byte; integer 1–65535. */
+  readonly port: number;
+  /** User name for the login; 1 to 254 characters from U+0021 to U+007E. */
+  readonly user: string;
+  /** The address of the sender. */
+  readonly from: string;
+  /** Reference to the password for the login; no other field of the config names the same secret. */
+  readonly password_ref: SecretRef;
+};
+
+/** (T002, T106; T162 adds `mail_server`) The alert settings. Fields not shown are unchanged. */
+export type AlertsConfig = {
+  // ...every field of AlertsConfig above, unchanged...
+  /** Absent when the input has none; the app can then send no alert (T162). */
+  readonly mail_server?: MailServerConfig;
+};
+```
+
+`src/config/index.ts` exports the new type `MailServerConfig`. No function is added or changed.
+
+#### Validation rules (T162)
+
+All problems are `invalid-schema`, and all are reported together, as everywhere in config. Messages are fixed and contain no value from the
+file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `alerts.mail_server` | optional; an object with exactly the five keys below, all required. When absent, the returned `alerts` has no such key | `alerts.mail_server`; a missing or unknown key at `alerts.mail_server.<key>` |
+| `alerts.mail_server.host` | a *mail host name*, see below | `alerts.mail_server.host` |
+| `alerts.mail_server.port` | a JSON integer from 1 to 65535 | `alerts.mail_server.port` |
+| `alerts.mail_server.user` | a string of 1 to 254 characters, each from U+0021 to U+007E | `alerts.mail_server.user` |
+| `alerts.mail_server.from` | a *sender address*, see below | `alerts.mail_server.from` |
+| `alerts.mail_server.password_ref` | a `SecretRef`, like every other `*_ref` field | `alerts.mail_server.password_ref` |
+| `alerts.mail_server.password_ref` | names a secret of its own, see below | `alerts.mail_server.password_ref` |
+
+**Mail host name.** At least two labels, joined by dots, and at most 253 characters in all. Each label has 1 to 63 characters from
+`[a-z0-9-]` and does not start or end with `-`. The last label is not only digits. So an IP address, `localhost`, upper case, a port, a scheme,
+a trailing dot and white space are rejected. This is stricter than a host in `planner_web.allowed_hosts`.
+
+**Sender address.** At most 254 characters in all: 1 to 64 characters from `A–Z a–z 0–9` and ``. ! # $ % & ' * + / = ? ^ _ ` { | } ~ -``, one
+`@`, and a mail host name whose letters may also be upper case. There is no rule about where dots may be before the `@`. So a display name,
+`<`, `>`, quotes, white space and non-ASCII characters are rejected. `alerts.to` keeps its own rule.
+
+These are the rules of `src/alerts/SPEC.md` § Input. Config repeats them because it may not import that module. A value that breaks several
+parts of one row gives one issue. Every value is returned exactly as written. The numbers are technical limits of the app and of the
+protocols, not rates, limits or tax values in the sense of `data/`, so they are not facts.
+
+**A secret of its own.** The password is sent to a server outside the app. If `password_ref` named the secret of another field, a key of the
+store or a login of a bank would be sent there. So `password_ref` must differ from every other reference in the config: each
+`banks[].credentials_ref`, `actual.budget_ref`, `actual.api_key_ref`, `actual.encryption_password_ref`, `store.path_ref`, `store.key_ref`,
+`backup.key_ref` and `planner_web.baseline_path_ref`. The references are compared as strings, and only valid ones: a `password_ref` that is not
+valid gives its own issue and no second one. Equal to one or to several of them, it gives one issue. The rule applies also when other fields
+have problems. Config does not see what is in a secret, so two names whose files hold the same text load.
+
+**All or nothing.** A missing field is an issue at that field. `null` and `{}` are rejected, and are never read as "no mail server".
+
+**No default is filled in**, neither for the object nor for a field. The port has to be written, because servers differ. A config without the
+object stays valid, and its returned value is the same as before T162. What the alert command then does is in `src/alerts/SPEC.md` § What the
+alert command does with it.
+
+**No way around TLS.** No field allows STARTTLS, plain text, an unchecked certificate, another certificate authority or a sending without a
+login. A key that looks like one, such as `secure`, `starttls` or `reject_unauthorized`, is rejected as unknown. So is `password`: a password
+has no place in the config.
+
+A misspelled key gives two issues: one at the unknown key and one at the missing field. A misspelled `mail_server` gives one, at the unknown
+key, because the object may be absent.
+
+**No other rule.** These combinations load:
+- `from`, `user` and `alerts.to` that are equal, or `from` and `host` with different domains.
+- Any port in the range, also one on which mail servers usually start without encryption. The app only speaks TLS from the first byte, so a
+  wrong port sends nothing unencrypted.
+- A `user` so long that it and the password together break the limit of `src/alerts/SPEC.md` § Input. Config does not see the password.
+
 ## Acceptance criteria
 
 ### Instance config (T002)
@@ -2272,6 +2359,66 @@ path. "Exactly" a number of issues at some paths means these and no others, all 
       `{}` and for `{"old_after_days": 60}`. Property tests (fast-check) check every T172 invariant below; the generators cover the option
       absent, `{}`, valid and invalid, integers inside, at and outside both limits, and `planner_baseline` absent and present.
 
+### Alert mail server (T162)
+
+Every case starts from `fixtures/config/valid.json`, which stays unchanged: its `alerts` has no `mail_server`, and it has no `backup` and no
+`actual.encryption_password_ref`. `V` is `{"host": "mail.example.com", "port": 465, "user": "app-user", "from": "finance@example.com",
+"password_ref": "secret:mail-password"}`. A case about a field sets `alerts.mail_server` to `V` with that field changed. `a×n` is the letter
+`a` written `n` times. "Rejected at" a path means `ok: false` with exactly one issue, `invalid-schema`, at that path. "Exactly" a number of
+issues at some paths means these and no others, all `invalid-schema`.
+
+- [ ] MS1 Approved tests: no approved test, helper or fixture changes. If an approved test fails, the phase stops and reports it.
+- [ ] MS2 Example: `config/example.json` has `alerts.mail_server` equal to `V`. It loads with `ok: true`, and the returned object deep-equals
+      `V`.
+- [ ] MS3 Absent and present: the fixture loads, and the returned `alerts` has no `mail_server` key (`in` is false). With `V` it loads, the
+      returned object deep-equals `V`, and the rest of the returned config is the same as without it.
+- [ ] MS4 `host` accepts, returned unchanged: `"mail.example.com"`, `"example.com"`, `"1.example.com"`, `"a-b.example.com"`,
+      `"xn--mail-0na.example.com"`, `"mail.example.c0m"`, `a×63` + `".example.com"`, and the 253 characters of `a×63`, `a×63`, `a×63` and
+      `a×61` joined by dots. It rejects the 254 characters of the same with `a×62` at the end, `a×64` + `".example.com"`, `""`, `"localhost"`,
+      `"mail"`, `"Mail.example.com"`, `"mail.example.com."`, `".example.com"`, `"mail..example.com"`, `"-mail.example.com"`,
+      `"mail-.example.com"`, `"ma_il.example.com"`, `"måil.example.com"`, `" mail.example.com"`, `"mail.example.com\n"` (a line break),
+      `"mail.example.com:465"`, `"https://mail.example.com"`, `"mail.example.com/x"`, `"192.0.2.1"`, `"mail.example.123"`, `"[::1]"`, `1`,
+      `null`, `true`, `[]` and `{}` at `alerts.mail_server.host`.
+- [ ] MS5 `port` accepts `1`, `465`, `587` and `65535`, returned unchanged. It rejects `0`, `-0`, `-1`, `65536`, `465.5`,
+      `9007199254740992`, `"465"`, `""`, `null`, `true`, `[465]` and `{}` at `alerts.mail_server.port`.
+- [ ] MS6 `user` accepts `"app-user"`, `"a"`, `"!"`, `"~"`, `"finance@example.com"`, `"a\"b\\c"` (a quote and a backslash) and `a×254`,
+      returned unchanged. It rejects `""`, `a×255`, `"app user"`, `" app-user"`, `"app-user\n"`, `"app-user\r\nQUIT"`, `"app\u0000user"`,
+      `"app\u007fuser"`, `"brukår"`, `1`, `null`, `true`, `[]` and `{}` at `alerts.mail_server.user`.
+- [ ] MS7 `from` accepts, returned unchanged: `"finance@example.com"`, `"a@example.com"`, `"Finance.App+x@Mail.Example.COM"`,
+      `".finance..app.@example.com"`, each character of the list in "Sender address" alone before `@example.com`, `a×64` +
+      `"@example.com"`, and the 254 characters of `a×64`, `@`, and `a×63`, `a×63` and `a×61` joined by dots. It rejects the 255 characters of
+      the same with `a×62` at the end, `a×65` + `"@example.com"`, `""`, `"finance"`, `"finance@"`, `"@example.com"`, `"finance@localhost"`,
+      `"finance@example.com."`, `"finance@-mail.example.com"`, `"finance@ex_ample.com"`, `"finance@mail.example.123"`, `"finance@[192.0.2.1]"`,
+      `"a@b@example.com"`, `"<finance@example.com>"`, `"App <finance@example.com>"`, `"\"a b\"@example.com"`, `"fin ance@example.com"`,
+      `" finance@example.com"`, `"finance@example.com\n"`, `"finance@example.com\r\nX: y"`, `"finånce@example.com"`, `"finance@exåmple.com"`,
+      `1`, `null`, `true`, `[]` and `{}` at `alerts.mail_server.from`.
+- [ ] MS8 `password_ref` rejects `"zz-plain-password"`, `"secret:"`, `"secret:Mail"`, `"mail-password"`, `""`, `1`, `null`, `true`, `[]` and
+      `{}` at `alerts.mail_server.password_ref`.
+- [ ] MS9 A secret of its own: with `V`, a valid `backup` (`key_ref` `"secret:backup-key"`) and `actual.encryption_password_ref`
+      `"secret:actual-encryption"`, the config loads. With `password_ref` set to the value of each of the nine references there
+      (`credentials_ref` of both banks and the seven other fields of the rule), it is rejected at `alerts.mail_server.password_ref`. With
+      `backup.key_ref` and `store.key_ref` both equal to `password_ref`, there are exactly two issues, at `backup.key_ref` and
+      `alerts.mail_server.password_ref`. With `password_ref` `"secret:store-key"`, which `store.key_ref` names, and `port` `0`, there are
+      exactly two, at that field and at `alerts.mail_server.port`. With `password_ref` and `store.key_ref` both `"abc"`, there are exactly
+      two, one at each.
+- [ ] MS10 Keys and kind: `V` without any one field is rejected at `alerts.mail_server.<field>`, and `{}` gives exactly five issues, one at
+      each. `null`, `[]`, `[V]`, `"mail.example.com"`, `""`, `465`, `true` and `false` are rejected at `alerts.mail_server`. `V` with one more
+      key `secure`, `starttls`, `reject_unauthorized`, `tls`, `ca`, `servername`, `password` or `_comment` is rejected at that key's path,
+      with the values `true`, `false` and `"x"`. `V` with `username` in place of `user` gives exactly two issues, at
+      `alerts.mail_server.username` and `alerts.mail_server.user`. `V` as `alerts.mail_servers`, or as `mail_server` at the top level, is
+      rejected there.
+- [ ] MS11 No other rule, and no values: `V` loads with `user` and `from` both equal to `alerts.to`, with `from` `"a@other.example"`, and with
+      port `25`. A config with `version` `2` and with `mail_server` `{"host": "zz-distinct-host-zz", "port": 987654.5, "user":
+      "zz distinct user zz", "from": "zz-distinct-from-zz", "password_ref": "zz-distinct-ref-zz", "password": "zz-distinct-password-zz"}`
+      gives exactly seven issues: at `version` and at each of the six keys. No issue `message` and no `formatConfigIssues` line contains
+      `zz-distinct`, `zz distinct` or `987654.5`. With `password_ref` equal to `store.key_ref`, both `"secret:zz-distinct-shared-zz"`, no
+      message and no line contains that name.
+- [ ] MS12 Types, freezing and properties. Type-level test: `MailServerConfig` is exported from `src/config/index.ts` and has exactly the five
+      required readonly fields, `host`, `user` and `from` of type `string`, `port: number` and `password_ref: SecretRef`;
+      `Pick<AlertsConfig, "mail_server">` is exactly `{ readonly mail_server?: MailServerConfig }`. The returned object is frozen
+      (`Object.isFrozen`). Property tests (fast-check) check every T162 invariant below; the generators cover the object absent, valid and
+      with one invalid field, integers inside, at and outside both limits of `port`, and strings near the edge of each rule.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -2551,6 +2698,24 @@ Property-test invariants (T172; generators as in OB12):
 - Validity does not depend on how `old_after_days` relates to `planner_baseline.from`, `planner.past_spending_months` or
   `alerts.import_max_age_days`: changing one of these to another value that is valid by its own rule adds or removes no issue.
 
+Property-test invariants (T162; generators as in MS12):
+- In every `ok` config, `alerts.mail_server` is absent or has exactly the five fields, each within its rule of § Validation rules (T162), and
+  `password_ref` differs from every other reference in the config.
+- The object is returned exactly as in the input: present with the same values, or absent.
+- In every `ok` config with the object, `host`, `user` and `from` hold only characters from U+0021 to U+007E, and `host` and `from` hold no `<`
+  or `>`. So none of them holds a line break.
+- For any safe integer `n` other than `-0` set as `port` in a valid config with the object, the config is valid exactly when `n` is from 1 to
+  65535. When it is not, there is exactly one issue, at that field.
+- For any JSON value that breaks the rule of one field, set as that field in a valid config with the object, there is exactly one issue, at that
+  field. For any JSON value that is no object, set as `mail_server`, there is exactly one issue, at `alerts.mail_server`.
+- For any two secret names `m` and `n`, a valid config with `password_ref` set to `secret:<m>` and one other reference to `secret:<n>`, where
+  no further reference has one of these names, is valid exactly when `m` and `n` differ. When they are equal, there is exactly one issue, at
+  `alerts.mail_server.password_ref`.
+- Adding to the object of a valid config a key of 1 to 64 letters `a`–`z` that is none of the five gives exactly one issue, at that key.
+- Removing `mail_server` from a valid config keeps it valid and changes nothing else in the returned config.
+- Validity does not depend on how `from` and `user` relate to `alerts.to`: changing one of these to another value that is valid by its own rule
+  adds or removes no issue.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -2688,6 +2853,14 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | the same without `key_ref` | `invalid-schema` at `backup.key_ref` |
 | the same with `"key_ref": "secret:store-key"`, which `store.key_ref` names too | `invalid-schema` at `backup.key_ref` |
 | `backup: {}` | `invalid-schema` at `backup.dir` and at `backup.key_ref` |
+| no `alerts.mail_server` (T162) | `ok: true`; no such key in the returned `alerts` |
+| `alerts.mail_server: V`, with `V` of § Acceptance criteria, Alert mail server (T162) | `ok: true`, returned unchanged |
+| the same with `"host": "localhost"` | `invalid-schema` at `alerts.mail_server.host` |
+| the same with `"from": "App <finance@example.com>"` | `invalid-schema` at `alerts.mail_server.from` |
+| the same with the extra key `"starttls": true` | `invalid-schema` at `alerts.mail_server.starttls` |
+| the same with `"password": "x"` in place of `password_ref` | `invalid-schema` at `alerts.mail_server.password` and at `alerts.mail_server.password_ref` |
+| the same with `"password_ref": "secret:store-key"`, which `store.key_ref` names too | `invalid-schema` at `alerts.mail_server.password_ref` |
+| `alerts.mail_server: null` | `invalid-schema` at `alerts.mail_server` |
 | no `planner_baseline` and no `planner_web.stored_baseline` (T131, T172) | `ok: true`; neither key in the returned config |
 | `planner_web.stored_baseline: {}`, with `planner_baseline`, `planner` and `reconcile` (T172) | `ok: true`, returned as `{"old_after_days": 45}` |
 | the same with `{"old_after_days": 60}` | `ok: true`, returned unchanged |
@@ -2770,6 +2943,10 @@ Stored baseline example (synthetic, T172), next to those three sections:
 `"planner_web": {"baseline_path_ref": "secret:planner-baseline-path", "stored_baseline": {"old_after_days": 60}}`. This loads with
 `ok: true`. It is not in `config/example.json`.
 
+Alert mail server example (synthetic, T162), which is also in `config/example.json`: `"alerts": {..., "to": "alerts@example.com",
+"mail_server": {"host": "mail.example.com", "port": 465, "user": "app-user", "from": "finance@example.com",
+"password_ref": "secret:mail-password"}}`. This loads with `ok: true`.
+
 Ingest example (synthetic, T010):
 `"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10}`.
 Profiles (synthetic): `"p1": {..., "pending_has_stable_id": false, "pending_match": {"window_days": 3}}`
@@ -2831,6 +3008,12 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `alerts.import_max_age_days` | integer 1–3650 | `3` | Most calendar days between the last imported day of an account and today that is not an alert. A lower value reports a stopped import sooner, and more often a pause that ends by itself. No value turns the alert off (T106, `src/alerts/SPEC.md` § Config options) | `5` |
 | `alerts.balance_mismatch_tolerance_ore` | Money | required | Allowed difference before a balance alert | `0` |
 | `alerts.tax_card_gap_ore` | Money | required | Yearly withholding gap that triggers an alert | `200000` |
+| `alerts.mail_server` | object with exactly the five fields below | absent (the app can then send no alert) | The one mail submission server that sends the alerts (T162, `src/alerts/SPEC.md` § Config options) | see the fields |
+| `alerts.mail_server.host` | DNS name in lower case, at least two labels | required in the object | The server's name, which its certificate must have; no IP address (T162) | `"mail.example.com"` |
+| `alerts.mail_server.port` | integer 1–65535 | required in the object | The port on which the server speaks TLS from the first byte, usually 465 [L]. A port that starts without encryption, usually 587 [L], does not work (T162) | `465` |
+| `alerts.mail_server.user` | 1 to 254 visible ASCII characters, no space | required in the object | The user name for the login (T162) | `"app-user"` |
+| `alerts.mail_server.from` | address without a display name, at most 254 characters | required in the object | The address of the sender (T162) | `"finance@example.com"` |
+| `alerts.mail_server.password_ref` | `secret:<name>`, another name than every other reference in the config | required in the object | Reference to the password for the login, a secret of its own, because it is sent to the server (T162) | `"secret:mail-password"` |
 | `actual.server_url` | `https://` URL, or `http://localhost` URL; no query, fragment, user info, backslash, whitespace or control character (T020); ASCII only, no `%` in the host, port 1–65535 (T030) | required | Actual Budget server; a port and a path are allowed; returned as written | `https://actual.example` |
 | `actual.budget_ref` | `secret:<name>` | required | Reference to which budget on the Actual Budget server the app uses | `"secret:actual-budget"` |
 | `actual.api_key_ref` | `secret:<name>` | required | Reference to the credential the app uses with the Actual Budget server; may name the same secret as `budget_ref` (T020) | `"secret:actual-api-key"` |
@@ -3068,6 +3251,14 @@ values in `config/example.json`. Owner values live in the private instance confi
   - A value that turns the option off, and an age per loan, per account or for months apart from loan balances.
   - Checking that the store holds anything, or that the baseline file exists.
   - A change to `planner_baseline` and its fields, or to `planner_web.baseline_path_ref`, which stays required.
+- T162 leaves these out:
+  - Reading the settings and the password, connecting to the server and sending (T163 and the alert command, `src/alerts/SPEC.md` § Out of
+    scope), and what a missing `mail_server` means when an alert is due.
+  - A setting for STARTTLS, plain text, an unchecked certificate, another certificate authority, a sending without a login, a time limit or a
+    second server.
+  - A check that the host exists, that the port speaks TLS, or that the server accepts the sender. Config uses no network.
+  - Comparing the content of the secrets, and a rule like "a secret of its own" for other references.
+  - A change to `alerts.channel`, `alerts.to` or the other fields of `alerts`. So `alerts.to` stays less strict than `from`.
 
 ## Open questions
 
@@ -3174,3 +3365,9 @@ values in `config/example.json`. Owner values live in the private instance confi
   [U: decision] (T154, chosen in T133).
 - Whether 45 days is a good default for `planner_web.stored_baseline.old_after_days` shows in use [U]. The user of the app can set another
   number. It and the limits 1 and 3650 are choices of the app, so they are not facts [U: decision] (T172, chosen in T132).
+- Whether a mail provider gives user names with a space or with other characters than ASCII [?]. Config rejects them, because the login of
+  `src/alerts` cannot send them (T162, chosen in T161).
+- Whether a setup needs the same secret for the mail login and for something else [U]. Config rejects it, so that no key of the app is sent to
+  a mail server by mistake. The same password can still be in two secret files [U: decision] (T162).
+- A `host` whose last label has the form of a hexadecimal number, such as `mail.0x1`, loads. Some systems may read such names as an address [L].
+  The certificate must still have that name, so the password is not sent there [U] (T162).
