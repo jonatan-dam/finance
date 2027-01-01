@@ -75,12 +75,25 @@ From `src/alert-command/SPEC.md` § Acceptance criteria, Alert command, which al
       X1 to X16 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** the section of T191 compared with the code it uses; one gap closed in `src/alert-command/SPEC.md` § Imports and disk; AC1 to AC12 copied to this file. Commit:
-  "T192: hand-off spec".
-- **Next step:** the spec gate, then the tests phase: tests for AC1 to AC12, X1 to X16 and the invariants, stubs, and the change of the approved test of SR1 that AC1 names.
-- **Failing checks:** none known; no code was changed, so no test was run.
-- **Files changed:** `src/alert-command/SPEC.md`, `src/alert-command/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** stubs of `index.ts` and `types.ts`, and the tests below. Commit: "T192: tests for the alert command". In `src/alert-command/`:
+  - `alert-command.exports.test.ts`: AC1 (exports, types, imports and the values used, no process, timer, `fetch` or clock).
+  - `run.refusals.test.ts`: AC2 and AC3 (every refusal, each pair of neighbours, no store file, no directory `data`).
+  - `run.alerts.test.ts`: AC4 (all rules in one message, order of the steps, each setting, own bank's consent), AC5, AC6.
+  - `run.sending.test.ts`: AC7 (list not readable), AC8 (clock), AC9 (sending, every `MailFailure`), AC10 (what is saved).
+  - `run.output.test.ts`: AC11 (lines that throw, fields of `io` that throw) and AC12 (data in every table, no store file, no bank).
+  - `run.examples.test.ts`: AC12, X1 to X16, from `fixtures/alert-command/examples.json`.
+  - `run.properties.test.ts`: the invariants.
+  - `tests/helpers/alert-command.ts` checks after every run of every file: forms of the lines, no marker, other rows unchanged, at most one clock call and one connection; and after each
+    full command that the store is closed (AC11).
+  - `src/secret-refs/secret-refs.boundaries.test.ts`: the importer `src/alert-command/start.ts` added, title included, as AC1 says.
+- Proof: 215 tests in 8 files pass with the throwaway implementation. Shown to fail: 205 on the stubs, 4 on 30 deliberate faults, 1 by the type check only. Not checked (names that
+  existed before): 5. Slow (over 1 s): none.
+- **Not covered by a test:** that `package.json` has no new dependency (no change in `src/` could make it fail; B15 pins the dependencies); that an exception from closing the store is
+  ignored (`io` cannot bring it about); that the store key is overwritten (the SPEC leaves it to the review).
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test` fails on the stubs until the implementation is there, the test of SR1 included; `pnpm typecheck`, lint and `pnpm fixtures:check` pass.
+- **Files changed:** `src/alert-command/index.ts`, `src/alert-command/types.ts`, the test files, the helper and the fixture above, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase takes the criteria from the section of T191 and does not write new rules, unless that section has a gap. [U]
@@ -96,3 +109,9 @@ Decided in the spec phase, without an interview (unattended run):
 - The approved tests that list who may import a module were searched: only the one of SR1 has to change, as AC1 says. [V] (read in this repository)
 - The open questions of the SPEC need no answer before the tests: each has a rule that the criteria already follow. [U]
 - No new fact, config option or ADR. [V] (read in this repository)
+
+Decided in the tests phase (unattended run):
+- `runAlerts` is not part of the public API, so it has no stub. The tests load `src/alert-command/run.ts` when they run, and the helper holds a copy of the type `AlertRun`, as the tests of
+  `src/check-command/output.ts` do. The type check therefore does not compare the two; a test checks that `run.ts` exports both names. [U]
+- AC9: the server given to `send` may hold more fields than host, port, user and sender, because `src/alerts` says that the object of the config fits as it is. [U]
+- AC1 is checked without the entry file `main.ts`, which T193 specifies. [U]
