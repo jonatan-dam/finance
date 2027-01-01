@@ -34,11 +34,11 @@ Not in this task:
 - [ ] Only the file in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done. The plan is ready for the plan gate.
-- **Done:** `docs/tasks/T205-plan.md`, in "T205: hand-off plan": 5 steps, all in the one runbook, with the searches C1 to C6. The runbook itself is not changed yet.
-- **Next step:** after the plan gate, step 1 of the plan: the advice on the order in the numbered list of § The first import.
-- **Failing checks:** none known. `pnpm check` was not run in this phase, which changes only task files and `docs/STATUS.md`.
-- **Files changed:** `docs/tasks/T205-plan.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** implement phase done.
+- **Done:** steps 1 to 5 of the plan, in "T205: runbook says how the order of the accounts matters". The texts of C1 to C4 are in the runbook, the two old texts of C3 are gone, and the heading of C5 stays.
+- **Next step:** the review and the merge gate.
+- **Failing checks:** `pnpm check` stops at `format:check` on a placeholder file of the sandbox; of the parts run after it, `test` fails only in B11 and B14 (9 tests, the known sandbox failures). `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass.
+- **Files changed:** `docs/runbooks/sb1-personal-client.md`, `docs/tasks/T205-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - A task of its own, because a feature task cannot write `docs/runbooks/`. It waits for T204, so that the runbook never promises what the app cannot do yet. [U]
