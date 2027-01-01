@@ -1548,3 +1548,112 @@ https://github.com/SpareBank1/sb1-personal-client-python-tutorial) say nothing o
 - To read next: the parts that the portal's page Transactions folds in (the parameter rowLimit, the fields nonUniqueId and
   creditCardIdentifiers, the list of errors) and the fields of an account on the page Accounts, copied by the user of the
   app as on 2026-12-29. What they do not state can only be seen in an answer after the first login.
+
+## 2026-12-31 — reverify sb1.personal_client.api.login_scope sb1.personal_client.api.row_limit sb1.personal_client.api.request_limits
+Checked 2026-12-31 by a reverify-facts session with web access. The session could not read the developer portal
+(https://developer.sparebank1.no/ gave only its title). The portal and the agreement were read by hand on 2026-12-31, and
+the session was given what they say. Only text in quotation marks is a quote. The session itself read the READMEs of the
+two official tutorials, through a fetch tool that gives short quotes.
+- sb1.personal_client.api.login_scope: "unknown"/? -> "none"/L, status current. next_check 2027-01-29 (no trigger).
+  Source: https://developer.sparebank1.no/#/documentation/gettingstarted (SB1, undated), read by hand: the login has no
+  scope. The session read the same in https://github.com/SpareBank1/sb1-personal-client-python-tutorial (newest commit
+  8090f6b, 2024-03-26), whose login address has only response_type, client_id, redirect_uri, finInst and state. Quote:
+  "?response_type=code&client_id=' + client_id + '&redirect_uri=' + redirect_uri". The README of
+  https://github.com/SpareBank1/sb1-open-api-tutorial has the same five parameters and no scope.
+  L and not V: the guide has no date, and no page says outright that no scope exists. The decision of 2026-12-29 to keep
+  this unknown is replaced: that the tokens can also be used to transfer money is now an accepted risk. "none" does not
+  make the token read-only; only the adapter is.
+- sb1.personal_client.api.row_limit: "unknown"/? -> "unknown"/?, status unknown. checked_on 2026-12-31, next_check
+  2027-01-29 (no trigger). Source: https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422 (SB1, page date
+  not noted on 2026-12-31), read by hand. Quote: "Maximum number of transactions returned", type integer (int64). No
+  default and no maximum is stated.
+- sb1.personal_client.api.request_limits: value and L kept, status current. The agreement (SB1, date not noted), read by
+  hand, does not mention automatic calls, and says that documented limits must not be circumvented (not a quote).
+  So whether automatic calls are allowed is still not stated. The 60 requests each hour were not checked again, so
+  checked_on stays 2026-12-29 and next_check 2027-01-29.
+## 2026-12-29 — reverify tax.yearly_tax.* tax.interest_deduction.{timing,loan_fees,joint_loans} tax.holiday_pay.base (T157 placeholders)
+Checked 2026-12-29 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries. For a law, the source date is that of the latest amending act shown on the page. "ABC R-12" is
+https://oppslag.rettskilder.skatteetaten.no/rettskilder2/type/handboker/skatte-abc/gjeldende/skatteabc-R-12/skatteabc-R-12.037/skatteabc-R-12.038
+(Skatteetaten, 2026-01-07). The values are texts; see the entries.
+- tax.yearly_tax.standard_deduction_rule: "unknown"/? -> text/V, status current. next_check 2027-12-20.
+  Source: https://lovdata.no/dokument/NL/lov/1999-03-26-14/KAPITTEL_6-3 (Lovdata, law last changed by LOV-2026-12-21-95).
+  Quotes: § 6-32 "gis med 46 prosent av summen av slik inntekt"; "Stortinget fastsetter øvre grenser for minstefradrag
+  etter bokstav a og b."; § 6-30 "gis som minstefradrag med mindre skattyteren har hatt større faktiske kostnader". § 6-31
+  a refers to § 5-10. Source: https://lovdata.no/dokument/NL/lov/1999-03-26-14/§5-10. Quote: "lønn, honorar, feriepenger
+  og annen godtgjørelse vunnet ved arbeid". No lower limit was found in §§ 6-30 to 6-32.
+- tax.yearly_tax.ordinary_income_rule: "unknown"/? -> text/L, status current. next_check 2027-01-29.
+  Source: Skatte-ABC P-10-1,
+  https://oppslag.rettskilder.skatteetaten.no/rettskilder2/type/handboker/skatte-abc/gjeldende/skatteabc-P-10/skatteabc-P-10.003/skatteabc-P-10.012
+  (Skatteetaten, 2026-06-04). Quote: "Personfradraget kan ikke føre til negativ inntekt, og kan dermed heller ikke gi
+  fremførbart underskudd." Source: https://lovdata.no/dokument/NL/lov/1999-03-26-14/KAPITTEL_15 (Lovdata). Quotes: § 15-4
+  "Personlig skattyter skal ha personfradrag i alminnelig inntekt."; § 15-5 "Fradraget gis ved skatteberegningen med 45 000
+  kroner, men får ikke virkning ved beregning av trygdeavgift og trinnskatt." Skatte-ABC T-12 (2026-06-04): "særskilt
+  fradrag (Finnmarksfradrag) i alminnelig inntekt ved skatteberegningen". L because no text that was read says what happens
+  to a zone deduction larger than the income.
+- tax.yearly_tax.national_insurance_rule: "unknown"/? -> text/V, status current. next_check 2027-12-20.
+  Source: https://lovdata.no/dokument/NL/lov/1997-02-28-19/§23-3 (Lovdata, last act in the amendment list 2026-06-23).
+  Quotes: "Trygdeavgift fastsettes i prosent av personinntekt etter skatteloven § 12-2."; "Det skal ikke betales avgift når
+  inntekten er inntil 99 650 kroner."; "Avgiften må ikke utgjøre mer enn 25 prosent av den del av inntekten som overstiger
+  99 650 kroner." Source: https://lovdata.no/dokument/NL/lov/1999-03-26-14/KAPITTEL_12 (Lovdata). Quote: § 12-2 a "fordel
+  vunnet ved arbeid etter § 5-10"; § 5-10 names holiday pay (above). The amounts in data/tax were not compared.
+- tax.yearly_tax.bracket_tax_rule: "unknown"/? -> text/L, status current. next_check 2027-01-29.
+  Source: https://lovdata.no/dokument/STV/forskrift/2026-12-14-2922, § 3-1 (Lovdata, 2026-12-14). Quotes: "skal av
+  personinntekt fastsatt etter skatteloven kapittel 12, svare trinnskatt til staten"; "4,0 pst. for den delen av inntekten
+  som overstiger 331 050 kroner,"; "13,7 pst. for den delen av inntekten som overstiger 754 050 kroner,". L because the text
+  gives no upper end for a rate; that it stops at the next threshold is only implied. That personal income is a gross amount
+  was seen only in a search result (Skatte-ABC P-13-2.1).
+- tax.yearly_tax.rounding: "unknown"/? -> "unknown"/?, status unknown, checked_on left empty. next_check 2027-01-29.
+  Source: https://lovdata.no/dokument/SFO/forskrift/1984-03-05-1259 (Lovdata), the old rule on rounding to the nearest
+  krone. Quote: "Opphevet ved forskrift 9 des 2016 nr. 1533 (i kraft 1 jan 2017)". The skattevedtak for 2027 has no
+  rounding rule. The page of Skattebetalingshåndboken on 10-4.7 gave only its menu. A search result says that
+  skattebetalingsforskriften § 10-4-4 drops the øre of a claim; the rule itself was not read and is not used.
+- tax.interest_deduction.timing: "unknown"/? -> text with one part named as unknown/V, status current. next_check 2027-01-29.
+  Source: ABC R-12, 3.2. Quotes: "kan fradras etter hovedregelen i det året det oppstår en ubetinget plikt til å betale
+  rentene"; "Rentene kommer først til fradrag det året de betales." (interest due and not paid). Source:
+  https://lovdata.no/dokument/NL/lov/1999-03-26-14/KAPITTEL_14 (Lovdata). Quotes: § 14-20 "Renter som er forfalt og ikke
+  betalt i det år rentene er påløpt kommer til fradrag i det år betaling skjer."; "For renter av gjeld til Statens
+  lånekasse for utdanning gjelder § 14-3 tredje ledd tilsvarende." § 14-3 was not read. What a lender reports: the guide for
+  lenders was seen only in a search result; the address that was fetched gave only a menu.
+- tax.interest_deduction.loan_fees: "unknown"/? -> text with one part named as unknown/V, status current. next_check
+  2027-01-29. Source: ABC R-12, 6.10 and 6.23. Quotes: "Gebyr mv. som har en nær og direkte tilknytning til låneforholdet
+  anses som rentekostnader" (example: termingebyr); costs charged by the lender, such as "etableringsgebyr,
+  behandlingsgebyr", are "likestilles med renter"; "Kostnader som betales til andre enn långiver er som utgangspunktet ikke å
+  anse som renter." Also read: a statement of principle of 2016-03-15,
+  https://www.skatteetaten.no/en/rettskilder/type/uttalelser/prinsipputtalelser/det-skatterettslige-rentebegrepet/, which
+  agrees on the fee for setting up a loan. Whether a lender reports the fees was not confirmed.
+- tax.interest_deduction.joint_loans: "unknown"/? -> text/L, status current. next_check 2027-01-29.
+  Source: https://www.skatteetaten.no/en/person/taxes/get-the-taxes-right/bank-and-loans/loans-and-interest-on-loans/division/
+  (Skatteetaten, undated, so L at most). Quotes: "the loan is divided equally between you"; "Spouses, registered partners,
+  and spouse-equivalent cohabitants may divide interests and loans differently."; "Cohabiting partners and others who share a
+  loan cannot divide interest and loans differently."; "The agreement must show the division – for example, 100/0 – and it
+  must be signed by all borrowers."
+- tax.holiday_pay.base: "unknown"/? -> text with one part named as unknown/V, status current. next_check 2027-01-29.
+  Source: https://lovdata.no/dokument/NL/lov/1988-04-29-21/§10 (Lovdata, law last changed by LOV-2023-03-17-3 from
+  2024-01-01). Quotes: "Feriepenger fra arbeidsgiver beregnes på grunnlag av arbeidsvederlag som er utbetalt i
+  opptjeningsåret."; not part of it: "feriepenger etter loven her som er utbetalt i opptjeningsåret,". How the pay for the
+  days of holiday is taken out of the wages: not found in what was read of §§ 10 and 11; the fetch of a page of
+  Arbeidstilsynet was refused by the session's permissions. Search results show that collective agreements have methods of
+  their own; not used.
+- tax.yearly_tax.standard_deduction_rule: not confirmed by a second check; the old value stays.
+- tax.yearly_tax.ordinary_income_rule: not confirmed by a second check; the old value stays.
+- tax.yearly_tax.national_insurance_rule: not confirmed by a second check; the old value stays.
+- tax.yearly_tax.bracket_tax_rule: not confirmed by a second check; the old value stays.
+- tax.interest_deduction.timing: not confirmed by a second check; the old value stays.
+- tax.interest_deduction.loan_fees: not confirmed by a second check; the old value stays.
+- tax.interest_deduction.joint_loans: not confirmed by a second check; the old value stays.
+- tax.holiday_pay.base: not confirmed by a second check; the old value stays.
+
+## 2027-01-01 — reverify tax.trekktabell.2027_available
+Checked 2027-01-01 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries, so statements that something is absent rest on its summary.
+- tax.trekktabell.2027_available: "true"/V -> "true"/V (confirmed), status current. next_check 2027-12-01
+  (trigger: weekly in December; the December 2026 checks are done, so this is the start of the next December).
+  Source: https://github.com/Skatteetaten/trekktabell/commits/master (Skatteetaten, newest commit 2026-12-07). The
+  newest commit is still f61c496, "Pull request #24: SPAP-50441 SPAP-49750 Trekkrutine 2027"; no rate update since.
+  Quotes (Readme.md on https://github.com/Skatteetaten/trekktabell): "Disse java-klassene beregner tabelltrekk for
+  inntektsåret 2027."; "Endringene i skattesatsene for 2027 er lagt inn i klassen `Konstanter`." The rate values in
+  Konstanter.java were not re-read.
+  Also read: https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/ (Skatteetaten, undated). Quote:
+  "Trekktabellene for 2027 er lagt ut samlet i én tekstfil som inneholder alle tabellene." The zip URL is the one
+  logged on 2026-12-16, and no correction notice was seen. The zip was not downloaded.

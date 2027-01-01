@@ -1,0 +1,11 @@
+# Copy this file as it is; it has no placeholders. See src/deployment/SPEC.md.
+[Unit]
+Description=Finance: backup of the store once a day
+
+[Timer]
+OnCalendar=*-*-* 03:35:00
+Persistent=true
+Unit=finance-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -170,9 +170,9 @@ command. Generic results only: `ok`, or what went wrong. Never a host, address, 
 
 | Step | Date | Result |
 |---|---|---|
-| H1 first import when an account is due | | |
-| H2 the same command again at once: nothing is due, and no request is sent | | |
-| H3 a run without a consent | | |
-| H4 a stop signal during a run | | |
+| H1 first import when an account is due | 2026-12-31 | ok |
+| H2 the same command again at once: nothing is due, and no request is sent | 2026-12-31 | ok |
+| H3 a run without a consent | 2026-12-31 | ok |
+| H4 a stop signal during a run | 2026-12-31 | ok |
 | H5 a start by the scheduler, with the exit code it reports | | |
-| H6 the output of every step holds no amount, token or personal detail | | |
+| H6 the output of every step holds no amount, token or personal detail | 2026-12-31 | ok for H1 to H4; the scheduler's log (H5) not seen yet |

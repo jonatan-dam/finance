@@ -128,5 +128,5 @@ synthetic data. Generic results only: `ok`, or what went wrong. Never an amount,
 
 | Step | Date | Result |
 |---|---|---|
-| H6 with `--show-transfers` in a terminal: the pairs and ambiguous groups follow | | |
-| H7 with `--show-transfers` to a file and through a pipe: refused | | |
+| H6 with `--show-transfers` in a terminal: the pairs and ambiguous groups follow | 2026-12-31 | ok |
+| H7 with `--show-transfers` to a file and through a pipe: refused | 2026-12-31 | ok |
