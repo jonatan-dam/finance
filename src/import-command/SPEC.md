@@ -733,8 +733,8 @@ Step 7 handles all banks in config order, whatever their route. An SB1 bank with
   requests (IX4).
 - **Lists of transactions** (`src/adapters/sb1/SPEC.md` § Cut lists, T201). An account with items normally costs one more request for transactions, after its balance. It is complete when the bank has
   more items of it in a longer period. When that was not shown, its line has the reason `not-shown`, and the next fetch asks for the same days again.
-  Once the code task of T203 is built, a list whose items are all within three days in a row is also complete, without that request, when an account of the bank that comes before it in the config got a longer
-  answer in the same run (`src/ingest/SPEC.md` § Numbers of other accounts, OX7 and OX8).
+  A list whose items are all within three days in a row is also complete, without that request, when an account of the bank that comes before it in the config got a longer answer in the same run
+  (`src/ingest/SPEC.md` § Numbers of other accounts, built by T204; OX7 and OX8 there).
 
 ### Lines and exit codes of the SB1 route
 
@@ -960,8 +960,8 @@ No new option and no argument. These existing ones count here (types and default
 
 None holds up the code.
 
-- An account whose list is not shown to be whole gives exit code 2 at every fetch (`src/adapters/sb1/SPEC.md` § Open questions of cut lists) [U: accepted]. A quiet account can stay so for long. The code
-  task of T203 changes that only for some lists, and only when a busier account of the bank comes before it in the config (`src/ingest/SPEC.md` § Numbers of other accounts, The order of the accounts). The reason `not-shown` in its line tells this apart from another problem.
+- An account whose list is not shown to be whole gives exit code 2 at every fetch (`src/adapters/sb1/SPEC.md` § Open questions of cut lists) [U: accepted]. A quiet account can stay so for long.
+  T204 helps only some lists, and only when a busier account of the bank comes before it in the config (`src/ingest/SPEC.md` § Numbers of other accounts, The order of the accounts). The reason `not-shown` in its line tells this apart from another problem.
 - Whether automatic calls without the user are allowed [?] (fact `sb1.personal_client.api.request_limits`). To be settled before first use.
 - An account that stays `account-not-listed` or `client-error` may need a new link with `give` [?]. The command cannot tell that from a fault that passes, so it gives no line about it; the alert for an
   import that stops covers it [U].

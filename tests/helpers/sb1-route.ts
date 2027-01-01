@@ -50,6 +50,12 @@ export const SB1 = readJson("fixtures/ingest/sb1-route.json") as unknown as {
   /** The stored text of a balance; 150000 øre. */
   readonly balance: string;
 };
+/** The third account of OX1 to OX4, and the links of the bank with it. */
+export const ACC_3 = "acc-003";
+export const THREE_LINKS: readonly AccountLink[] = [
+  ...SB1.links,
+  { accountId: ACC_3, accountKey: "key-3" },
+];
 /** An account without a link. */
 export const NO_LINK = "acc-009";
 /** The clock at the start of every route that is not told otherwise. */
@@ -111,6 +117,8 @@ export const arrived = (
     readonly body?: string;
     readonly transactions?: Sb1ReadError | undefined;
     readonly balance?: Sb1ReadError | undefined;
+    /** Other values of `requests`, such as the number `most` of this answer and the error of the extra request. */
+    readonly requests?: Partial<Sb1RequestCount>;
   } = {},
 ): AccountFetch => {
   const { accountId } = request.link;
@@ -130,7 +138,7 @@ export const arrived = (
       o.balance === undefined
         ? { ok: true, value: { accountId, body: o.body ?? SB1.balance } }
         : { ok: false, error: o.balance },
-    requests: o.transactions === undefined ? REQUESTS : NO_ANSWER,
+    requests: { ...(o.transactions === undefined ? REQUESTS : NO_ANSWER), ...o.requests },
   };
 };
 

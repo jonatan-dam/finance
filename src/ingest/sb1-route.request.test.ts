@@ -1,6 +1,7 @@
 // T184 ingest: the request of the SB1 route, when it asks for an access token and for which consent
 // (src/ingest/SPEC.md § Fetching an account and § The consent id; acceptance criteria SX3, SX4 and SX6). The reader
-// and `access` are stand-ins that record their calls. All data is synthetic.
+// and `access` are stand-ins that record their calls. `othersMost` has its own tests in sb1-route.others.test.ts.
+// All data is synthetic.
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -38,7 +39,12 @@ describe("SX3 the request of an account", () => {
     const { route, requests, consentIds } = sb1Route();
     expect(await fetchFrom(route)).toStrictEqual(answerPart(1));
     expect(requests).toStrictEqual([
-      { accessToken: "AT-1", link: LINK_1, window: { from: "2026-02-28", to: "2026-03-10" } },
+      {
+        accessToken: "AT-1",
+        link: LINK_1,
+        window: { from: "2026-02-28", to: "2026-03-10" },
+        othersMost: null,
+      },
     ]);
     expect(consentIds).toStrictEqual(["c1"]);
   });
@@ -49,8 +55,9 @@ describe("SX3 the request of an account", () => {
     const second = await route.fetchAccount(ACC_2, other);
     await fetchFrom(route, ACC);
     expect(requests).toStrictEqual([
-      { accessToken: "AT-1", link: LINK_2, window: other },
-      { accessToken: "AT-1", link: LINK_1, window: SB1.window },
+      { accessToken: "AT-1", link: LINK_2, window: other, othersMost: null },
+      // 100 is the number of every answer of the stand-in.
+      { accessToken: "AT-1", link: LINK_1, window: SB1.window, othersMost: 100 },
     ]);
     expect(second.transactions).toStrictEqual({
       ok: true,
