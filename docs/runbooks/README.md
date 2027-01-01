@@ -8,6 +8,7 @@ involve any of those happen on the production machine only.
 
 | Runbook | When |
 |---|---|
+| [install-linux.md](install-linux.md) | Installing the app on a Linux machine with systemd, updating it, and before a restore |
 | [sb1-personal-client.md](sb1-personal-client.md) | Setting up SpareBank 1's Personlig klient API access, the login and the first import |
 | [enable-banking-app.md](enable-banking-app.md) | Setting up an Enable Banking restricted-mode app and linking accounts |
 | [consent-renewal.md](consent-renewal.md) | A consent ends soon or has ended |
