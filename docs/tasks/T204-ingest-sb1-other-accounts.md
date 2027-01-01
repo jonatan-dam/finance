@@ -51,7 +51,7 @@ From `src/ingest/SPEC.md` § SB1 route, Numbers of other accounts.
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done. The three steps of `docs/tasks/T204-plan.md` are built, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** "T204: pass the longest answer for other accounts to the SB1 reader" (step 1) and "T204: act on the error of the extra request in the SB1 route" (step 2). Step 3 was the full check.
 - **Next step:** the code review and the security pass of the branch.
 - **Failing checks:** the parts of `pnpm check` were run one by one, because it stops at its first failure. All pass, except two that fail in the AI sandbox:
