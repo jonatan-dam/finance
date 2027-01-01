@@ -78,7 +78,7 @@ For the follow-up task that builds `projectTax`. Q1 to Q31 are in § Synthetic e
 - [ ] TP12 Property tests (fast-check) check every projection invariant of `src/tax/SPEC.md`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/tax/SPEC.md` § Projection with TP1 to TP12, invariants, examples Q1 to Q31, config options, § Out of scope and § Open questions; the rules in the
   module's `CLAUDE.md`; nine placeholder facts in `data/facts.json`. Commit "T157: hand-off spec".
 - **Repaired after round 1 of the spec gate (S6):** § Config options of `src/tax/SPEC.md` now names the three approved test files that the two new config keys make wrong, with the line that each
