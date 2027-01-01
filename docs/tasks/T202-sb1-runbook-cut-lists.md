@@ -35,11 +35,14 @@ Not in this task:
       sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. The plan is ready for the plan gate.
-- **Done:** `docs/tasks/T202-plan.md` with 5 steps (commit "T202: hand-off plan").
-- **Next step:** after the plan gate, step 1 of the plan: the status lines and § Before you start of the runbook.
-- **Failing checks:** none known; this phase changed documents only and did not run `pnpm check`.
-- **Files changed:** `docs/tasks/T202-plan.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** implement, done. Ready for the merge gate.
+- **Done:** steps 1 to 5 of the plan (commit "T202: SB1 runbook without the row limit, and the reason not-shown").
+- **Next step:** the merge gate.
+- **Failing checks:** `pnpm check`: 9 tests fail, all in the B11 and B14 files (`src/actual-sync`), which `docs/STATUS.md` lists as failing in the AI sandbox only. The parts after `test` were run one by one and pass.
+- **Files changed:** `docs/runbooks/sb1-personal-client.md`, this file, `docs/STATUS.md`.
+
+## Before first use
+- The checks by hand in `docs/runbooks/sb1-personal-client.md` § Checks by hand, by the user of the app.
 
 ## Decisions and assumptions (with labels)
 - A task of its own, because a feature task cannot write `docs/runbooks/`. It waits for T201, so that the runbook never promises what the app cannot do yet. [U]
