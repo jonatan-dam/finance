@@ -34,12 +34,22 @@ Not in this task:
 - [ ] Only the file in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan phase done. The plan is ready for the plan gate.
+- **Done:** `docs/tasks/T205-plan.md`, in "T205: hand-off plan": 5 steps, all in the one runbook, with the searches C1 to C6. The runbook itself is not changed yet.
+- **Next step:** after the plan gate, step 1 of the plan: the advice on the order in the numbered list of § The first import.
+- **Failing checks:** none known. `pnpm check` was not run in this phase, which changes only task files and `docs/STATUS.md`.
+- **Files changed:** `docs/tasks/T205-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - A task of its own, because a feature task cannot write `docs/runbooks/`. It waits for T204, so that the runbook never promises what the app cannot do yet. [U]
 - The SPECs are followed as they are when this task runs. When a SPEC and this file differ, the SPEC holds, and the difference is recorded here. [U]
 - The risk is security, as for T202: the text is about an access that the bank does not limit to reading. The task changes text only. [U]
+
+Decided in the plan phase, which ran unattended:
+
+- The advice on the order is an item of the numbered list, before the first `pnpm finance:import`, so that it is followed in time. When it helps and when not is in the text on `not-shown` below the list. [U]
+- The task file and the SPEC do not differ. [V] (read on 2027-01-01)
+- An item missing at an account with few items is described as a sign that the accounts can have limits of their own. The stop of the schedule, which the runbook already asks for, holds for it too. [U]
 
 ## Before first use
 - The checks by hand in `docs/runbooks/sb1-personal-client.md` § Checks by hand, by the user of the app.
