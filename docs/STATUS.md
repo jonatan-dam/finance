@@ -7,12 +7,12 @@ Keep this file short, because every session reads it: at most 60 lines, and no l
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only. ADRs 0007 to 0024 are accepted.
 
 ## Current task
-T189 (tests only: the balance check on the SB1 route): at the merge gate. T190 (SB1 adapter: notice a cut list without the row limit, spec only): not started. T157 (yearly projection of tax, spec only): its branch needs a merge by hand. T161 to T163 (alerts by e-mail) and T125, T126 (service files, install guide): open.
+T189 (tests only: the balance check on the SB1 route): at the merge gate. T190 (SB1 adapter: notice a cut list without the row limit, spec only): not started. T157 (yearly projection of tax, spec only): its branch needs a merge by hand. T161 to T163 (alerts by e-mail) and T126 (install guide): open. T125 (service and timer files): merged.
 
 ## Next 3 tasks
 1. SB1 route (roadmap G10): T189, then T190 and the task that builds it; then a spec for an item that can never be read, which keeps the imported day still, and one for the first day from which the records are complete (`src/ingest/SPEC.md` § Out of scope of an incomplete answer). Repair of a stored state that is not valid is a follow-up of T064 (same SPEC, § Out of scope).
 2. Alerts (roadmap G5): e-mail, then the alert command, which reads the setting, calls the alert functions (also the one for the tax-card gap) and saves the sent keys. Until then `docs/runbooks/enable-banking-app.md` is wrong to say that alerts warn before a consent expires.
-3. Backup and running by itself (roadmap G7): T125, then T126, then the service of the alert command. Also a tests-only task "Store: test a read error in the backup" (BU13 and BU14 of `src/store/SPEC.md`); how a test brings about a read error is not known yet [?].
+3. Backup and running by itself (roadmap G7): T126, then the service of the alert command. Follow-up of T125, "Deployment: count the SB1 route in the time to stop": correct the open question of `src/deployment/SPEC.md` that calls the aggregator the one route of the import command, and add the longest time of the SB1 route to DP9 and its test. Also a tests-only task "Store: test a read error in the backup" (BU13 and BU14 of `src/store/SPEC.md`); how a test brings about a read error is not known yet [?].
 
 ## Later, in order per goal
 - Planner with stored data (G9, `src/planner-baseline/SPEC.md` § Out of scope): a demo with synthetic stored data (spec). Out-of-date text for the next spec phase: `src/reconcile/SPEC.md` § Open questions (a pair is only shown), and the lines that say T176 is to be built (`src/planner-web/SPEC.md` § Card balances, `src/planner-web/CLAUDE.md`, `src/planner-baseline/SPEC.md` § Out of scope).
@@ -29,7 +29,7 @@ T189 (tests only: the balance check on the SB1 route): at the merge gate. T190 (
 
 ## Waiting on the owner
 - Done, all `ok`, with synthetic data (tables in the task files): the push command on 2026-12-27 (T062, T084, T114); consent, import, check, backup, restore and loans on 2026-12-31 (T078, T081, T094, T095, T102, T107, T120, T122, T150). H8 of the push command is repeated where the app is installed, if that is another machine. The line of `--show-imports` for a bank with the adapter `sb1` is not seen yet (T107, H9).
-- Once the service and timer files exist (T125): H1 to H10 of `src/deployment/SPEC.md` § Check by hand, and the starts by the scheduler (T081 H5, T094 H4, T120 H4).
+- Before first use: on a machine with systemd, with the test store, the test config and synthetic data, H1 to H10 of `src/deployment/SPEC.md` § Check by hand, after the commands' own checks; they can cover the starts by the scheduler (T081 H5, T094 H4, T120 H4).
 - Browser, `pnpm finance:demo`: what is left of "Manual check for T110" in `src/planner-web/SPEC.md`, the two checks in the task file of T174, the card balances on the list and compare pages, also in a narrow window (T176) [U], and two label wordings (T039) [U]. Once the investments page is built, "Manual check for T141".
 - With the user's own data, outside this repository: each loan's payments are recognised, above all with a `kid` rule (T129); each baseline rule takes the records it should (T130); each card's balance, sign and day are right (T176); one year against the tax return, and the right group of loans (T153, T167).
 - Tax card: where it shows its interest, and which amounts are deductible interest (`src/tax/SPEC.md` § Open questions) [U].
@@ -54,4 +54,4 @@ T189 (tests only: the balance check on the SB1 route): at the merge gate. T190 (
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 | 2027-01-22 | Lending guidance re-check | `lending.total_debt.student_loans_and_joint_debt` |
-Last updated: 2026-12-31
+Last updated: 2027-01-01

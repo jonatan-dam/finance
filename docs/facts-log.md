@@ -1643,3 +1643,17 @@ https://oppslag.rettskilder.skatteetaten.no/rettskilder2/type/handboker/skatte-a
 - tax.interest_deduction.loan_fees: not confirmed by a second check; the old value stays.
 - tax.interest_deduction.joint_loans: not confirmed by a second check; the old value stays.
 - tax.holiday_pay.base: not confirmed by a second check; the old value stays.
+
+## 2027-01-01 — reverify tax.trekktabell.2027_available
+Checked 2027-01-01 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries, so statements that something is absent rest on its summary.
+- tax.trekktabell.2027_available: "true"/V -> "true"/V (confirmed), status current. next_check 2027-12-01
+  (trigger: weekly in December; the December 2026 checks are done, so this is the start of the next December).
+  Source: https://github.com/Skatteetaten/trekktabell/commits/master (Skatteetaten, newest commit 2026-12-07). The
+  newest commit is still f61c496, "Pull request #24: SPAP-50441 SPAP-49750 Trekkrutine 2027"; no rate update since.
+  Quotes (Readme.md on https://github.com/Skatteetaten/trekktabell): "Disse java-klassene beregner tabelltrekk for
+  inntektsåret 2027."; "Endringene i skattesatsene for 2027 er lagt inn i klassen `Konstanter`." The rate values in
+  Konstanter.java were not re-read.
+  Also read: https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/ (Skatteetaten, undated). Quote:
+  "Trekktabellene for 2027 er lagt ut samlet i én tekstfil som inneholder alle tabellene." The zip URL is the one
+  logged on 2026-12-16, and no correction notice was seen. The zip was not downloaded.
