@@ -26,9 +26,21 @@ Read SPEC.md first. Public API: `src/alert-command/index.ts` (nothing else is im
 - May import: `src/core/index.ts` (only types), `src/config/index.ts`, `src/store/index.ts` (`openStore`), `src/secret-refs/index.ts` (only in `start.ts`), and
   besides types only the named values (all of them in SPEC § Imports and disk) of: `src/consent-command/index.ts` (`readBankConsent`), `src/ingest/index.ts` (`storedImportProgress`), `src/reconcile/index.ts`
   (`checkBalances`), `src/facts/index.ts` (`loadData`), `src/tax/index.ts` (`taxCardGap`), `src/alerts/index.ts` (the four rules, `planAlerts`, `sendAlertMail`).
-- No package, no `node:` built-in, no global `process`, timer, `fetch`, random source or clock. The entry file `main.ts` (T193) will be the one exception.
-- Nothing imports this module but its entry file and its tests.
+- No package, no `node:` built-in, no global `process`, timer, `fetch`, random source or clock. Only the entry file `main.ts` may import `node:tls` (`connect`),
+  `node:crypto` (`randomBytes`), `node:module` and `node:path` and use the global `process`, `import.meta` and the clock; of the app it imports only this module's
+  index file, after the start checks. It uses no timer and no `fetch`.
+- Nothing imports this module but its entry file and its tests. Nothing imports `main.ts`.
 
-The check by hand with a real mail server is done by the user of the app, never by an AI session.
+## Entry file `main.ts` (SPEC § Entry file, T193)
+- It refuses to start without `--disable-sigusr1` in `process.execArgv`, before anything else (ADR 0017).
+- Right after that it refuses to start when `NODE_TLS_REJECT_UNAUTHORIZED` or `NODE_DEBUG` is set, whatever the value: one fixed line, before any other file of
+  the app is loaded.
+- It passes `connect` and `randomBytes` themselves, never a wrapper, and never sets an option of the connection.
+- No signal handler: a signal ends the process at once, and at most the same alerts are sent twice.
+- A closed stdout or stderr never ends the process or changes the exit code. It ends with `process.exit`, but only after both outputs have taken every line.
+- `repoDir` and `dataDir` come from the location of `main.ts`, never from the working directory. It holds no logic of the alerts.
+- No test contacts a mail server outside the machine: a host under `invalid`, a start file (`--import`) that sends its lookup to 127.0.0.1, and an authority made at run
+  time (SPEC § Acceptance criteria, Entry file). Never add a switch for tests to the program.
+- The check by hand (SPEC § Check by hand) with a real mail server is done by the user of the app, never by an AI session.
 
 Test only this module: `pnpm test -- src/alert-command`

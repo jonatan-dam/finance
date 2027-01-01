@@ -633,15 +633,9 @@ What no test shows: that a real server with a public certificate accepts the mes
 
 #### Check by hand
 
-By the user of the app, with a mail server and a mailbox of their own, outside this repository, once the alert command can be started. Never by
-an AI session. Only `ok` or the failure word is reported.
-
-- H1 With an alert that is due, the command sends one mail. It arrives with the subject and the lines of §Texts, and the time is right.
-- H2 In the headers that the app wrote (§The message), there is no name or address of the machine. The headers that the provider added are the
-  provider's.
-- H3 With a wrong password in a test secret, the result is `login-refused`. Do this once only, since a provider can lock an account.
-- H4 With the port of the same server that starts without encryption, where there is one, the result is `tls` or `timeout`.
-- H5 With another DNS name of the same server that its certificate does not have, where there is one, the result is `tls`.
+By the user of the app, with a mail server and a mailbox of their own, outside this repository, never by an AI session. The steps are in
+`src/alert-command/SPEC.md` §Check by hand since T193. H1 to H5 kept their numbers: the mail arrives, its headers do not name the machine, and a
+wrong password, a port without encryption and a name that the certificate does not have each fail.
 
 #### What the alert command does with it
 
