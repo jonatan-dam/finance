@@ -42,8 +42,16 @@ Not in this task:
 - [ ] CL10 **Invariants.** Property tests check all invariants below. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done. The tests and stubs are written and proven ("T201: hand-off tests, first part" and "T201: hand-off tests, cut lists, consent and import").
-- **Next step:** the tests gate, then the plan.
+- **Phase and state:** plan, done. `docs/tasks/T201-plan.md` has 6 steps and is ready for the plan gate.
+- **Done:** the plan ("T201: hand-off plan"). No code, test or SPEC changed.
+- **Next step:** the plan gate, then step 1 of the plan: the shared rules in `src/adapters/sb1/day.ts` and the new `cut-list.ts`.
+- **Failing checks:** on the stubs 961 tests in 39 files of the five modules fail, as meant until the code is there (`pnpm exec vitest run`, one module at a time). `pnpm typecheck` passes. The other parts of `pnpm check` were not run in this phase.
+- **Files changed in the plan phase:** `docs/tasks/T201-plan.md`, `docs/STATUS.md`, this file.
+
+SPEC-QUESTION: What does the reader do with a first list that is JSON, but nested so deeply that the days of its items cannot be read? Recommended: judge it by its errors and its number, and call it not close. At most one request is
+  spent for nothing, because the parser refuses that text with "json". No test has this case.
+
+**State of the tests phase, for reference:** done. The tests and stubs are written and proven ("T201: hand-off tests, first part" and "T201: hand-off tests, cut lists, consent and import").
 
 Proof: 952 tests in 30 files pass with the throwaway implementation. Shown to fail: 645 on the stubs, 80 on 43 deliberate faults, 9 by the type check only. Not checked (names that existed before): 218. Slow (over 1 s): one test that
 existed before, in `src/import-command/run.sb1.properties.test.ts` (1.1 s; it has a time limit of its own).
@@ -66,7 +74,7 @@ SPEC-QUESTION: § Types of cut lists makes `requests` a required member of `Acco
 
 SPEC-QUESTION: What is `stoppedBy` when the answer for the longer period has errors and also no list `transactions`? § Requests names both `invalid-response` and null. Recommended: null, because the errors come first. No test has this case.
 
-- **Failing checks:** `pnpm typecheck`, `pnpm lint`, `fixtures:check`, `secrets:scan` and `public:check` pass. The new tests fail on the stubs, as meant, so `pnpm test` fails until the code is there. In the proof, no other test fails
+- **Checks of the tests phase:** `pnpm typecheck`, `pnpm lint`, `fixtures:check`, `secrets:scan` and `public:check` pass. The new tests fail on the stubs, as meant, so `pnpm test` fails until the code is there. In the proof, no other test fails
   because of the change, also none of T189. `pnpm format:check` was clean for `src`, `tests` and `fixtures`; for the whole tree it stops at a placeholder file of the AI sandbox.
 - **Files changed in the tests phase:** the test files above; `src/adapters/sb1/types.ts` and `index.ts`; `fixtures/adapters/sb1/fetching.json`, `fixtures/consent-command/sb1.json`; in `tests/helpers`: `sb1-cut-lists.ts` (new), `sb1-reader.ts`,
   `sb1-parse.ts`, `sb1-route.ts`, `consent-sb1.ts`, `consent-sb1-give.ts`, `import-command.ts`, `import-command-sb1.ts`.
@@ -81,6 +89,8 @@ SPEC-QUESTION: What is `stoppedBy` when the answer for the longer period has err
 - **Files changed:** `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `src/consent-command/SPEC.md`, `src/reconcile/SPEC.md`, `src/import-command/SPEC.md`, `src/ingest/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
+- Plan: the type annotations in `src/ingest/sb1-route.ts` change, and nothing that runs. Without that the required member `requests` does not compile. The plan takes the recommended answer of each SPEC-QUESTION. [U]
+- Plan: the reader and the parser judge a list with the same function, in the new internal file `src/adapters/sb1/cut-list.ts`. The parser still works the verdict out from the stored text alone. [U]
 - The stubs in `types.ts` are wider than the SPEC, because the code that the tests phase may not change has to compile: `rowLimit` and "row-limit" are still there, and `requests` is optional. The code task removes the first two and makes
   the third required. `sb1.cut-lists.types.test.ts` reads the text of `types.ts` and fails until then. [U]
 - Gap closed: a wrong `othersMost` makes `fetchAccount` reject with a `RangeError` before its other checks, and the error holds no value of the call. The section said only "gives `RangeError`". [U]
