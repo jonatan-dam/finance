@@ -81,7 +81,7 @@ export const withoutCalls = (lines: readonly string[]): string[] =>
 const KIND = "[a-z]+(?:-[a-z]+)*";
 const PARTS =
   `transactions (?:none|inserted \\d+ updated \\d+ events \\d+ left out \\d+` +
-  `(?: incomplete(?: (?:errors|row-limit|skipped))+)?|failed ${KIND}), ` +
+  `(?: incomplete(?: (?:errors|not-shown|skipped))+)?|failed ${KIND}), ` +
   `balance (?:none|saved|failed ${KIND})`;
 const REASONS =
   "stopped|not-linked|no-consent|consent-expired|clock|paused|not-due|daily-limit|busy|bank-problem";

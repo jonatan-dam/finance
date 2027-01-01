@@ -93,7 +93,9 @@ const longWindow: Edit = (doc) => {
 const PROBLEMS_A = {
   settings: { options: { config: [withoutSb1Settings] } },
   "fact of the login": { options: { facts: { login: { "api.login_scope": "unknown" } } } },
-  "fact of the reader": { options: { facts: { reader: { "api.row_limit": "0" } } } },
+  "fact of the reader": {
+    options: { facts: { reader: { "api.base_url": "http://api.example" } } },
+  },
   bank_key: { options: { facts: { login: { "api.bank_parameter": "bankid" } } } },
   "missing secret": {
     after: (w: Sb1World) => {
@@ -232,7 +234,7 @@ describe("the invariants of the SB1 route", () => {
       for (const { b, d } of Object.values(references)) {
         expect(b.lines).toEqual(N1);
         expect(d.lines).toEqual([done(OTHER_ACCOUNT, 1)]);
-        expect(d.requests).toHaveLength(3);
+        expect(d.requests).toHaveLength(4);
       }
       const problems = kindsOf(PROBLEMS_A);
       const seen = zeros([...problems, "no problem"]);

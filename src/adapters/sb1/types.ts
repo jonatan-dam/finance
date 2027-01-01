@@ -175,6 +175,18 @@ export type RawBalance = { readonly accountId: string; readonly body: string };
 export type AccountFetch = {
   readonly transactions: Sb1Result<RawTransactions, Sb1ReadError>;
   readonly balance: Sb1Result<RawBalance, Sb1ReadError>;
+  /** What was sent for the transactions (§ Types of cut lists). */
+  readonly requests: Sb1RequestCount;
+};
+
+/** What one call of `fetchAccount` sent for transactions. It holds numbers and an error only. */
+export type Sb1RequestCount = {
+  /** Requests for transactions, every try included. */
+  readonly sent: number;
+  /** The highest number of items in one answer without errors, the longer period included; null without such an answer. */
+  readonly most: number | null;
+  /** The error of the extra request (§ Requests, Faults), or null. */
+  readonly stoppedBy: Sb1ReadError | null;
 };
 
 export type Sb1ReaderOptions = {
@@ -185,8 +197,6 @@ export type Sb1ReaderOptions = {
   readonly accountsRequest: string;
   /** Path and query of the request for transactions, with `{account}`, `{from}` and `{to}` where the values go. */
   readonly transactionsRequest: string;
-  /** Sent as `rowLimit`. A list with this many items may have been cut. */
-  readonly rowLimit: number;
   /** True only when it is known that an account's key stays the same after a refresh and after a new login. */
   readonly accountKeyStable: boolean;
   readonly maxRetries: number;
@@ -197,18 +207,23 @@ export type Sb1ReaderOptions = {
 export type Sb1Reader = {
   /** The accounts that the access covers and that this route supports. One request, plus retries. */
   listAccounts(accessToken: string): Promise<Sb1Result<Sb1AccountList, Sb1ReadError>>;
-  /** The transactions of the window (both days asked for) and then the balance of one account. Two requests, plus retries. */
+  /**
+   * The transactions of the window (both days asked for), then the balance of one account, and then at most one request for a
+   * longer period (§ Cut lists). Two or three requests, plus retries.
+   */
   fetchAccount(req: {
     readonly accessToken: string;
     readonly link: AccountLink;
     readonly window: { readonly from: IsoDate; readonly to: IsoDate };
+    /** The highest `most` of another account of the bank in this run. Absent or null: none. A safe integer >= 0, else RangeError. */
+    readonly othersMost?: number | null;
   }): Promise<AccountFetch>;
 };
 
 // ---- Parsing and profiles (SPEC.md § Types of parsing and profiles) ----
 
-/** Why an answer does not count as complete. */
-export type Sb1Incomplete = "errors" | "row-limit" | "skipped";
+/** Why an answer does not count as complete. "not-shown": the list may have been cut (§ Cut lists). */
+export type Sb1Incomplete = "errors" | "not-shown" | "skipped";
 
 /** An item that was left out because it cannot be read with certainty. `index` counts from 0. */
 export type SkippedItem = {

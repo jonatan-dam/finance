@@ -62,7 +62,10 @@ export const SB1_PAIR: readonly string[] = [
   "call transactions, status 200, attempt 1",
   "call balance, status 200, attempt 1",
 ];
-export const SB1_CALLS: readonly string[] = [REFRESH_CALL, ...SB1_PAIR, ...SB1_PAIR];
+/** The request for a longer period, which shows that a list with items is whole. */
+export const LONGER_CALL = "call transactions, status 200, attempt 1";
+/** `acc-001` has an item and so a request for the longer period; the list of `acc-002` is empty. */
+export const SB1_CALLS: readonly string[] = [REFRESH_CALL, ...SB1_PAIR, LONGER_CALL, ...SB1_PAIR];
 export const PROBLEMS: readonly string[] = [
   skipped("acc-001", "bank-problem"),
   skipped("acc-002", "bank-problem"),
@@ -143,7 +146,7 @@ export function sb1Facts(setup: Pick<Setup, "factsPath">, o: FactsOver = {}): vo
   configureFacts(setup, (facts) => [
     ...(o.edit?.(facts) ?? facts),
     ...sb1FactList(o.login),
-    ...readerFactList({ "api.row_limit": "100", ...o.reader }),
+    ...readerFactList(o.reader),
     ...(pending === null ? [] : [pendingFact(pending)]),
   ]);
 }
@@ -176,6 +179,24 @@ export const itemsText = (items: readonly Members[], more: Members = {}): string
   `{"transactions":[${items.map((over) => item(over)).join(",")}]${Object.entries(more)
     .map(([name, text]) => `,${JSON.stringify(name)}:${text ?? "null"}`)
     .join("")}}`;
+
+/** An older item, which only the longer period has. It is never imported. */
+const OLDER: Members = {
+  id: '"SYN-OLDER"',
+  date: dateText("2025-02-03"),
+  interestDate: dateText("2025-02-03"),
+  amount: "-7.00",
+  description: '"OLDER 1"',
+};
+/** The answer for the longer period: more items than any window of these tests has. */
+const OLDER_ITEMS = itemsText(Array.from({ length: 100 }, () => OLDER));
+const LONGER_DAYS = 366;
+/** Whether a request for transactions asks for more than 366 days, both ends counted. */
+export function isLonger(req: HttpRequest): boolean {
+  const { searchParams } = new URL(req.url);
+  const day = (name: string) => Date.parse(searchParams.get(name) ?? "") / (24 * 60 * 60 * 1000);
+  return day("to") - day("from") >= LONGER_DAYS;
+}
 
 export type Sb1Op = "refresh-tokens" | "transactions" | "balance" | "other";
 export type Sb1Special = (
@@ -213,6 +234,8 @@ export class Sb1Bank {
   /** Other fields of the answer to a refresh. */
   more: JsonObject = {};
   answers: Record<string, string> = { "K-1": itemsText([COFFEE_SB1]) };
+  /** The answers for the longer period; an account that is not here has many older items. */
+  longer: Record<string, string> = {};
   balances: Record<string, string> = { "K-1": "1200.00", "K-2": "0.00" };
   readonly requests: HttpRequest[] = [];
   on: Sb1Special = () => undefined;
@@ -228,6 +251,7 @@ export class Sb1Bank {
     if (op === "other") return reply(418);
     if (this.access === "" || headerOf(req, "authorization") !== `Bearer ${this.access}`)
       return reply(401);
+    if (op === "transactions" && isLonger(req)) return reply(200, this.longer[key] ?? OLDER_ITEMS);
     if (op === "transactions") return reply(200, this.answers[key] ?? itemsText([]));
     const accounts = Object.entries(this.balances).map(
       ([k, balance]) =>
@@ -377,7 +401,11 @@ export function runPair(w: PairWorld, now?: Date): Promise<Ran> {
  */
 export async function leaveResponse(
   w: World,
-  text: string = storedText([item(COFFEE_SB1)]),
+  text: string = storedText([item(COFFEE_SB1)], {
+    longer: "100",
+    from: '"2025-12-09"',
+    to: '"2026-03-09"',
+  }),
 ): Promise<void> {
   const day = "2026-03-09" as const;
   await withStore(w.setup, async ({ imports }) => {

@@ -431,11 +431,11 @@ export function examples(t: GiveTexts = PLAIN_GIVE): Readonly<Record<ExampleName
       doc: () => revokedAccess(END),
     },
     W14: {
-      world: { readerFacts: { "api.row_limit": "unknown" } },
+      world: { readerFacts: { "api.base_url": "unknown" } },
       answers: () => [],
       code: 1,
       out: [],
-      said: ["fact sb1.personal_client.api.row_limit: unknown"],
+      said: ["fact sb1.personal_client.api.base_url: unknown"],
       calls: [],
       doc: () => docB(t),
     },

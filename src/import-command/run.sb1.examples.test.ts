@@ -29,6 +29,7 @@ import {
   ingestOf,
   itemsText,
   leaveResponse,
+  LONGER_CALL,
   onlySb1,
   opsOf,
   overlapLine,
@@ -41,7 +42,7 @@ import {
   sb1World,
 } from "../../tests/helpers/import-command-sb1.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
-import { docA } from "../../tests/helpers/consent-sb1.js";
+import { docA, ROW_LIMIT_KEY } from "../../tests/helpers/consent-sb1.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { reply } from "../../tests/helpers/sb1.js";
 
@@ -66,6 +67,7 @@ describe("IB12 the examples of the SB1 route", () => {
       "transactions",
       "balance",
       "transactions",
+      "transactions",
       "balance",
     ]);
     const first = await importedOf(w, "acc-001");
@@ -89,9 +91,9 @@ describe("IB12 the examples of the SB1 route", () => {
     expect(rows(w.setup).bank_consents).toEqual(before);
   });
 
-  it("IX3 facts of today: the line names the login scope, and the aggregator bank is imported", async () => {
+  it("IX3 an unknown login scope: the line names the login scope, and the aggregator bank is imported", async () => {
     const w = await sb1World({
-      facts: { login: { "api.login_scope": "unknown" }, reader: { "api.row_limit": "unknown" } },
+      facts: { login: { "api.login_scope": "unknown" } },
     });
     expect(await run(w)).toMatchObject({
       code: 2,
@@ -100,14 +102,18 @@ describe("IB12 the examples of the SB1 route", () => {
     });
   });
 
-  it("IX4 row limit: with a known scope the line names the row limit", async () => {
-    const w = await sb1World({ facts: { reader: { "api.row_limit": "unknown" } } });
-    expect(await run(w)).toMatchObject({
-      code: 2,
-      out: [...PROBLEMS, ...N1],
-      err: ["bank-a: fact sb1.personal_client.api.row_limit: unknown", ...N1_CALLS],
-    });
-  });
+  it.each(["unknown", "0", "many"])(
+    "IX4 row limit %s: no line names it, and the result is that of IX1",
+    async (value) => {
+      const w = await sb1World({ facts: { reader: { [ROW_LIMIT_KEY]: value } } });
+      expect(await run(w)).toMatchObject({
+        code: 0,
+        out: [...IX1_OUT, ...N1],
+        err: [...SB1_CALLS, ...N1_CALLS],
+      });
+      expect((await importedOf(w, "acc-001")).records).toHaveLength(1);
+    },
+  );
 
   it("IX5 SB1 only: works without the settings and the six facts of the aggregator", async () => {
     const w = await sb1World({
@@ -131,7 +137,8 @@ describe("IB12 the examples of the SB1 route", () => {
         done("acc-002"),
         ...N1,
       ],
-      err: [...SB1_CALLS, ...N1_CALLS],
+      // An answer with errors is not judged for a cut, so there is no request for a longer period.
+      err: [REFRESH_CALL, ...SB1_PAIR, ...SB1_PAIR, ...N1_CALLS],
     });
     expect(await run(w, at("06:20"))).toMatchObject({ code: 0, out: notDue(...ALL), err: [] });
   });
@@ -209,9 +216,9 @@ describe("IB12 the examples of the SB1 route", () => {
         done("acc-001", 1),
         ...["acc-002", "acc-003", "acc-004"].map((id) => skipped(id, "stopped")),
       ],
-      err: [REFRESH_CALL, ...SB1_PAIR, "stopped by a signal"],
+      err: [REFRESH_CALL, ...SB1_PAIR, LONGER_CALL, "stopped by a signal"],
     });
-    expect(ran.requests).toHaveLength(3);
+    expect(ran.requests).toHaveLength(4);
   });
 
   it("the same setup without bank-b gives the lines of the SB1 bank alone", async () => {

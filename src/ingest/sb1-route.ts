@@ -24,6 +24,8 @@ import type {
 type Refused = { readonly ok: false; readonly error: RouteError };
 type AccountResult = Awaited<ReturnType<BankRoute["fetchAccount"]>>;
 type Window = Parameters<BankRoute["fetchAccount"]>[1];
+/** The two parts of an answer of the reader that the route uses. */
+type ReaderParts = Pick<AccountFetch, "transactions" | "balance">;
 
 /** Covers a first or last day of a window that the bank leaves out (SPEC § Overlap). */
 const MIN_OVERLAP_DAYS = 1;
@@ -65,11 +67,11 @@ function readError(error: Sb1ReadError): RouteError {
     : failed(error.kind);
 }
 
-const isRefused = (part: AccountFetch["transactions" | "balance"]): boolean =>
+const isRefused = (part: ReaderParts[keyof ReaderParts]): boolean =>
   !part.ok && part.error.kind === "access-refused";
 
 /** The two parts for the run, built anew, so that the account id is left out. */
-function resultOf({ transactions, balance }: AccountFetch): AccountResult {
+function resultOf({ transactions, balance }: ReaderParts): AccountResult {
   return {
     transactions: transactions.ok
       ? {
@@ -151,7 +153,7 @@ function accountFetcher(
     accessToken: string,
     link: AccountLink,
     window: Window,
-  ): Promise<AccountFetch | null> {
+  ): Promise<ReaderParts | null> {
     try {
       const { transactions, balance } = await reader.fetchAccount({ accessToken, link, window });
       return { transactions, balance };

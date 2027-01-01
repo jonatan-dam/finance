@@ -1,11 +1,14 @@
-// The reader (SPEC.md § Fetching): lists the accounts of an access, and fetches the transactions and the
-// balance of one account as texts that the caller stores. It never parses a transaction and keeps no state
-// between calls. No error holds a value from the options, the request or an answer.
+// The reader (SPEC.md § Fetching and § Cut lists): lists the accounts of an access, and fetches the transactions and
+// the balance of one account as texts that the caller stores. Of the transactions it reads only how many there are
+// and their days, to see whether the list was cut. It keeps no state between calls. No error holds a value from the
+// options, the request or an answer.
 
 import type { IsoDate } from "../../core/index.js";
-import { isAccountKey, readAccountList, readBalance } from "./accounts-answer.js";
+import { hasErrors, isAccountKey, readAccountList, readBalance } from "./accounts-answer.js";
+import { isWhole, itemsToJudge } from "./cut-list.js";
+import { daysFrom, isDay } from "./day.js";
 import { getBody, type GetContext } from "./get-request.js";
-import { parseJson } from "./json.js";
+import { parseJson, parseJsonNumbers } from "./json.js";
 import { checkedReaderOptions } from "./reader-options.js";
 import { invalidResponse, isToken } from "./token-answer.js";
 import type {
@@ -19,17 +22,9 @@ import type {
   Sb1Result,
 } from "./types.js";
 
-const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const PLACEHOLDER_PATTERN = /\{(account|from|to)\}/g;
-
-/** A date `YYYY-MM-DD` that the calendar has. */
-function isDay(text: string): boolean {
-  if (!DAY_PATTERN.test(text)) return false;
-  const start = `${text}T00:00:00.000Z`;
-  const ms = Date.parse(start);
-  // A day such as 30 February is either refused or moved to another day.
-  return !Number.isNaN(ms) && new Date(ms).toISOString() === start;
-}
+/** How many days before the window the longer period starts. A rule of the SPEC (§ Cut lists, Requests), not a fact. */
+const LONGER_PERIOD_DAYS = 366;
 
 /** The first thing that is wrong, in the order token, window, link; null when the requests can be sent. */
 function refusal(
@@ -45,6 +40,75 @@ function refusal(
   return null;
 }
 
+/**
+ * The text to store (SPEC.md § What is stored for a cut list), with the body as it was received. Nothing has to be
+ * escaped: `isDay` has checked the days, and the body has been read as JSON.
+ */
+function pageOf(
+  body: string,
+  { from, to }: RawTransactions["window"],
+  longer: number | null,
+  others: number | null,
+): string {
+  const numbers = `"longer":${String(longer)},"others":${String(others)}`;
+  return `{${numbers},"lists":[{"as":"first","from":"${from}","to":"${to}","answer":${body}}]}`;
+}
+
+/** `othersMost` of a call, null when absent. Throws `RangeError`, whose text does not hold the value. */
+function checkedOthersMost(othersMost: number | null | undefined): number | null {
+  const others = othersMost ?? null;
+  if (others !== null && !(Number.isSafeInteger(others) && others >= 0)) {
+    throw new RangeError("othersMost is not an integer of 0 or more");
+  }
+  return others;
+}
+
+/** An answer with a list: the text as received, and what it holds. */
+type ListAnswer = { readonly body: string; readonly answer: unknown };
+type ListFetch = {
+  readonly list: Sb1Result<ListAnswer, Sb1ReadError>;
+  readonly sent: number;
+};
+
+/** Refuses only what is not JSON; the text is stored as received, whatever else is in it. */
+function readList(body: string): Sb1Result<ListAnswer, Sb1ReadError> {
+  const plain = parseJson(body);
+  if (!plain.ok) return invalidResponse("json");
+  // The day of an item is read from the text of its number. An answer that is nested too deeply for that is judged
+  // by its errors and its number of items only: none of its items then has a day.
+  const withNumbers = parseJsonNumbers(body);
+  return { ok: true, value: { body, answer: withNumbers.ok ? withNumbers.value : plain.value } };
+}
+
+/** What the request for the longer period gave. Nothing of its answer but the number of items is kept. */
+type Longer = {
+  readonly count: number | null;
+  readonly sent: number;
+  readonly stoppedBy: Sb1ReadError | null;
+};
+const NO_LONGER: Longer = { count: null, sent: 0, stoppedBy: null };
+
+function longerOf({ list, sent }: ListFetch): Longer {
+  if (!list.ok) {
+    // The bank may refuse so long a period, so a `client-error` is no reason to stop.
+    const stoppedBy = list.error.kind === "client-error" ? null : list.error;
+    return { count: null, sent, stoppedBy };
+  }
+  const { answer } = list.value;
+  // The errors come first: such an answer is not judged, whatever else is in it.
+  if (hasErrors(answer)) return { count: null, sent, stoppedBy: null };
+  const items = itemsToJudge(answer);
+  return items === null
+    ? { count: null, sent, stoppedBy: invalidResponse("shape").error }
+    : { count: items.length, sent, stoppedBy: null };
+}
+
+/** Whether the bank would take no further request now: the token was refused, or the quota is used up. */
+function stopsRequests(balance: Sb1Result<RawBalance, Sb1ReadError>): boolean {
+  if (balance.ok) return false;
+  return balance.error.kind === "access-refused" || balance.error.kind === "rate-limited";
+}
+
 /** Throws `RangeError` for options that are not usable (SPEC.md § Facts and options of the reader). */
 export function createSb1Reader(
   deps: {
@@ -56,13 +120,16 @@ export function createSb1Reader(
 ): Sb1Reader {
   const checked = checkedReaderOptions(options);
   const { baseUrl, accountsRequest, transactionsRequest, accountKeyStable } = checked;
-  const rowLimit = String(checked.rowLimit);
   const ctx: GetContext = {
     http: deps.http,
     sleep: deps.sleep,
     log: deps.log,
     options: checked,
   };
+  /** For the longer period, which takes the place of a retry and has none itself. */
+  const onceCtx: GetContext = { ...ctx, options: { ...checked, maxRetries: 0 } };
+  /** The most requests for transactions that one call sends, the longer period included. */
+  const mostRequests = Math.max(checked.maxRetries + 1, 2);
   const accountsUrl = `${baseUrl}${accountsRequest}`;
 
   /** One pass, with a function: a value that holds `{from}` or `$&` is put in as it is. */
@@ -72,47 +139,71 @@ export function createSb1Reader(
       PLACEHOLDER_PATTERN,
       (_match, name: keyof typeof values) => encodeURIComponent(values[name]),
     );
-    return `${baseUrl}${request}&rowLimit=${rowLimit}`;
+    return `${baseUrl}${request}`;
   }
 
   return {
     async listAccounts(accessToken) {
       if (!isToken(accessToken)) return { ok: false, error: { kind: "access-refused" } };
-      const answer = await getBody(ctx, { op: "accounts", url: accountsUrl, accessToken });
-      return answer.ok ? readAccountList(answer.value, accountKeyStable) : answer;
+      const { result } = await getBody(ctx, { op: "accounts", url: accountsUrl, accessToken });
+      return result.ok ? readAccountList(result.value, accountKeyStable) : result;
     },
 
-    async fetchAccount({ accessToken, link, window }) {
+    async fetchAccount({ accessToken, link, window, othersMost }) {
       // Taken out before the first request, so that a later change by the caller has no effect.
       const { accountId, accountKey } = link;
       const { from, to } = window;
+      const others = checkedOthersMost(othersMost);
       const error = refusal(accessToken, from, to, accountKey);
       if (error !== null) {
-        return { transactions: { ok: false, error }, balance: { ok: false, error } };
+        const requests = { sent: 0, most: null, stoppedBy: null };
+        return { transactions: { ok: false, error }, balance: { ok: false, error }, requests };
       }
 
-      const fetchTransactions = async (): Promise<Sb1Result<RawTransactions, Sb1ReadError>> => {
-        const url = transactionsUrl(accountKey, from, to);
-        const answer = await getBody(ctx, { op: "transactions", url, accessToken });
-        if (!answer.ok) return answer;
-        // Only whether it is JSON; the text is stored as received, whatever else is in it.
-        if (!parseJson(answer.value).ok) return invalidResponse("json");
-        const page = `{"rowLimit":${rowLimit},"answer":${answer.value}}`;
-        return { ok: true, value: { accountId, window: { from, to }, pages: [page] } };
+      const fetchList = async (context: GetContext, start: IsoDate): Promise<ListFetch> => {
+        const url = transactionsUrl(accountKey, start, to);
+        const { result, sent } = await getBody(context, { op: "transactions", url, accessToken });
+        return { list: result.ok ? readList(result.value) : result, sent };
       };
 
       const fetchBalance = async (): Promise<Sb1Result<RawBalance, Sb1ReadError>> => {
-        const answer = await getBody(ctx, { op: "balance", url: accountsUrl, accessToken });
-        if (!answer.ok) return answer;
-        const body = readBalance(answer.value, accountKey);
+        const request = { op: "balance", url: accountsUrl, accessToken } as const;
+        const { result } = await getBody(ctx, request);
+        if (!result.ok) return result;
+        const body = readBalance(result.value, accountKey);
         return body.ok ? { ok: true, value: { accountId, body: body.value } } : body;
       };
 
-      const transactions = await fetchTransactions();
-      if (!transactions.ok && transactions.error.kind === "access-refused") {
-        return { transactions, balance: transactions };
+      const { list: first, sent } = await fetchList(ctx, from);
+      if (!first.ok) {
+        const isRefused = first.error.kind === "access-refused";
+        const balance = isRefused ? first : await fetchBalance();
+        return { transactions: first, balance, requests: { sent, most: null, stoppedBy: null } };
       }
-      return { transactions, balance: await fetchBalance() };
+      const { body, answer } = first.value;
+      const items = itemsToJudge(answer);
+      // Before the longer period, so that a fault in that one cannot cost the balance.
+      const balance = await fetchBalance();
+
+      const start = daysFrom(from, -LONGER_PERIOD_DAYS);
+      const isLongerNeeded = items !== null && !isWhole(items, null, others);
+      const isLongerAllowed = !stopsRequests(balance) && sent < mostRequests;
+      // Written out once and not a loop: it is never sent again.
+      const longer =
+        isLongerNeeded && isLongerAllowed && start !== null
+          ? longerOf(await fetchList(onceCtx, start))
+          : NO_LONGER;
+
+      const page = pageOf(body, { from, to }, longer.count, others);
+      return {
+        transactions: { ok: true, value: { accountId, window: { from, to }, pages: [page] } },
+        balance,
+        requests: {
+          sent: sent + longer.sent,
+          most: items === null ? null : Math.max(items.length, longer.count ?? 0),
+          stoppedBy: longer.stoppedBy,
+        },
+      };
     },
   };
 }

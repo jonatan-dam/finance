@@ -12,6 +12,8 @@ import {
   GOOD_TRANSACTIONS,
   READER,
   readerHarness,
+  requestsOf,
+  storedPage,
   valueOf,
 } from "../../../tests/helpers/sb1-reader.js";
 
@@ -21,6 +23,9 @@ function expectSeen(seen: Readonly<Record<string, number>>) {
 }
 
 // ---- Any answers ----
+
+/** A list with one item and no errors: only after this one a longer period can be asked for. */
+const ONE_ITEM = '{"transactions":[{"n":1}]}';
 
 /** An answer of any kind; the usual statuses are the most frequent ones. */
 const anyAnswer: fc.Arbitrary<Reply> = fc.oneof(
@@ -33,7 +38,12 @@ const anyAnswer: fc.Arbitrary<Reply> = fc.oneof(
           { weight: 4, arbitrary: fc.constantFrom(200, 401, 404, 429, 500, 503) },
           { weight: 1, arbitrary: fc.integer({ min: 100, max: 599 }) },
         ),
-        fc.oneof(fc.constantFrom(GOOD_ACCOUNTS, GOOD_TRANSACTIONS), fc.json(), fc.string()),
+        fc.oneof(
+          { weight: 2, arbitrary: fc.constantFrom(GOOD_ACCOUNTS, GOOD_TRANSACTIONS) },
+          { weight: 2, arbitrary: fc.constant(ONE_ITEM) },
+          { weight: 1, arbitrary: fc.json() },
+          { weight: 1, arbitrary: fc.string() },
+        ),
         fc.dictionary(fc.constantFrom("retry-after", "location"), fc.string()),
       )
       .map(([status, body, headers]) => reply(status, body, headers)),
@@ -57,9 +67,17 @@ function statusOf(answers: readonly Reply[], n: number): number | null {
   return answer?.ok === true ? answer.response.status : null;
 }
 
+/** Whether request `n` got a list with items and without errors. */
+function gotItems(answers: readonly Reply[], n: number): boolean {
+  const answer = answers[Math.min(n, answers.length) - 1];
+  const status = statusOf(answers, n) ?? 0;
+  return answer?.ok === true && answer.response.body === ONE_ITEM && status >= 200 && status < 300;
+}
+
 describe("invariants for any answers", () => {
-  it("fetchAccount: at most maxRetries + 1 GET requests to each address, one log entry for each", async () => {
+  it("fetchAccount: at most maxRetries + 1 GET requests for the balance, and the higher of that and 2 for transactions, one log entry for each", async () => {
     const seen = { refused: 0, bothAsked: 0, allRetriesUsed: 0, ok: 0, error: 0 };
+    const extras = { asked: 0, afterRetry: 0, withoutRetries: 0, noneLeft: 0, balanceStops: 0 };
     await fc.assert(
       fc.asyncProperty(
         anyAnswers,
@@ -72,9 +90,17 @@ describe("invariants for any answers", () => {
           const isRefused = statusOf(transactions, first) === 401;
           const second = isRefused ? 0 : requestsFor(accounts, maxRetries);
 
-          expect(h.sentTo("transactions")).toHaveLength(first);
+          // The longer period (§ Cut lists, Requests): once, and only in place of a retry that is left.
+          const isOpen = gotItems(transactions, first);
+          const isStopped = [401, 429].includes(statusOf(accounts, second) ?? 0);
+          const isLeft = first < Math.max(maxRetries + 1, 2);
+          const extra = isOpen && !isStopped && isLeft ? 1 : 0;
+
+          expect(h.sentTo("transactions")).toHaveLength(first + extra);
+          expect(first + extra).toBeLessThanOrEqual(Math.max(maxRetries + 1, 2));
+          expect(requestsOf(result).sent).toBe(first + extra);
           expect(h.sentTo("accounts")).toHaveLength(second);
-          expect(h.requests).toHaveLength(first + second);
+          expect(h.requests).toHaveLength(first + second + extra);
           expect(h.requests.every(({ method, body }) => method === "GET" && body === null)).toBe(
             true,
           );
@@ -90,17 +116,30 @@ describe("invariants for any answers", () => {
           expect(h.logs).toStrictEqual([
             ...Array.from({ length: first }, entry("transactions", transactions)),
             ...Array.from({ length: second }, entry("balance", accounts)),
+            ...Array.from({ length: extra }, () => ({
+              op: "transactions",
+              method: "GET",
+              status: statusOf(transactions, first + 1),
+              attempt: 1,
+            })),
           ]);
           if (isRefused) expect(result.balance).toStrictEqual(result.transactions);
 
           seen[isRefused ? "refused" : "bothAsked"] += 1;
           if (maxRetries > 0 && first === maxRetries + 1) seen.allRetriesUsed += 1;
+          extras.asked += extra;
+          if (extra === 1 && first > 1) extras.afterRetry += 1;
+          if (extra === 1 && maxRetries === 0) extras.withoutRetries += 1;
+          if (isOpen && !isLeft) extras.noneLeft += 1;
+          if (isOpen && isStopped) extras.balanceStops += 1;
           for (const { ok } of [result.transactions, result.balance])
             seen[ok ? "ok" : "error"] += 1;
         },
       ),
+      { numRuns: 1_000 },
     );
     expectSeen(seen);
+    expectSeen(extras);
   });
 
   it("listAccounts: at most maxRetries + 1 GET requests, all for the accounts", async () => {
@@ -138,7 +177,7 @@ describe("invariant of the request for transactions", () => {
         const h = readerHarness();
         await fetchAccount(h, { link: { accountId: "acc-001", accountKey } });
         const encoded = encodeURIComponent(accountKey);
-        const url = `https://api.example/syn/transactions?account=${encoded}&from=2026-03-01&to=2026-03-31&rowLimit=3`;
+        const url = `https://api.example/syn/transactions?account=${encoded}&from=2026-03-01&to=2026-03-31`;
         expect(h.requests[0]?.url).toBe(url);
         expect(new URL(url).searchParams.get("account")).toBe(accountKey);
         seen[accountKey.length === 512 ? "longest" : "other"] += 1;
@@ -234,27 +273,32 @@ describe("invariant of the stored balance", () => {
 });
 
 describe("invariant of the stored transactions", () => {
-  it("any JSON body is stored unchanged, with the row limit that was sent", async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.oneof(
+  it("any JSON body is stored unchanged, with the days of the window and the number of the longer period", async () => {
+    const seen = { items: 0, noItems: 0 };
+    /** With the number of items of a list `transactions`; both requests get the same answer. */
+    const withNumber = fc.oneof(
+      fc
+        .oneof(
           fc.json(),
           numberText,
           entryWith("k-2").map(({ text }) => text),
-        ),
-        space,
-        fc.integer({ min: 1, max: 100_000 }),
-        async (json, s, rowLimit) => {
-          const body = `${s}${json}${s}`;
-          const h = readerHarness({ transactions: [reply(200, body)], options: { rowLimit } });
-          const { pages } = valueOf((await fetchAccount(h)).transactions);
-          expect(pages).toStrictEqual([`{"rowLimit":${String(rowLimit)},"answer":${body}}`]);
-          expect(new URL(h.requests[0]?.url ?? "").searchParams.get("rowLimit")).toBe(
-            String(rowLimit),
-          );
-        },
-      ),
+        )
+        .map((json) => ({ json, longer: null })),
+      fc.array(fc.json(), { maxLength: 4 }).map((items) => ({
+        json: `{"transactions":[${items.join(",")}]}`,
+        longer: items.length === 0 ? null : items.length,
+      })),
     );
+    await fc.assert(
+      fc.asyncProperty(withNumber, space, async ({ json, longer }, s) => {
+        const body = `${s}${json}${s}`;
+        const h = readerHarness({ transactions: [reply(200, body)] });
+        const { pages } = valueOf((await fetchAccount(h)).transactions);
+        expect(pages).toStrictEqual([storedPage(body, { longer })]);
+        seen[longer === null ? "noItems" : "items"] += 1;
+      }),
+    );
+    expectSeen(seen);
   });
 });
 

@@ -1437,9 +1437,6 @@ While one of the first eight is unknown, no login and no refresh is possible, an
 
 ### Options of the reader
 
-**T190:** from the code task of `src/adapters/sb1/SPEC.md` § Cut lists on, `rowLimit` and its fact are gone from this section and from Q1, Q5, Q6 and W14, and an unknown row limit
-stops nothing. SL14 is then about the first four facts, because the fifth is `account_id_stable`. The table "Approved text that changes" there says what holds in each place. Since 2026-12-31 `api.login_scope` has the value `none` [L], so the row limit is the only unknown fact that stops `give` today.
-
 `sb1ReaderOptions` (T178) reads these facts in this order and reports the first one that fails, with its id only. "Unknown" and "invalid" are as for
 `sb1LoginOptions`. The ids start with `sb1.personal_client.`, and each has the unit `text`; another unit gives `fact-invalid`. The value "unknown" is
 looked at before the unit.
@@ -1449,15 +1446,13 @@ looked at before the unit.
 | `baseUrl` | `api.base_url` [V] | the form of `baseUrl` in `src/adapters/sb1/SPEC.md` § Facts and options of the reader |
 | `accept` | `api.accept_header` [V] | the form of `accept` there |
 | `accountsRequest`, `transactionsRequest` | `api.accounts_request`, `api.transactions_request` [V] | the forms of the two requests there |
-| `rowLimit` | `api.row_limit` [?] | `^[1-9][0-9]{0,8}$` |
 | `accountKeyStable` | `api.account_id_stable` [?] | true only for the text `yes`; everything else, also a missing fact and another unit, gives false and is never an error |
 
 - `maxRetries`, `retryBackoffMs` and `requestTimeoutMs` are `max_retries`, `retry_backoff_ms` and `request_timeout_ms` of the config, which `loadConfig`
   has checked. `max_pages` is not used.
 - The function does not throw for an index from `loadFacts` or `parseFacts`. Options that it gives are accepted by `createSb1Reader`: a text that the
   reader would refuse gives `fact-invalid`, also one with a percent-encoded dot segment.
-- Nothing can be fetched while the row limit is unknown, although the list of accounts does not use it: a reader is made with all its options, and
-  a login that no import could use would only give a token that lies in the store.
+- The fact `api.row_limit` is not read (T201, `src/adapters/sb1/SPEC.md` § Cut lists): whatever it holds, it changes nothing here (Q5 and Q6).
 
 ### Details of the stored access (T155)
 
@@ -1735,7 +1730,7 @@ In its tests, what a command would save (F11, F14 and F15 among them) is saved t
       line, and with several causes only the first in the order of step 5. Until T178 `give` refuses an SB1 bank in the config with the message of step 3 of
       § Start, no request and no change. When `http` throws during the refresh, the result is `unexpected error` and 2, and the claim is still stored. When
       `randomBytes` throws and the run has sent and saved nothing, it is `unexpected error` and 1, and the document is unchanged.
-- [ ] SL14 **Options of the reader (T178).** `sb1ReaderOptions` gives Q1 to Q8. For each of the first five facts, "unknown" and a missing fact give
+- [ ] SL14 **Options of the reader (T178).** `sb1ReaderOptions` gives Q1 to Q8. For each of the first four facts, "unknown" and a missing fact give
       `fact-unknown` and a wrong unit gives `fact-invalid`, each with the full id. With two failing facts the first in the order of the table is reported. No
       error holds a part of a value. For any texts in the facts the function does not throw, and `createSb1Reader` accepts the options that it gives.
 - [ ] SL15 **Give, details (T178).** For each error of the exchange the note is removed or stays as step 3 says. A stop signal before the exchange sends no
@@ -1815,17 +1810,17 @@ Options. The setup has the facts `authorize_url` `https://login.example/authoriz
 | P9 | `refresh_token_lifetime` is `0`, or `20` with the unit `minutes` | `fact-invalid`, `sb1.personal_client.refresh_token_lifetime` |
 
 Options of the reader (T178). The setup has the facts `base_url` `https://api.example`, `accept_header` `application/json`, `accounts_request`
-`/syn/accounts?all=true`, `transactions_request` `/syn/transactions?account={account}&from={from}&to={to}`, `row_limit` `3` and `account_id_stable`
+`/syn/accounts?all=true`, `transactions_request` `/syn/transactions?account={account}&from={from}&to={to}` and `account_id_stable`
 "unknown", all with the unit `text`. In the config `max_retries` is 2, `retry_backoff_ms` 1000 and `request_timeout_ms` 10000:
 
 | # | Change | Result |
 |---|---|---|
-| Q1 | none | the five values of the facts with `rowLimit` 3 as a number, `accountKeyStable` false, 2, 1000, 10000 |
+| Q1 | none | the four values of the facts, `accountKeyStable` false, 2, 1000, 10000; no `rowLimit` |
 | Q2 | `account_id_stable` is `yes` | as Q1 with true |
 | Q3 | `account_id_stable` is `perhaps`, or is missing, or has the unit `days` | as Q1 |
 | Q4 | `base_url` is `https://api.example/` | `fact-invalid`, `sb1.personal_client.api.base_url` |
-| Q5 | `row_limit` is "unknown" | `fact-unknown`, `sb1.personal_client.api.row_limit` |
-| Q6 | `row_limit` is `0`, `03` or `1.5` | `fact-invalid`, `sb1.personal_client.api.row_limit` |
+| Q5 | `row_limit` is added as "unknown" | as Q1 |
+| Q6 | `row_limit` is added as `0`, `03` or `1.5` | as Q1 |
 | Q7 | `transactions_request` has no `{to}`, and `accept_header` is "unknown" | `fact-unknown`, `sb1.personal_client.api.accept_header` |
 | Q8 | `accounts_request` is `/syn/../x` or `/syn/%2e%2e/x` | `fact-invalid`, `sb1.personal_client.api.accounts_request` |
 
@@ -1933,7 +1928,7 @@ those of the adapter's log are left out. Every example with exit code 2 also has
 | W11 the same, stopped | as W10 | `good`, `1`, null | as W1 | exit 2; the line of W10, `not linked: stopped`; the rest as W3 |
 | W12 accounts left out | `LIST` with `K-2` in `EUR`, and with the entries `{"key":"K-3","currencyCode":"NOK"}` and `{"key":42,"owner":{}}` | `good`, `1`, `y` | as W1 | exit 0; on `err`, in this order, `bank-a: 1 accounts in another currency`, `bank-a: 1 accounts without an id`, `bank-a: 1 accounts that this route cannot import, such as credit cards`; `bank-a: usable until 2026-03-21 11:00`, `bank-a: acc-001 linked`, `bank-a: acc-002 not linked`; stored: as W1 with only the link of `acc-001` |
 | W13 nothing to link | the list has only the entry of `K-3` in W12 | `good` | as W1 | exit 2; the third line of W12, `not linked: nothing-to-link`; `bank-a: no consent`, `NOT`, `LASTS`; `mayBeOpen` is `["2026-03-21T10:00:00.000Z"]`, the rest of the document is empty |
-| W14 a fact of the reader | `row_limit` is "unknown" | none | none | exit 1; only `fact sb1.personal_client.api.row_limit: unknown`; no address; nothing changes |
+| W14 a fact of the reader | `base_url` is "unknown" | none | none | exit 1; only `fact sb1.personal_client.api.base_url: unknown`; no address; nothing changes |
 | W15 refreshed meanwhile | at the last question of W2 another process does a refresh with the answer `NEW` | as W2 | as W1, and the `POST` of the other process | as W2 |
 | W16 login not saved | every save after that of the note fails with `storage` | `good` | `POST` token | exit 2; `not saved: storage`; `bank-a: no consent`, `NOT`, `LASTS` with `2026-03-22 11:00`; stored as in W5 |
 | W17 empty list with errors | as W2; the list is `{"accounts":[],"errors":"E"}` | `good` | as W1 | exit 2; the line of W10 on `err`, then `not linked: nothing-to-link`; the rest as W3 |
@@ -2031,9 +2026,8 @@ Not planned here:
   `client-error` 404 [L] and the balance `account-not-listed`, so nothing is imported for that account and the run says so; the user then logs in and links again.
   The fact itself stays open and is checked by hand before the first import. If ids do change at a refresh, links work only until the next refresh, and a spec task
   must first find another way to recognise an account.
-- Of the first eight facts in § Options of the login only `api.login_scope` is still [?] (2026-12-29). It stops the login and the refresh, as
-  `src/adapters/sb1/SPEC.md` § Open questions says. Of the first five in § Options of the reader only `api.row_limit` is [?]. It stops `give` too. Neither
-  holds up building or testing `give`.
+- Settled: no fact that `give` needs is unknown any more. Of the first eight in § Options of the login, `api.login_scope` was the last; it is `none` [L] since 2026-12-31.
+  The first four in § Options of the reader have a value too, and the row limit [?] is not needed (T201).
 - Whether a list of accounts for ordinary accounts can always carry errors, for example about credit cards only [?] (`src/adapters/sb1/SPEC.md` § Open questions
   of fetching). The line about a list with errors would then come at every login, and the user would learn to ignore it.
 - Whether up to 11 minutes of `busy` after a crash is short enough [U]. Imports run hours apart, so only a check by hand would notice it.

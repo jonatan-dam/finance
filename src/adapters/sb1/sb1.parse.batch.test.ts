@@ -53,22 +53,40 @@ const CASES: readonly Case[] = [
     count: 0,
   },
   {
-    what: "rowLimit 2 and one item",
-    text: stored([item()], { rowLimit: "2" }),
+    what: "longer 2 and one item",
+    text: stored([item()], { longer: "2" }),
     incomplete: [],
     count: 1,
   },
   {
-    what: "P7: rowLimit 2 and two items",
-    text: stored([item(), item()], { rowLimit: "2" }),
-    incomplete: ["row-limit"],
+    what: "P7: longer 2 and two items",
+    text: stored([item(), item()], { longer: "2" }),
+    incomplete: ["not-shown"],
     count: 2,
   },
   {
-    what: "P7: rowLimit 2 and three items",
-    text: stored([item(), item(), item()], { rowLimit: "2" }),
-    incomplete: ["row-limit"],
+    what: "P7: longer 2 and three items",
+    text: stored([item(), item(), item()], { longer: "2" }),
+    incomplete: ["not-shown"],
     count: 3,
+  },
+  {
+    what: "longer null and one item",
+    text: stored([item()], { longer: "null" }),
+    incomplete: ["not-shown"],
+    count: 1,
+  },
+  {
+    what: "longer null and no item",
+    text: stored([], { longer: "null" }),
+    incomplete: [],
+    count: 0,
+  },
+  {
+    what: "longer 0 and no item",
+    text: stored([], { longer: "0" }),
+    incomplete: [],
+    count: 0,
   },
   {
     what: "P7: an item without amount and date",
@@ -88,18 +106,31 @@ const CASES: readonly Case[] = [
     count: 1,
   },
   {
-    what: "rowLimit 2 and two items, one of them skipped: every item of the list counts",
-    text: stored([item(), item({ amount: "null" })], { rowLimit: "2" }),
-    incomplete: ["row-limit", "skipped"],
+    what: "longer 2 and two items, one of them skipped: every item of the list counts",
+    text: stored([item(), item({ amount: "null" })], { longer: "2" }),
+    incomplete: ["not-shown", "skipped"],
     skipped: [{ index: 1, reason: "amount" }],
     count: 1,
   },
   {
-    what: "P7: everything at once, in the order of the type",
-    text: stored([item({ bookingStatus: '"X"' })], { rowLimit: "1", ...errors('["E"]') }),
-    incomplete: ["errors", "row-limit", "skipped"],
+    what: "P7: errors and an item with the status X, in the order of the type",
+    text: stored([item({ bookingStatus: '"X"' })], errors('["E"]')),
+    incomplete: ["errors", "skipped"],
     skipped: [{ index: 0, reason: "status" }],
     count: 0,
+  },
+  {
+    what: "P7: longer 1 and an item with the status X, in the order of the type",
+    text: stored([item({ bookingStatus: '"X"' })], { longer: "1" }),
+    incomplete: ["not-shown", "skipped"],
+    skipped: [{ index: 0, reason: "status" }],
+    count: 0,
+  },
+  {
+    what: "errors and longer null: an answer with errors is not judged for a cut",
+    text: stored([item()], { longer: "null", ...errors('["E"]') }),
+    incomplete: ["errors"],
+    count: 1,
   },
 ];
 
@@ -162,7 +193,7 @@ describe("SP8 the batch", () => {
   const RAW = {
     accountId: "acc-other",
     window: { from: "2026-03-02", to: "2026-03-30" },
-    pages: [stored(ITEMS)],
+    pages: [stored(ITEMS, { from: '"2026-03-02"', to: '"2026-03-30"' })],
   };
 
   it("window, accountId and rawRef are those passed in, in the batch and in every transaction", () => {

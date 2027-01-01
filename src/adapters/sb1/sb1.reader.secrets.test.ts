@@ -1,7 +1,7 @@
 // T177 SB1 adapter, fetching: nothing secret or personal in an error or a log entry (SPEC.md § Invariants of
 // fetching; acceptance criterion SF11). The access token, the account key, the account id, and every field and
 // header of an answer are markers. After each scenario the log has one entry per request with exactly its four
-// keys, and neither the log nor an error holds a marker.
+// keys, and neither the log nor an error holds a marker. The last tests are CL9, for the request for the longer period.
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -13,6 +13,7 @@ import {
   PARTS,
   READER,
   readerHarness,
+  requestsOf,
 } from "../../../tests/helpers/sb1-reader.js";
 import type { Sb1LogEntry, Sb1ReadError } from "./index.js";
 
@@ -182,6 +183,20 @@ describe("SF11 the log of fetchAccount", () => {
     ]);
   });
 
+  it("CL9 the longer period has an entry of its own after the balance, with attempt 1", async () => {
+    const h = readerHarness({
+      transactions: [failure("network"), marked(200, { errors: undefined }), marked(503)],
+      accounts: [marked(503), marked(200)],
+    });
+    await fetchAccount(h, REQUEST);
+    expect(h.logs).toStrictEqual([
+      ...entries("transactions", [null, 200]),
+      ...entries("balance", [503, 200]),
+      ...entries("transactions", [503]),
+    ]);
+    expectNoMarker(h.logs);
+  });
+
   it("counts from 1 again for the next call of the same reader", async () => {
     const h = readerHarness();
     await h.reader.listAccounts(READER.accessToken);
@@ -193,5 +208,48 @@ describe("SF11 the log of fetchAccount", () => {
       ...entries("balance", [200]),
       ...entries("accounts", [200]),
     ]);
+  });
+});
+
+describe("CL9 secrecy of the request for the longer period", () => {
+  it.each<[string, Reply, Sb1ReadError["kind"] | null]>([
+    ["a list", marked(200, { errors: undefined }), null],
+    ["a list with errors", marked(200), null],
+    [
+      "no list",
+      marked(200, { errors: undefined, transactions: `${MARK}-LIST` }),
+      "invalid-response",
+    ],
+    ["a body that is not JSON", reply(200, `<${MARK}>`, HEADERS), "invalid-response"],
+    ["a 401", marked(401), "access-refused"],
+    ["a 404", marked(404), null],
+    ["a 429", marked(429), "rate-limited"],
+    ["a 503", marked(503), "server-error"],
+    ["no answer", failure("timeout"), "network"],
+  ])("%s: requests holds numbers and an error without a marker", async (_what, answer, kind) => {
+    const h = readerHarness({ transactions: [marked(200, { errors: undefined }), answer] });
+    const requests = requestsOf(await fetchAccount(h, REQUEST));
+    expect(requests.stoppedBy?.kind ?? null).toBe(kind);
+    expect(h.logs.map(({ op, attempt }) => [op, attempt])).toEqual([
+      ["transactions", 1],
+      ["balance", 1],
+      ["transactions", 1],
+    ]);
+    expect(Object.keys(requests).sort()).toEqual(["most", "sent", "stoppedBy"]);
+    expectNoMarker(requests);
+    expectNoMarker(h.logs);
+  });
+
+  it("the RangeError for a wrong othersMost holds no value of the call", async () => {
+    const h = readerHarness();
+    const call = fetchAccount(h, { ...REQUEST, othersMost: -98_765 });
+    const error: unknown = await call.then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(RangeError);
+    expectNoMarker(error);
+    expect(`${String(error)}${inspect(error)}`).not.toMatch(/98[_,]?765/);
+    expect(h.logs).toEqual([]);
   });
 });

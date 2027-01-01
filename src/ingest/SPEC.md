@@ -1656,18 +1656,17 @@ later. The route uses the new id in its next call of `access`; the run does not 
 
 ### Quota
 
-**T190:** from the code task of `src/adapters/sb1/SPEC.md` § Cut lists on, the reason `row-limit` is `not-shown`, and the stored text has another form (§ Parsing on the SB1 route, RX3). The reader can then
-send one extra request for transactions in place of a retry that was not needed. So the first row of the table is at most 2 × *n* for the Transactions API, and the other rows stay as they are for *r* of at least 1. With
-*r* = 0 they are 2 × *n* and 3 × *n*. The code of the route does not change.
-
 The API allows a number of requests an hour for each of its APIs [L] (fact `sb1.personal_client.api.request_limits`). The fact names no limit a day. In one round each of
 the *n* accounts of the bank is fetched once. With *r* = `adapters.sb1.max_retries` it sends (`src/adapters/sb1/SPEC.md` § Requests and answers, Number of requests):
 
 | Round | Transactions API | Accounts API |
 |---|---|---|
-| without a fault | *n* | *n* |
-| at most, when no token is refused | *n* × (*r* + 1) | *n* × (*r* + 1) |
-| at most, when tokens are refused | *n* × 2 × (*r* + 1) | *n* × (*r* + 1) |
+| without a fault | at most 2 × *n* | *n* |
+| at most, when no token is refused | *n* × (*r* + 1); 2 × *n* when *r* is 0 | *n* × (*r* + 1) |
+| at most, when tokens are refused | *n* × 2 × (*r* + 1); 3 × *n* when *r* is 0 | *n* × (*r* + 1) |
+
+The reader can send one extra request for the transactions of an account, for a longer period, in place of a retry that was not needed (`src/adapters/sb1/SPEC.md` § Cut lists, Requests, which
+also has the reason for each number).
 
 - **Fetches a day.** `ImportRunInput.factMaxPerDay` and `configMaxPerDay` hold for this route too: one limit for all banks, from the fact
   `enable_banking.background_fetches_per_day` and from `sync.max_fetches_per_day`. The quota of this route allows more, and the lower of the two counts. A higher limit for this
@@ -1684,8 +1683,8 @@ the *n* accounts of the bank is fetched once. With *r* = `adapters.sb1.max_retri
 
 ### What is stored, and what is shown
 
-- The run stores the texts of the reader unchanged (`src/adapters/sb1/SPEC.md` § What is stored): the answer with the transactions and the row limit that was sent, and
-  the three members of the balance. Beside them it stores the window and the day of the attempt.
+- The run stores the texts of the reader unchanged (`src/adapters/sb1/SPEC.md` § What is stored): the answer with the transactions, the days of its window and the two
+  numbers that can show that its list is whole (§ What is stored for a cut list there), and the three members of the balance. Beside them it stores the window and the day of the attempt.
 - **Not stored** by the route or the run: the access token and the account key. The consent id is stored only as `expiredConsent`.
 - An outcome, an error and a message hold kinds, codes, reasons and counts only: no token, account key, consent id, amount, or text from the bank or of a thrown error.
   The answer with the transactions can name other people; it is only in the sealed raw response, and what is read from it in the sealed records.
@@ -1693,7 +1692,7 @@ the *n* accounts of the bank is fetched once. With *r* = `adapters.sb1.max_retri
 ### Parsing on the SB1 route
 
 - `parseTransactions(accountId, raw, rawRef)` is the adapter's `parseTransactions` with the profile and `parseRules`. `batch` is passed on. `leftOut` is the number of items in
-  `skipped`, whatever their reason. `incomplete` has the reasons of the adapter (`errors`, `row-limit`, `skipped`) in its order, and is absent when there are none. What
+  `skipped`, whatever their reason. `incomplete` has the reasons of the adapter (`errors`, `not-shown`, `skipped`) in its order, and is absent when there are none. What
   follows from it is in § Incomplete answer.
 - `parseBalance` is the adapter's `parseBalance` with the profile.
 - The error of both is the `kind` alone.
@@ -1709,7 +1708,7 @@ T185 has decided on them: `src/import-command/SPEC.md` § Banks on the SB1 route
 - For a bank whose consent or secret cannot be read, or for which a fact of the login or of the reader is missing, it passes `consentId` null, no links, and null as `ImportBank.consent`. A
   leftover is then still imported, and nothing is sent: the route calls neither `access` nor the reader, so both can be functions that only reject.
 - After `overlap-too-short` there is no route, so a leftover of that bank waits (§ Overlap).
-- For the longest time after a stop signal: one account costs at most 2 calls of `access`, 2 × (*r* + 1) requests for transactions and *r* + 1 for the balance (§ Quota).
+- For the longest time after a stop signal: one account costs at most 2 calls of `access`, 2 × (*r* + 1) requests for transactions (3 when *r* is 0) and *r* + 1 for the balance (§ Quota).
 - It has to show `incomplete` in the line of the account, for the leftover and for the import. Recommended: with exit code 2, because transactions can be missing.
 - The column "New login" says for which codes a line can name `give`.
 
@@ -1768,14 +1767,14 @@ From that task on, the list of F48 is read together with SX1: its ten functions 
 
 Every value is invented. The bank has the links `acc-001` to `key-1` and `acc-002` to `key-2`, the consent `c1`, the default profile of the adapter, `ingest.pending_match_window_days` 5 and
 `overlapDays` 10. `access` gives `AT-1`, then `AT-2` and so on, each valid for 5 minutes, with the id `c1`. "Calls" are those of `access` / of the reader. A stored text of transactions is
-`{"rowLimit":100,"answer":{"transactions":[…]}}`, with items in the form of `ITEM` in `src/adapters/sb1/SPEC.md` § Synthetic examples of parsing and profiles. For `runImport` the times, the
+`{"longer":100,"others":null,"lists":[{"as":"first","from":"<from>","to":"<to>","answer":{"transactions":[…]}}]}`, with the two days of the window that is stored with it, and with items in the form of `ITEM` in `src/adapters/sb1/SPEC.md` § Synthetic examples of parsing and profiles. For `runImport` the times, the
 limits and the other rules are those of the examples in § Synthetic examples, Schedule. Each run gets a new route.
 
 | # | Input | Expected |
 |---|---|---|
 | RX1 overlap | `overlapDays` 5 / 4 / 4 with `pending_match.window_days` 3 in the profile / 10 with 12 there / 0 with a match window of 0 / 1 with a match window of 0 | a route / `needed` 5 / a route / `needed` 12 / `needed` 1 / a route |
 | RX2 refused | (a) `AT-1` refused for the transactions, `AT-2` accepted; (b) both refused; (c) `AT-1` refused for the balance only; (d) `AT-1` refused, then `access` gives `consent-expired`; (e) `AT-1` refused for the transactions, `AT-2` for the balance only; (f) with `AT-1` the transactions are `rate-limited` without a time, and the balance is refused | (a) the answer to `AT-2`, calls 2 / 2; the next account uses `AT-2`; (b) `failed`, `access-refused` for both parts, calls 2 / 2; the next account the same, with no call; (c) the transactions, and `failed`, `access-refused` for the balance, calls 1 / 1; the next account calls `access` first; (d) `consent-expired` for both parts, calls 2 / 1; the next account the same, with no call; (e) the transactions, and `failed`, `access-refused` for the balance, calls 2 / 2; the next account calls `access` first; (f) `rate-limited` with null for the transactions, and `failed`, `access-refused` for the balance, calls 1 / 1; the next account `rate-limited` with null for both parts, with no call |
-| RX3 parsing | one item / the same with `"errors":["E"]` / `rowLimit` 1 and one item / one item and one with the status `X` / `<html>` | `leftOut` 0 and no key `incomplete` / 0, `["errors"]` / 0, `["row-limit"]` / 1, `["skipped"]` / the error `invalid-response` |
+| RX3 parsing | one item / the same with `"errors":["E"]` / `longer` 1 and one item / one item and one with the status `X` / `<html>` | `leftOut` 0 and no key `incomplete` / 0, `["errors"]` / 0, `["not-shown"]` / 1, `["skipped"]` / the error `invalid-response` |
 | RX4 one refresh | both accounts due at 03-10 06:05, both answers complete; then a run at 06:20 | `ok`, `ok` for both, with one call of `access` in all; at 06:20 `not-due` for both and no call |
 | RX5 login needed | both due at 03-10 06:05; `access` gives `consent-expired`; then a run at 16:00 with the consent `c2` and an `access` that works and gives the id `c2` | `acc-001`: `consent-expired` for both parts, and `expiredConsent` `c1`; `acc-002`: `skipped`, `consent-expired`, no attempt; at 16:00 both are fetched |
 | RX6 refused twice | both due at 03-10 06:05; the bank refuses every token; then a run at 16:00 with the same `c1`, whose tokens it takes | `access-refused` for both parts of both accounts, with two calls of `access` in all; `expiredConsent` null for both; at 16:00 both are fetched |

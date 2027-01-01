@@ -4,8 +4,8 @@
 import type { BankProfile } from "../../config/index.js";
 import { isNegative, isPositive, negate, parseMoney, toOre } from "../../core/index.js";
 import type { Money } from "../../core/index.js";
-import { hasErrors } from "./accounts-answer.js";
-import { dayOf } from "./day.js";
+import { isWhole, itemsToJudge } from "./cut-list.js";
+import { dayOf, isDay } from "./day.js";
 import { get, isObject, JsonNumber, parseJsonNumbers, trimmedOrNull } from "./json.js";
 import { DEFAULT_BALANCE_TYPE } from "./profiles.js";
 import { invalidResponse } from "./token-answer.js";
@@ -116,11 +116,53 @@ function parseItem(
   };
 }
 
-/** The row limit that was stored with the answer: a safe integer ≥ 1 written with digits only; else null. */
-function rowLimitOf(x: unknown): number | null {
-  if (!(x instanceof JsonNumber) || !DIGITS_PATTERN.test(x.source)) return null;
-  const rowLimit = Number(x.source);
-  return Number.isSafeInteger(rowLimit) && rowLimit >= 1 ? rowLimit : null;
+/** A number of items that was stored with the list: null, or a safe integer written with digits only; else "invalid". */
+function countOf(x: unknown): number | null | "invalid" {
+  if (x === null) return null;
+  if (!(x instanceof JsonNumber) || !DIGITS_PATTERN.test(x.source)) return "invalid";
+  const count = Number(x.source);
+  return Number.isSafeInteger(count) ? count : "invalid";
+}
+
+type StoredList = {
+  readonly longer: number | null;
+  readonly others: number | null;
+  readonly answer: unknown;
+  readonly items: readonly unknown[];
+};
+
+/** The first list and its two numbers; null for any other form (SPEC.md § What the parser gives, Shape). */
+function storedListOf(stored: unknown, window: RawTransactions["window"]): StoredList | null {
+  const longer = countOf(get(stored, "longer"));
+  const others = countOf(get(stored, "others"));
+  if (longer === "invalid" || others === "invalid") return null;
+
+  const lists = get(stored, "lists");
+  if (!Array.isArray(lists) || lists.length !== 1) return null;
+  const [entry] = lists as readonly unknown[];
+  const { from, to } = window;
+  if (get(entry, "as") !== "first") return null;
+  if (get(entry, "from") !== from || get(entry, "to") !== to) return null;
+  // Compared as texts: `YYYY-MM-DD` sorts by day.
+  if (!isDay(from) || !isDay(to) || from > to) return null;
+
+  const answer = get(entry, "answer");
+  const list = get(answer, "transactions");
+  if (!Array.isArray(list)) return null;
+  const items = list as readonly unknown[];
+  return items.every(isObject) ? { longer, others, answer, items } : null;
+}
+
+/** Why the answer does not count as complete. Worked out from the stored text: the reader is not trusted. */
+function reasonsOf({ longer, others, answer }: StoredList, skipped: number): Sb1Incomplete[] {
+  const reasons: Sb1Incomplete[] = [];
+  const items = itemsToJudge(answer);
+  // Null only for an answer with errors, which is not judged for a cut: it has a list.
+  if (items === null) reasons.push("errors");
+  // The skipped items count too: the bank counted them.
+  else if (!isWhole(items, longer, others)) reasons.push("not-shown");
+  if (skipped > 0) reasons.push("skipped");
+  return reasons;
 }
 
 /** Builds a batch from a stored answer. Of the profile it reads only `amount_sign`. Never throws. */
@@ -134,26 +176,18 @@ export function parseTransactions(
   if (page === undefined || raw.pages.length !== 1) return invalidResponse("shape");
   const parsed = parseJsonNumbers(page);
   if (!parsed.ok) return invalidResponse("json");
-  const rowLimit = rowLimitOf(get(parsed.value, "rowLimit"));
-  const answer = get(parsed.value, "answer");
-  const list = get(answer, "transactions");
-  if (rowLimit === null || !Array.isArray(list)) return invalidResponse("shape");
-  const items = list as readonly unknown[];
-  if (!items.every(isObject)) return invalidResponse("shape");
+  const stored = storedListOf(parsed.value, raw.window);
+  if (stored === null) return invalidResponse("shape");
 
   const transactions: FetchedTransaction[] = [];
   const skipped: SkippedItem[] = [];
-  for (const [index, item] of items.entries()) {
+  for (const [index, item] of stored.items.entries()) {
     const result = parseItem(item, raw.accountId, rawRef, profile.amount_sign);
     if ("transaction" in result) transactions.push(result.transaction);
     else skipped.push({ index, reason: result.reason });
   }
 
-  const incomplete: Sb1Incomplete[] = [];
-  if (hasErrors(answer)) incomplete.push("errors");
-  // The skipped items count too: the bank counted them.
-  if (items.length >= rowLimit) incomplete.push("row-limit");
-  if (skipped.length > 0) incomplete.push("skipped");
+  const incomplete = reasonsOf(stored, skipped.length);
   const batch = {
     accountId: raw.accountId,
     window: raw.window,

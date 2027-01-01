@@ -9,7 +9,7 @@ import { ACC_2 } from "../../tests/helpers/import-run.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { ACC } from "../../tests/helpers/ingest.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
-import { item, stored } from "../../tests/helpers/sb1-parse.js";
+import { item } from "../../tests/helpers/sb1-parse.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   ACCESS_ERRORS,
@@ -27,6 +27,7 @@ import {
   sb1Input,
   type Setup,
   START,
+  storedFor,
 } from "../../tests/helpers/sb1-route.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { installGuards, okOf } from "../../tests/helpers/scenarios.js";
@@ -50,7 +51,7 @@ const MARKED_ITEM = item({
   remoteAccountNumber: TEXT,
   typeCode: TEXT,
 });
-const MARKED_TEXT = stored([MARKED_ITEM], { more: { errors: `[${TEXT}]` } });
+const MARKED_TEXT = storedFor([MARKED_ITEM], { more: { errors: `[${TEXT}]` } });
 const MARKED_BODY = `{"currencyCode":"NOK","balance":1.00,"note":${TEXT}}`;
 
 const boom = () => new Error(`thrown ${MARK}`, { cause: MARK });
@@ -164,7 +165,7 @@ describe("SX10 no error of the parsers holds a marker", () => {
     const { route } = markedRoute();
     const window = SB1.window;
     const results = [
-      ...[MARK, `{"rowLimit":100,"answer":{"transactions":${TEXT}}}`, `[${TEXT}]`].map((page) =>
+      ...[MARK, storedFor([TEXT]), `[${TEXT}]`].map((page) =>
         route.parseTransactions(ACC, { window, pages: [page] }, MARK),
       ),
       ...[
@@ -182,7 +183,7 @@ describe("SX10 no error of the parsers holds a marker", () => {
   });
 
   it("the reasons and the count of an incomplete answer hold none either", () => {
-    const text = stored([MARKED_ITEM, item({ bookingStatus: TEXT })], {
+    const text = storedFor([MARKED_ITEM, item({ bookingStatus: TEXT })], {
       more: { errors: `[${TEXT}]` },
     });
     const { leftOut, incomplete } = okOf(

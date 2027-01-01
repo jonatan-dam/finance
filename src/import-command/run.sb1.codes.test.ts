@@ -126,7 +126,7 @@ describe("IB9 codes and the line about a new login", () => {
     expect(await run(w)).toMatchObject({
       code: 2,
       out: [done("acc-001", 1), skipped("acc-002", "not-linked")],
-      err: SB1_CALLS.slice(0, 3),
+      err: SB1_CALLS.slice(0, 4),
     });
   });
 
@@ -135,7 +135,7 @@ describe("IB9 codes and the line about a new login", () => {
     expect(ran).toMatchObject({
       code: 2,
       out: [done("acc-001", 1), fetchedWith("acc-002", "access-stored-invalid")],
-      err: [...SB1_CALLS.slice(0, 3), forgetLine()],
+      err: [...SB1_CALLS.slice(0, 4), forgetLine()],
     });
   });
 
@@ -152,7 +152,7 @@ describe("IB9 codes and the line about a new login", () => {
     expect(await run(w, now, { now: () => new Date(now) })).toMatchObject({
       code: 2,
       out: [done("acc-001", 1), fetchedWith("acc-002", "consent-expired")],
-      err: [...SB1_CALLS.slice(0, 3), "call refresh-tokens, status 400, attempt 1", giveLine()],
+      err: [...SB1_CALLS.slice(0, 4), "call refresh-tokens, status 400, attempt 1", giveLine()],
     });
   });
 
@@ -181,7 +181,7 @@ describe("IB9 codes and the line about a new login", () => {
     expect(await run(w, now, { now: () => new Date(now) })).toMatchObject({
       code: 2,
       out: [done("acc-001", 1), skipped("acc-002", "consent-expired")],
-      err: SB1_CALLS.slice(0, 3),
+      err: SB1_CALLS.slice(0, 4),
     });
     // 20 days after the refresh, so the next run goes on.
     expect(new Date(accessDoc(w).current.validUntil).getTime()).toBeGreaterThan(

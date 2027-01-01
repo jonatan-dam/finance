@@ -16,6 +16,7 @@ import {
   RAW_REF,
   RULES,
   stored,
+  storedAnswer,
 } from "../../../tests/helpers/sb1-parse.js";
 import { checkBank, parseTransactions } from "./index.js";
 
@@ -68,11 +69,18 @@ describe("SP11 secrecy: errors", () => {
     { what: "a text that is cut off", page: stored([item(MARKED)]).slice(0, -3), detail: "json" },
     { what: "a text", page: text("TEXT"), detail: "shape" },
     {
-      what: "a rowLimit",
-      page: stored([item(MARKED)], { rowLimit: text("LIMIT") }),
+      what: "a longer",
+      page: stored([item(MARKED)], { longer: text("LONGER") }),
       detail: "shape",
     },
-    { what: "an answer", page: `{"rowLimit":100,"answer":${text("ANSWER")}}`, detail: "shape" },
+    {
+      what: "an others",
+      page: stored([item(MARKED)], { others: text("OTHERS") }),
+      detail: "shape",
+    },
+    { what: "an as", page: stored([item(MARKED)], { as: text("AS") }), detail: "shape" },
+    { what: "a from", page: stored([item(MARKED)], { from: text("FROM") }), detail: "shape" },
+    { what: "an answer", page: storedAnswer(text("ANSWER")), detail: "shape" },
     { what: "an item", page: stored([item(MARKED), text("ITEM")]), detail: "shape" },
   ])("transactions: $what", ({ page, detail }) => {
     const result = parseText(page);

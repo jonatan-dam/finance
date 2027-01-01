@@ -31,6 +31,7 @@ import {
   type PairWorld,
   type Place,
   PROBLEMS,
+  LONGER_CALL,
   REFRESH_CALL,
   removeSecret,
   runPair,
@@ -45,7 +46,7 @@ afterEach(removeTempDirs);
 const N1_CALLS = [...CALLS, ...CALLS];
 const PLACES: readonly Place[] = ["first", "last"];
 const OTHER_DONE = done(OTHER_ACCOUNT, 1);
-const OTHER_CALLS = [REFRESH_CALL, ...SB1_PAIR];
+const OTHER_CALLS = [REFRESH_CALL, ...SB1_PAIR, LONGER_CALL];
 const INVALID_DOC = { ...docA(), extra: 1 };
 /** The lines of `bank-d` before or after those of the other banks, as in the config. */
 const inOrder = (
@@ -68,11 +69,13 @@ const bearersOf = (bank: Sb1Bank) =>
     .filter(({ method }) => method === "GET")
     .map((req) => headerOf(req, "authorization"));
 
-/** `bank-d` was imported as usual: its three requests, its record and balance, and its next refresh token. */
+/** `bank-d` was imported as usual: its four requests, its record and balance, and its next refresh token. */
 async function expectOtherImported(w: PairWorld): Promise<void> {
   expect(refreshesOf(w.other)).toEqual([[OTHER_CLIENT.id, OTHER_CLIENT.secret, "RT-901"]]);
-  expect(bearersOf(w.other)).toEqual(["Bearer AT-902", "Bearer AT-902"]);
-  expect(opsOf(w.other.requests)).toEqual(["refresh-tokens", "transactions", "balance"]);
+  expect(bearersOf(w.other)).toEqual(Array(3).fill("Bearer AT-902"));
+  expect(opsOf(w.other.requests)).toEqual([
+    ...["refresh-tokens", "transactions", "balance", "transactions"],
+  ]);
   const { records, balances } = await importedOf(w, OTHER_ACCOUNT);
   expect(records.map(({ amount }) => amount)).toEqual([-6000]);
   expect(balances.map(({ document }) => document)).toMatchObject([{ amount: 60000 }]);
@@ -92,10 +95,10 @@ describe("IB3 two SB1 banks that work", () => {
       });
       await expectOtherImported(w);
       expect(refreshesOf(w.bank)).toEqual([[CLIENT_ID, CLIENT_SECRET, "RT-1"]]);
-      expect(bearersOf(w.bank)).toEqual(Array(4).fill("Bearer AT-2"));
+      expect(bearersOf(w.bank)).toEqual(Array(5).fill("Bearer AT-2"));
       expect((await importedOf(w, "acc-001")).records.map(({ amount }) => amount)).toEqual([-4500]);
       expect(accessDoc(w)).toEqual(docA({ refreshToken: "RT-2" }));
-      expect(ran.requests.filter(isSb1Request)).toHaveLength(8);
+      expect(ran.requests.filter(isSb1Request)).toHaveLength(10);
     },
   );
 });

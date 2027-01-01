@@ -81,7 +81,7 @@ const itemArb: fc.Arbitrary<Generated> = fc
 const answerArb = fc
   .record({
     items: fc.array(itemArb, { maxLength: 6 }),
-    rowLimit: fc.integer({ min: 1, max: 9 }),
+    longer: fc.option(fc.integer({ min: 0, max: 9 }), { nil: null }),
     errors: fc.constantFrom(undefined, undefined, "null", "[]", '["E"]', '"E"'),
   })
   .map((answer) => ({
@@ -89,7 +89,7 @@ const answerArb = fc
     hasErrors: answer.errors?.includes("E") === true,
     text: stored(
       answer.items.map(({ text }) => text),
-      { rowLimit: String(answer.rowLimit), more: { errors: answer.errors } },
+      { longer: String(answer.longer), more: { errors: answer.errors } },
     ),
   }));
 
@@ -98,13 +98,15 @@ const profileArb = fc.constantFrom(DEFAULT_PROFILE, DEBIT_POSITIVE);
 // ---- The invariants ----
 
 describe("invariant: an answer that may lack an item is never complete", () => {
-  it("incomplete names errors, the row limit and skipped items, and pendingComplete is then false", () => {
-    const seen = { complete: 0, errors: 0, "row-limit": 0, skipped: 0, ruleFalse: 0 };
+  it("incomplete names errors, a list that is not whole and skipped items, and pendingComplete is then false", () => {
+    const seen = { complete: 0, errors: 0, "not-shown": 0, skipped: 0, ruleFalse: 0 };
     fc.assert(
       fc.property(answerArb, fc.boolean(), ({ text, ...answer }, pendingComplete) => {
+        // `others` is null here, so only the number of the longer period counts.
+        const whole = answer.items.length < Math.max(1, answer.longer ?? 0);
         const expected = [
           ...(answer.hasErrors ? (["errors"] as const) : []),
-          ...(answer.items.length >= answer.rowLimit ? (["row-limit"] as const) : []),
+          ...(!answer.hasErrors && !whole ? (["not-shown"] as const) : []),
           ...(answer.items.some(({ reason }) => reason !== null) ? (["skipped"] as const) : []),
         ];
         const result = parsed(parseText(text, DEFAULT_PROFILE, { pendingComplete }));

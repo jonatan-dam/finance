@@ -61,17 +61,20 @@ export const NEEDED_KEYS = [
 export const OPTIONAL_KEYS = ["refresh_rolls_forward", "api.refresh_end_field"] as const;
 export type NeededKey = (typeof NEEDED_KEYS)[number];
 export type FactKey = NeededKey | (typeof OPTIONAL_KEYS)[number];
-/** The six facts of § Options of the reader (T178), in the order of the table. The first five are needed. */
+/** The four needed facts of § Options of the reader, in the order of the table; `STABLE_KEY` is the fifth there. */
 export const READER_NEEDED_KEYS = [
   "api.base_url",
   "api.accept_header",
   "api.accounts_request",
   "api.transactions_request",
-  "api.row_limit",
 ] as const;
 export const STABLE_KEY = "api.account_id_stable";
 export type ReaderKey = (typeof READER_NEEDED_KEYS)[number] | typeof STABLE_KEY;
-export const sb1FactId = (key: FactKey | ReaderKey): string => `sb1.personal_client.${key}`;
+/** A fact that no code reads (src/adapters/sb1/SPEC.md § Cut lists). A test can still add it to a facts file. */
+export const ROW_LIMIT_KEY = "api.row_limit";
+export type UnusedKey = typeof ROW_LIMIT_KEY;
+export const sb1FactId = (key: FactKey | ReaderKey | UnusedKey): string =>
+  `sb1.personal_client.${key}`;
 
 type ValueAndUnit = { readonly value: string; readonly unit: FactUnit };
 const FIXTURE = readJson("fixtures/consent-command/sb1.json") as unknown as {
@@ -128,7 +131,7 @@ export const revokedAccess = (...mayBeOpen: string[]): AccessDoc => ({
 export type FactChange = string | ValueAndUnit | null;
 export type FactChanges = Partial<Record<FactKey, FactChange>>;
 
-function factList<K extends FactKey | ReaderKey>(
+function factList<K extends FactKey | ReaderKey | UnusedKey>(
   setup: Readonly<Record<K, ValueAndUnit>>,
   keys: readonly K[],
   changes: { readonly [key in K]?: FactChange },
@@ -150,9 +153,17 @@ export const sb1FactList = (changes: FactChanges = {}): JsonObject[] =>
   factList<FactKey>(FIXTURE.facts, [...NEEDED_KEYS, ...OPTIONAL_KEYS], changes);
 
 /** The same for the facts of the reader (T178). */
-export type ReaderFactChanges = Partial<Record<ReaderKey, FactChange>>;
-export const readerFactList = (changes: ReaderFactChanges = {}): JsonObject[] =>
-  factList<ReaderKey>(FIXTURE.readerFacts, [...READER_NEEDED_KEYS, STABLE_KEY], changes);
+export type ReaderFactChanges = Partial<Record<ReaderKey | UnusedKey, FactChange>>;
+/** The row limit is there only when `changes` has it. */
+export function readerFactList(changes: ReaderFactChanges = {}): JsonObject[] {
+  const unit = { value: "unknown", unit: "text" } as const;
+  return [
+    ...factList<ReaderKey>(FIXTURE.readerFacts, [...READER_NEEDED_KEYS, STABLE_KEY], changes),
+    ...factList<UnusedKey>({ [ROW_LIMIT_KEY]: unit }, [ROW_LIMIT_KEY], {
+      [ROW_LIMIT_KEY]: changes[ROW_LIMIT_KEY] ?? null,
+    }),
+  ];
+}
 export const readerFactsWith = (changes: ReaderFactChanges = {}): FactIndex =>
   valueOf(parseFacts(docOf(readerFactList(changes)), "synthetic-facts.json"));
 

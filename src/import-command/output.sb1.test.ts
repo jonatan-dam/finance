@@ -41,7 +41,7 @@ const OK = "acc-001: fetched, transactions ok, balance ok";
 const COUNTS = "transactions inserted 1 updated 0 events 0 left out 1";
 
 describe("IB8 an answer that is not complete", () => {
-  const REASONS = [["errors"], ["row-limit"], ["skipped"], ["errors", "row-limit", "skipped"]];
+  const REASONS = [["errors"], ["not-shown"], ["skipped"], ["errors", "not-shown", "skipped"]];
 
   it.each(REASONS.map((reasons) => ({ reasons })))(
     "$reasons is shown after the counts and gives true, for `imported` and for `retried`",

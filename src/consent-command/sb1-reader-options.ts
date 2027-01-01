@@ -38,7 +38,7 @@ function parseAccountsRequest(text: string): string | undefined {
   return query === undefined || BRACE.test(query ?? "") ? undefined : text;
 }
 
-/** Each placeholder is there once, in the query, and `rowLimit` is not: the reader adds it. */
+/** Each placeholder is there once, in the query, and `rowLimit` is not: no value is known to work, so none is sent. */
 function parseTransactionsRequest(text: string): string | undefined {
   const query = queryOf(text);
   if (query === undefined || query === null) return undefined;
@@ -52,9 +52,6 @@ function parseTransactionsRequest(text: string): string | undefined {
   // `URLSearchParams` also finds a name that is percent-encoded.
   return BRACE.test(rest) || new URLSearchParams(query).has("rowLimit") ? undefined : text;
 }
-
-const parseRowLimit = (text: string): number | undefined =>
-  /^[1-9][0-9]{0,8}$/.test(text) ? Number(text) : undefined;
 
 /** The options of the reader from facts and config; for every command that asks this route for data. Pure. */
 export function sb1ReaderOptions(
@@ -74,8 +71,6 @@ export function sb1ReaderOptions(
     parseTransactionsRequest,
   );
   if (!transactionsRequest.ok) return transactionsRequest;
-  const rowLimit = readFact(facts, factId("row_limit"), parseRowLimit);
-  if (!rowLimit.ok) return rowLimit;
   // Never an error: without a clear answer an account's key is not trusted to stay the same.
   const stable = readFact(facts, factId("account_id_stable"), (text) => text === "yes");
 
@@ -86,7 +81,6 @@ export function sb1ReaderOptions(
       accept: accept.value,
       accountsRequest: accountsRequest.value,
       transactionsRequest: transactionsRequest.value,
-      rowLimit: rowLimit.value,
       accountKeyStable: stable.ok && stable.value,
       maxRetries: config.max_retries,
       retryBackoffMs: config.retry_backoff_ms,

@@ -1,5 +1,5 @@
 // T177 SB1 adapter, fetching: the texts that are stored (SPEC.md § What is stored and § Incomplete answers;
-// acceptance criteria SF6, SF7 and SF8; synthetic examples G6, G7 and G8).
+// acceptance criteria SF6, SF7 and SF8; synthetic examples G6, G7 and G8). Also CL5 for the text of the first list.
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -9,8 +9,10 @@ import {
   accountsBody,
   failed,
   fetchAccount,
+  GOOD_TRANSACTIONS,
   READER,
   readerHarness,
+  storedPage,
   valueOf,
 } from "../../../tests/helpers/sb1-reader.js";
 import type { Sb1ReadError } from "./index.js";
@@ -19,8 +21,8 @@ const NOT_JSON = failed({ kind: "invalid-response", detail: "json" });
 const SHAPE: Sb1ReadError = { kind: "invalid-response", detail: "shape" };
 
 describe("SF6 stored transactions", () => {
-  const transactions = async (body: string, rowLimit = 3) => {
-    const h = readerHarness({ transactions: [reply(200, body)], options: { rowLimit } });
+  const transactions = async (body: string) => {
+    const h = readerHarness({ transactions: [reply(200, body)] });
     return (await fetchAccount(h)).transactions;
   };
 
@@ -28,9 +30,13 @@ describe("SF6 stored transactions", () => {
     [
       "G6: a body with errors and a space before a comma",
       '{"transactions":[] , "errors":"E"}',
-      '{"rowLimit":3,"answer":{"transactions":[] , "errors":"E"}}',
+      '{"longer":null,"others":null,"lists":[{"as":"first","from":"2026-03-01","to":"2026-03-31","answer":{"transactions":[] , "errors":"E"}}]}',
     ],
-    ["G6: a list with 1.50", "[1.50]", '{"rowLimit":3,"answer":[1.50]}'],
+    [
+      "G6: a list with 1.50",
+      "[1.50]",
+      '{"longer":null,"others":null,"lists":[{"as":"first","from":"2026-03-01","to":"2026-03-31","answer":[1.50]}]}',
+    ],
   ])("%s", async (_what, body, page) => {
     expect(await transactions(body)).toStrictEqual({
       ok: true,
@@ -39,9 +45,6 @@ describe("SF6 stored transactions", () => {
   });
 
   it.each([
-    ["fewer items than rowLimit", '{"transactions":[{"n":1},{"n":2}]}'],
-    ["rowLimit items", '{"transactions":[{"n":1},{"n":2},{"n":3}]}'],
-    ["more than rowLimit items", '{"transactions":[{"n":1},{"n":2},{"n":3},{"n":4}]}'],
     ["a list of errors", '{"errors":[{"code":"E"}],"transactions":[{"n":1}]}'],
     ["no list transactions", '{"syn":true}'],
     ["transactions that are no list", '{"transactions":{}}'],
@@ -49,18 +52,30 @@ describe("SF6 stored transactions", () => {
     ["a text", '"å \\u00e5 $& {from}"'],
     ["line breaks and white space around it", '\r\n { "transactions" : [\n\t] }\n'],
     ["numbers that no float holds", "[12345678901234567890.10,-0,1E+2,1e400]"],
-    ["the same member twice", '{"transactions":[1],"transactions":[2]}'],
+    ["an empty list", '{"transactions":[]}'],
   ])("a body with %s is stored unchanged, after one request", async (_what, body) => {
     const h = readerHarness({ transactions: [reply(200, body)] });
     const { pages } = valueOf((await fetchAccount(h)).transactions);
-    expect(pages).toStrictEqual([`{"rowLimit":3,"answer":${body}}`]);
+    expect(pages).toStrictEqual([storedPage(body)]);
     expect(h.sentTo("transactions")).toHaveLength(1);
   });
 
-  it("the row limit of the text is the one that was sent", async () => {
-    const { pages } = valueOf(await transactions("[]", 750));
-    expect(pages).toStrictEqual(['{"rowLimit":750,"answer":[]}']);
-  });
+  it.each([
+    ["one item", '{"transactions":[{"n":1}]}'],
+    ["as many items as the longer period", '{"transactions":[{"n":1},{"n":2},{"n":3}]}'],
+    ["more items than the longer period", '{"transactions":[{"n":1},{"n":2},{"n":3},{"n":4}]}'],
+    ["white space and numbers that no float holds", ' { "transactions" : [ 1e400 , -0 ] } '],
+    ["the same member twice", '{"transactions":[1],"transactions":[2]}'],
+  ])(
+    "a body with %s is stored unchanged, with the number of the longer period",
+    async (_what, body) => {
+      const longer = '{"transactions":[{"n":7},{"n":8},{"n":9}]}';
+      const h = readerHarness({ transactions: [reply(200, body), reply(200, longer)] });
+      const { pages } = valueOf((await fetchAccount(h)).transactions);
+      expect(pages).toStrictEqual([storedPage(body, { longer: 3 })]);
+      expect(h.sentTo("transactions")).toHaveLength(2);
+    },
+  );
 
   it("the result has the accountId and the window of the request", async () => {
     const window = { from: "2025-12-31", to: "2026-01-02" };
@@ -69,7 +84,7 @@ describe("SF6 stored transactions", () => {
     expect(valueOf(result)).toStrictEqual({
       accountId: "acc-009",
       window,
-      pages: ['{"rowLimit":3,"answer":{"transactions":[]}}'],
+      pages: [storedPage(GOOD_TRANSACTIONS, { window })],
     });
   });
 
@@ -197,7 +212,7 @@ describe("SF8 no balance", () => {
       value: {
         accountId: "acc-001",
         window: READER.window,
-        pages: ['{"rowLimit":3,"answer":{"transactions":[]}}'],
+        pages: [storedPage(GOOD_TRANSACTIONS)],
       },
     });
     expect(h.events).toEqual(["transactions", "accounts"]);

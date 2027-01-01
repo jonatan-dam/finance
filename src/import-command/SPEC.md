@@ -729,10 +729,10 @@ Step 7 handles all banks in config order, whatever their route. An SB1 bank with
   (`src/adapters/sb1/SPEC.md` § Fact of the parser).
 - **What is written.** A refresh changes the stored access (ADR 0024). It is the only way in which this command changes `bank_consents`: only for an SB1 bank, and only after the attempt
   of one of its accounts was saved. An access token is only in memory, in the route.
-- **With the facts of today** (2026-12-31) only `sb1.personal_client.api.row_limit` is unknown [?]. Each SB1 bank then gets the line about it (IX4), and nothing is sent.
-- **T190:** from the code task of `src/adapters/sb1/SPEC.md` § Cut lists on, that fact is not read, and the reason `row-limit`, the time of § Stop signal on the
-  SB1 route for `max_retries` 0, IB4, the condition "once the two facts are known" below IB12, "SB1 calls" and the examples IX1, IX3 to IX6, IX11 and IX12 change as named there ("Approved text that changes"). An account with items then costs one more request, and it is complete when the
-  bank has more, older items of it.
+- **With the facts of today** (2026-12-31) no fact that an SB1 bank needs is unknown. `sb1.personal_client.api.row_limit` is [?], but it is not read (T201): whatever it holds, the import sends its
+  requests (IX4).
+- **Lists of transactions** (`src/adapters/sb1/SPEC.md` § Cut lists, T201). An account with items normally costs one more request for transactions, after its balance. It is complete when the bank has
+  more items of it in a longer period. When that was not shown, its line has the reason `not-shown`, and the next fetch asks for the same days again.
 
 ### Lines and exit codes of the SB1 route
 
@@ -749,8 +749,8 @@ All forms of § Output hold for both routes. For an SB1 bank these come on `err`
 | the same, when the stored document cannot be used | `<bank>: a new login is needed: finance:consent revoke --forget <bank>, then give <bank>` |
 
 **Incomplete answers.** When an outcome has a non-empty `incomplete`, `<t>` goes on after its counts with ` incomplete` and each reason after a space, in the order of the outcome:
-`inserted 1 updated 0 events 0 left out 1 incomplete errors skipped`. That holds for `leftover` and for `import`. The reasons are kind names; `errors`, `row-limit` and
-`skipped` exist now. Such an outcome gives exit code 2, because transactions can be missing. The next command, for which nothing is due, gives 0 again. An answer that
+`inserted 1 updated 0 events 0 left out 1 incomplete errors skipped`. That holds for `leftover` and for `import`. The reasons are kind names; `errors`, `not-shown` and
+`skipped` exist now, and the adapter never gives the first two together. Such an outcome gives exit code 2, because transactions can be missing. The next command, for which nothing is due, gives 0 again. An answer that
 stays incomplete at every fetch is told by the alert (`src/alerts/SPEC.md` § Import that fails or stops).
 
 **Codes of the route.** The line of the account shows them as they are in the outcome:
@@ -781,7 +781,9 @@ One account of an SB1 bank needs at most this many milliseconds, plus the store'
 `2 × (request_timeout_ms + 4000) + 3 × ((max_retries + 1) × request_timeout_ms + max_retries × retry_backoff_ms)`
 
 - at most two refreshes. Each is one `POST` without a retry, and at most 4 waits of 1000 ms between the 5 tries to save its answer (`src/consent-command/SPEC.md` § Getting an access token);
-- at most twice the transactions and once the balance, each with its retries (`src/ingest/SPEC.md` § Quota).
+- at most twice the transactions and once the balance, each with its retries (`src/ingest/SPEC.md` § Quota);
+- the request for a longer period takes the place of a retry and has no wait before it (`src/adapters/sb1/SPEC.md` § Cut lists, Requests). So the formula holds for `max_retries` of at least 1. With
+  `max_retries` 0 there is no retry to take the place of, and one `request_timeout_ms` is added.
 
 With the values of `config/example.json` (2, 10000 and 1000) that is 2 × 14000 + 3 × 32000 = 124000 ms, about 2 minutes. Only one account is in progress at a time, so the longest
 time of the command is the higher of this one and that of § Stop signal, which is 1632 s with those values. **`TimeoutStopSec=30min` still fits**, and the files in `src/deployment` do not
@@ -813,10 +815,10 @@ Every token, key and answer is invented. IC1 to IC12 and IE1 to IE14 hold as ame
 - [ ] IB3 **Import.** IX1, IX2 and IX5 give the named lines, requests and stored records. The refresh has the client id and secret of the bank's own secret and its stored refresh token, and each `GET` has
       the access token of that refresh. All accounts of a bank share one refresh while its token is valid. After the command the stored access has the refresh token of the answer and no
       claim, and the next refresh sends that one. With `adapters.sb1.max_retries` 1, a 503 for a `GET` is followed by `sleep(retry_backoff_ms)` and one more request; one for the `POST` is not.
-- [ ] IB4 **Problems of step 2.** Without `adapters.sb1`; with each needed fact of the login and of the reader unknown, missing, and of a wrong form; and without the `bank_key` that the facts ask for:
+- [ ] IB4 **Problems of step 2.** Without `adapters.sb1`; with each needed fact of the login and of the reader (four for the reader) unknown, missing, and of a wrong form; and without the `bank_key` that the facts ask for:
       the bank has exactly the line of the table, its accounts get `skipped, bank-problem`, nothing is sent for it, its row of `bank_consents` does not change, an aggregator bank and an SB1
-      bank without the problem are imported as usual, and the code is 2. A missing secret and an invalid stored document give no line then. With two causes only the first is told. IX3 and IX4
-      give the named lines.
+      bank without the problem are imported as usual, and the code is 2. A missing secret and an invalid stored document give no line then. With two causes only the first is told. IX3
+      gives the named lines. IX4 is no problem but a usual import.
 - [ ] IB5 **Problems of steps 3 and 4.** The result is the same for a missing secret, one that `createClient` refuses, a stored document that is not valid (`stored-invalid`), and one that the store cannot open
       (`storage`). With a wrong secret and a document that is not valid, both lines are written, the secret first. Two SB1 banks with the same missing secret each have their line.
 - [ ] IB6 **Left out.** A profile that `checkBank` refuses and an overlap that is too short (IX7) each give their one line, also with an unknown fact and a missing secret beside it. The accounts get
@@ -838,7 +840,7 @@ Every token, key and answer is invented. IC1 to IC12 and IE1 to IE14 hold as ame
 - [ ] IB12 **Entry file, examples and invariants.** The `randomBytes` that `main.ts` passes gives 16 bytes for 16, and another value at the next call. IX13 to IX15 pass with a copy of the program. No test sends a
       request outside the machine. Every example passes as a test, property tests check the invariants below, and every fixture carries `"_synthetic": true` where it has a place for it.
 
-Not a test: the user of the app tries an import with their own access **before first use**, once the two facts are known. The runbook gets the steps (`src/adapters/sb1/SPEC.md` § Out of scope).
+Not a test: the user of the app tries an import with their own access **before first use**. The runbook gets the steps (`src/adapters/sb1/SPEC.md` § Out of scope).
 
 ### Approved text and tests that change
 
@@ -897,26 +899,27 @@ All values are invented. The setup is that of § Synthetic examples, with these 
 
 - Config: before `bank-b` comes `bank-a` with the adapter `sb1`, `profile` null, `credentials_ref` `"secret:bank-a"` and the accounts `acc-001` and `acc-002`. `adapters.sb1` is that of
   `config/example.json` with `max_retries` 0, and `ingest.pending_match_window_days` is 5.
-- Facts file: also the facts of `fixtures/consent-command/sb1.json`, with the row limit 100, and `sb1.personal_client.pending_transactions` "unknown".
+- Facts file: also the facts of `fixtures/consent-command/sb1.json`, without a row limit, and `sb1.personal_client.pending_transactions` "unknown".
 - Store: also the document `A` of `src/consent-command/SPEC.md` § Synthetic examples of this section for `bank-a`. It links both accounts and ends on 2026-03-21. Each refresh gives a new token pair.
-- Answers: `acc-001` has one booked item of 2026-03-09, −45.00 "COFFEE 1", and the balance 1200.00; `acc-002` has no items and the balance 0.00.
-- "N1" stands for the lines of N1 on that output. "SB1 calls" are `call refresh-tokens, status 200, attempt 1`, then twice the pair `call transactions, status 200, attempt 1` and
-  `call balance, status 200, attempt 1`. Times are local, on 2026-03-10. Lines on stderr are shown without `finance import: `, and in the order in which they come.
+- Answers: `acc-001` has one booked item of 2026-03-09, −45.00 "COFFEE 1", and the balance 1200.00; `acc-002` has no items and the balance 0.00. The bank also has more, older items
+  of `acc-001`. It gives them only for the longer period, and they are never imported.
+- "N1" stands for the lines of N1 on that output. "SB1 calls" are six lines: `call refresh-tokens, status 200, attempt 1`; for `acc-001` the pair `call transactions, status 200, attempt 1` and
+  `call balance, status 200, attempt 1`, and then `call transactions, status 200, attempt 1` once more, for the longer period; for `acc-002` the pair only. Times are local, on 2026-03-10. Lines on stderr are shown without `finance import: `, and in the order in which they come.
 
 | # | Situation | stdout | stderr | Exit |
 |---|---|---|---|---|
 | IX1 both routes | 06:05 | `acc-001: fetched, transactions ok, balance ok; import: transactions inserted 1 updated 0 events 0 left out 0, balance saved`; `acc-002:` the same with inserted 0; N1 | SB1 calls; N1 | 0 |
 | IX2 not due | IX1, then 06:20 | the four accounts `skipped, not-due` | nothing; no request, and no row of `bank_consents` changes | 0 |
-| IX3 facts of today | 06:05; `api.login_scope` and `api.row_limit` are "unknown" | `acc-001: skipped, bank-problem`; `acc-002: skipped, bank-problem`; N1 | `bank-a: fact sb1.personal_client.api.login_scope: unknown`; N1 | 2 |
-| IX4 row limit | as IX3, but the scope is known | as IX3 | `bank-a: fact sb1.personal_client.api.row_limit: unknown`; N1 | 2 |
+| IX3 unknown fact | 06:05; `api.login_scope` is "unknown" | `acc-001: skipped, bank-problem`; `acc-002: skipped, bank-problem`; N1 | `bank-a: fact sb1.personal_client.api.login_scope: unknown`; N1 | 2 |
+| IX4 row limit | 06:05; `api.row_limit` is added as "unknown" | as IX1 | as IX1 | 0 |
 | IX5 SB1 only | 06:05; no `bank-b`, no `adapters.enable_banking` and no facts of `aggregatorOptions` | the first two lines of IX1 | SB1 calls | 0 |
-| IX6 incomplete | 06:05, the answer with the transactions of `acc-001` also has `"errors": ["E"]`; then 06:20 | as IX1, but `acc-001: … left out 0 incomplete errors, balance saved`; then as IX2 | as IX1; then nothing | 2; then 0 |
+| IX6 incomplete | 06:05, the answer with the transactions of `acc-001` also has `"errors": ["E"]`; then 06:20 | as IX1, but `acc-001: … left out 0 incomplete errors, balance saved`; then as IX2 | as IX1 without the fourth SB1 call, because an answer with errors costs no extra request; then nothing | 2; then 0 |
 | IX7 overlap | 06:05; `ingest.pending_match_window_days` 12 | N1; `acc-001: skipped, bank-problem`; `acc-002: skipped, bank-problem` | `bank-a: ingest.fetch.overlap_days must be at least 12 on this route, and not below ingest.pending_match_window_days or the profile's pending_match.window_days`; N1 | 2 |
 | IX8 login ended | 06:05; the refresh gets 400 with `invalid_grant` | `acc-001: fetched, transactions consent-expired, balance consent-expired`; `acc-002: skipped, consent-expired`; N1 | `call refresh-tokens, status 400, attempt 1`; N1; `bank-a: a new login is needed: finance:consent give bank-a` | 2 |
 | IX9 no login yet | 06:05; nothing is stored for `bank-a` | `acc-001: skipped, no-consent`; `acc-002: skipped, no-consent`; N1 | N1; the last line of IX8 | 2 |
 | IX10 not valid | 06:05; the stored document of `bank-a` has one key more | as IX3 | `bank-a: the stored consent cannot be read: stored-invalid`; N1; `bank-a: a new login is needed: finance:consent revoke --forget bank-a, then give bank-a` | 2 |
-| IX11 leftover | 06:05; an earlier run stored both answers for `acc-001` and ended before the import; the secret of `bank-a` is missing | `acc-001: skipped, bank-problem; leftover: transactions inserted 1 updated 0 events 0 left out 0, balance saved`; `acc-002: skipped, bank-problem`; N1 | `bank-a: the credentials cannot be used: missing`; N1 | 2 |
-| IX12 stop | 06:05; the signal comes during the refresh | `acc-001` as in IX1; the other three `skipped, stopped` | the first three SB1 calls; `stopped by a signal` | 2 |
+| IX11 leftover | 06:05; an earlier run stored both answers for `acc-001`, the transactions with `longer` 100, and ended before the import; the secret of `bank-a` is missing | `acc-001: skipped, bank-problem; leftover: transactions inserted 1 updated 0 events 0 left out 0, balance saved`; `acc-002: skipped, bank-problem`; N1 | `bank-a: the credentials cannot be used: missing`; N1 | 2 |
+| IX12 stop | 06:05; the signal comes during the refresh | `acc-001` as in IX1; the other three `skipped, stopped` | the first four SB1 calls; `stopped by a signal` | 2 |
 
 Entry file: a copy of the program as in E4 to E7, with only `bank-a` in the config, `adapters.sb1.request_timeout_ms` 2000, and a stored access that ends 30 days after the start of the test. The
 facts `api.token_url` and `api.base_url` name the server of the test.
@@ -955,8 +958,8 @@ No new option and no argument. These existing ones count here (types and default
 
 None holds up the code.
 
-- The login scope and the row limit are unknown [?] (facts `sb1.personal_client.api.login_scope` and `sb1.personal_client.api.row_limit`). Until both are known, an SB1 bank with an account gives exit code 2 at
-  every start, so its exit code cannot show a new problem; the lines still do. The user of the app can leave such a bank out of the config until then [U].
+- An account whose list is not shown to be whole gives exit code 2 at every fetch (`src/adapters/sb1/SPEC.md` § Open questions of cut lists) [U: accepted]. A quiet account can stay so for long, until T203
+  and the code task after it are built. The reason `not-shown` in its line tells this apart from another problem.
 - Whether automatic calls without the user are allowed [?] (fact `sb1.personal_client.api.request_limits`). To be settled before first use.
 - An account that stays `account-not-listed` or `client-error` may need a new link with `give` [?]. The command cannot tell that from a fault that passes, so it gives no line about it; the alert for an
   import that stops covers it [U].

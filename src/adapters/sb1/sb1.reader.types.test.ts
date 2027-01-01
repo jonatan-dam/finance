@@ -15,6 +15,7 @@ import type {
   Sb1Reader,
   Sb1ReaderOptions,
   Sb1ReadError,
+  Sb1RequestCount,
   Sb1Result,
   Sb1TransportError,
 } from "./index.js";
@@ -60,19 +61,21 @@ describe("SF12 types of fetching", () => {
       readonly accountId: string;
       readonly body: string;
     }>();
-    expectTypeOf<AccountFetch>().toEqualTypeOf<{
+    // In the stub `requests` is optional; that it is required is a test of sb1.cut-lists.types.test.ts.
+    expectTypeOf<Required<AccountFetch>>().toEqualTypeOf<{
       readonly transactions: Sb1Result<RawTransactions, Sb1ReadError>;
       readonly balance: Sb1Result<RawBalance, Sb1ReadError>;
+      readonly requests: Sb1RequestCount;
     }>();
   });
 
   it("the options and the reader", () => {
-    expectTypeOf<Sb1ReaderOptions>().toEqualTypeOf<{
+    // The stub still has `rowLimit`; that it goes is a test of sb1.cut-lists.types.test.ts.
+    expectTypeOf<Omit<Sb1ReaderOptions, "rowLimit">>().toEqualTypeOf<{
       readonly baseUrl: string;
       readonly accept: string;
       readonly accountsRequest: string;
       readonly transactionsRequest: string;
-      readonly rowLimit: number;
       readonly accountKeyStable: boolean;
       readonly maxRetries: number;
       readonly retryBackoffMs: number;
@@ -84,6 +87,7 @@ describe("SF12 types of fetching", () => {
         readonly accessToken: string;
         readonly link: AccountLink;
         readonly window: { readonly from: IsoDate; readonly to: IsoDate };
+        readonly othersMost?: number | null;
       }): Promise<AccountFetch>;
     }>();
     expectTypeOf<typeof sb1.createSb1Reader>().toEqualTypeOf<

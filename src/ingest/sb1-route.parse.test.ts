@@ -11,7 +11,6 @@ import {
   DEFAULT_PROFILE,
   expectSeen,
   item,
-  stored,
 } from "../../tests/helpers/sb1-parse.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -21,6 +20,7 @@ import {
   SB1,
   sb1Route,
   type Setup,
+  storedFor as stored,
 } from "../../tests/helpers/sb1-route.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { installGuards, okOf } from "../../tests/helpers/scenarios.js";
@@ -50,10 +50,10 @@ const READABLE = [
     reasons: ["errors"],
   },
   {
-    name: "rowLimit 1 and one item",
-    text: stored([item()], { rowLimit: "1" }),
+    name: "longer 1 and one item",
+    text: stored([item()], { longer: "1" }),
     leftOut: 0,
-    reasons: ["row-limit"],
+    reasons: ["not-shown"],
   },
   {
     name: "one item and one with the status X",
@@ -62,13 +62,19 @@ const READABLE = [
     reasons: ["skipped"],
   },
   {
-    name: "every reason at once, in the order of the adapter",
+    name: "errors and skipped items, in the order of the adapter",
     text: stored([UNREADABLE, item(), item({ amount: "null" })], {
-      rowLimit: "3",
+      longer: "3",
       more: { errors: '["E"]' },
     }),
     leftOut: 2,
-    reasons: ["errors", "row-limit", "skipped"],
+    reasons: ["errors", "skipped"],
+  },
+  {
+    name: "longer 3, three items and two of them skipped, in the order of the adapter",
+    text: stored([UNREADABLE, item(), item({ amount: "null" })], { longer: "3" }),
+    leftOut: 2,
+    reasons: ["not-shown", "skipped"],
   },
 ] as const;
 
@@ -194,10 +200,12 @@ describe("invariant: incomplete and leftOut follow the adapter for any text that
   const errors = fc.constantFrom(undefined, "[]", '["E"]');
 
   it("incomplete is there and not empty exactly when the adapter's is not empty; leftOut is the length of skipped", () => {
-    const seen = { complete: 0, errors: 0, "row-limit": 0, skipped: 0 };
+    const seen = { complete: 0, errors: 0, "not-shown": 0, skipped: 0 };
+    /** The same object, for a reason as any text. */
+    const counts: Record<string, number> = seen;
     fc.assert(
       fc.property(items, fc.integer({ min: 1, max: 7 }), errors, fc.boolean(), (list, n, e, p) => {
-        const text = stored(list, { rowLimit: String(n), more: { errors: e } });
+        const text = stored(list, { longer: String(n), more: { errors: e } });
         const rules = { pendingComplete: p };
         const { route } = sb1Route({ input: { parseRules: rules } });
         const value = okOf(route.parseTransactions(ACC, rawOf(text), REF));
@@ -208,7 +216,7 @@ describe("invariant: incomplete and leftOut follow the adapter for any text that
           ...(expected.incomplete.length === 0 ? {} : { incomplete: expected.incomplete }),
         });
         if (expected.incomplete.length === 0) seen.complete += 1;
-        for (const reason of expected.incomplete) seen[reason] += 1;
+        for (const reason of expected.incomplete) counts[reason] = (counts[reason] ?? 0) + 1;
       }),
     );
     expectSeen(seen);

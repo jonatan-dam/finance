@@ -90,12 +90,33 @@ export const objectText = (members: Members): string =>
 /** The JSON text of `ITEM`, with other, extra or missing members. */
 export const item = (over: Members = {}): string => objectText({ ...ITEM, ...over });
 
-/** A stored text (§ What is stored); `more` holds other members of `answer`, such as `errors`. */
+/** The parts of a stored text, each as a JSON text, so that a test can also write a wrong one. */
+export type StoredParts = {
+  readonly longer?: string;
+  readonly others?: string;
+  readonly as?: string;
+  readonly from?: string;
+  readonly to?: string;
+};
+
+/** A stored text (§ What is stored for a cut list) with any `answer`. */
+export const storedAnswer = (
+  answer: string,
+  {
+    longer = "100",
+    others = "null",
+    as = '"first"',
+    from = JSON.stringify(WINDOW.from),
+    to = JSON.stringify(WINDOW.to),
+  }: StoredParts = {},
+): string =>
+  `{"longer":${longer},"others":${others},"lists":[{"as":${as},"from":${from},"to":${to},"answer":${answer}}]}`;
+
+/** A stored text with these items; `more` holds other members of `answer`, such as `errors`. */
 export const stored = (
   items: readonly string[],
-  { rowLimit = "100", more = {} }: { readonly rowLimit?: string; readonly more?: Members } = {},
-): string =>
-  `{"rowLimit":${rowLimit},"answer":${objectText({ transactions: `[${items.join(",")}]`, ...more })}}`;
+  { more = {}, ...parts }: StoredParts & { readonly more?: Members } = {},
+): string => storedAnswer(objectText({ transactions: `[${items.join(",")}]`, ...more }), parts);
 
 /** `[[[…]]]`, nested this deep. */
 export const nested = (levels: number): string => "[".repeat(levels) + "]".repeat(levels);
