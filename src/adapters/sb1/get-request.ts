@@ -49,6 +49,12 @@ function mapFailure({ status, headers }: HttpResponse, attempts: number): Sb1Rea
   return { kind: "client-error", status, code: null };
 }
 
+export type GetOutcome = {
+  readonly result: Sb1Result<string, Sb1ReadError>;
+  /** The number of requests, every try included. */
+  readonly sent: number;
+};
+
 /**
  * Gives the body of a 2xx answer or the error. Only a transport failure and a 5xx are tried again, at most
  * `maxRetries` times, each time after `sleep(retryBackoffMs)`.
@@ -56,7 +62,7 @@ function mapFailure({ status, headers }: HttpResponse, attempts: number): Sb1Rea
 export async function getBody(
   ctx: GetContext,
   { op, url, accessToken }: GetRequest,
-): Promise<Sb1Result<string, Sb1ReadError>> {
+): Promise<GetOutcome> {
   const { accept, maxRetries, retryBackoffMs, requestTimeoutMs } = ctx.options;
   const request: HttpRequest = {
     method: "GET",
@@ -71,13 +77,15 @@ export async function getBody(
     const status = result.ok ? result.response.status : null;
     ctx.log?.({ op, method: "GET", status, attempt });
     if (result.ok && Math.floor(result.response.status / STATUS_CLASS) === SUCCESS_CLASS) {
-      return { ok: true, value: result.response.body };
+      return { result: { ok: true, value: result.response.body }, sent: attempt };
     }
     const error: Sb1ReadError = result.ok
       ? mapFailure(result.response, attempt)
       : { kind: "network", cause: result.failure, attempts: attempt };
     const isRetryable = error.kind === "network" || error.kind === "server-error";
-    if (!isRetryable || attempt > maxRetries) return { ok: false, error };
+    if (!isRetryable || attempt > maxRetries) {
+      return { result: { ok: false, error }, sent: attempt };
+    }
     await ctx.sleep(retryBackoffMs);
   }
 }

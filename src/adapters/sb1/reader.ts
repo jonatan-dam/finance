@@ -69,8 +69,8 @@ export function createSb1Reader(
   return {
     async listAccounts(accessToken) {
       if (!isToken(accessToken)) return { ok: false, error: { kind: "access-refused" } };
-      const answer = await getBody(ctx, { op: "accounts", url: accountsUrl, accessToken });
-      return answer.ok ? readAccountList(answer.value, accountKeyStable) : answer;
+      const { result } = await getBody(ctx, { op: "accounts", url: accountsUrl, accessToken });
+      return result.ok ? readAccountList(result.value, accountKeyStable) : result;
     },
 
     async fetchAccount({ accessToken, link, window }) {
@@ -84,7 +84,7 @@ export function createSb1Reader(
 
       const fetchTransactions = async (): Promise<Sb1Result<RawTransactions, Sb1ReadError>> => {
         const url = transactionsUrl(accountKey, from, to);
-        const answer = await getBody(ctx, { op: "transactions", url, accessToken });
+        const { result: answer } = await getBody(ctx, { op: "transactions", url, accessToken });
         if (!answer.ok) return answer;
         // Only whether it is JSON; the text is stored as received, whatever else is in it.
         if (!parseJson(answer.value).ok) return invalidResponse("json");
@@ -93,9 +93,10 @@ export function createSb1Reader(
       };
 
       const fetchBalance = async (): Promise<Sb1Result<RawBalance, Sb1ReadError>> => {
-        const answer = await getBody(ctx, { op: "balance", url: accountsUrl, accessToken });
-        if (!answer.ok) return answer;
-        const body = readBalance(answer.value, accountKey);
+        const request = { op: "balance", url: accountsUrl, accessToken } as const;
+        const { result } = await getBody(ctx, request);
+        if (!result.ok) return result;
+        const body = readBalance(result.value, accountKey);
         return body.ok ? { ok: true, value: { accountId, body: body.value } } : body;
       };
 
