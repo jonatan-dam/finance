@@ -528,8 +528,12 @@ this module pass. `src/config` checks `alerts.to` less strictly (it has no large
 
 - **Nothing is written before the event `secureConnect`.** Then `authorized` must be `true`, else the result is `tls` and still nothing is
   written. Node.js already refuses such a connection; this is a second check.
-- Bytes of the server that arrive before that event are kept and looked at only after the check, as the start of the greeting. They count for
-  `MAX_ANSWER_BYTES` as all others do.
+- **Early bytes.** Bytes of the server that arrive before that event are kept and looked at only after the check, as the start of the greeting.
+  However many pieces they came in, they are then read as one piece. So a complete greeting with more early bytes after it gives `protocol`
+  by §Conversation, also when those came in a later piece. They count for `MAX_ANSWER_BYTES` as all others do.
+- **Early bytes never decide the result before the check**, also not when they are more than `MAX_ANSWER_BYTES`. Until the check, the result is
+  what it would be without them: `tls` when the check fails, the reason of the last point of this list when the connection breaks, or `timeout`.
+  When the check passes and they are more than `MAX_ANSWER_BYTES`, the result is `protocol`, whatever they say, and nothing is written.
 - There is no other mode. A server that starts without encryption, also one that offers STARTTLS, cannot answer the TLS greeting, so the
   result is `tls` or, when it stays silent, `timeout`. The app never sends `STARTTLS` and never tries another port or host.
 - Because of `ca`, the certificate must come from a public authority that Node.js knows. A server with its own authority is refused.
@@ -566,7 +570,12 @@ bytes arrive: a line is looked at once its LF is there, and not before. These gi
 
 - a line of another form, a line that ends with LF alone, or lines with different codes;
 - more bytes in the same piece after a complete answer, except after the answer to step 7;
-- more than `MAX_ANSWER_BYTES` (65_536) bytes from the server in all, counted when a piece arrives and before it is read.
+- more than `MAX_ANSWER_BYTES` (65_536) bytes from the server in all, counted when a piece arrives and before it is read. For bytes that arrive
+  before the certificate check, §Connection says when this gives the result.
+
+These rules come before the code of the answer. So in steps 1 to 6 an answer with a code that is not accepted gives `protocol` when more bytes
+follow it in the same piece, and the reason of its step only when none do. After the answer to step 7 more bytes are ignored, and its code
+decides.
 
 #### When the answer is `sent`
 
@@ -762,6 +771,20 @@ stay as they are. No other approved test changes.
       holds a marker for any reason, and nothing is written to `console`, stdout or stderr. Outside the login of step 3 the password and its
       base64 are in nothing that is written to the server.
 
+Early, extra and too many bytes, specified in T195. The code of T163 follows these rules already, and T196 adds the tests, in a file of their
+own. "The check" is the event `secureConnect` with `authorized` true, and "early" is before that event.
+
+- [ ] EM13 Each case of N11 to N13 gives no result before the check and `protocol` after it, and nothing is written.
+- [ ] EM14 In N14 and N15 nothing is written before the check, the early pieces together count as the greeting, and the result is `sent`.
+- [ ] EM15 Each case of N16 to N18 gives no result before the check and the result shown after it, and nothing is written.
+- [ ] EM16 After the early bytes of N16, each of these gives `tls`: `secureConnect` with `authorized` false, and an `error`, an `end` and a `close`
+      between `connect` and `secureConnect`. When none of them comes, the result is `timeout` after 60_000 ms and not before. Nothing is written.
+- [ ] EM17 In each of the steps 1 to 6, and after each of the three commands of the login with `LOGIN`, an answer with a code that is not accepted
+      gives `protocol` when more bytes follow it in the same piece, and the reason of its step when none do. Both hold for an answer of one line
+      and for one of several lines, and nothing is written after it. Each case of N19 to N22 gives the result shown.
+- [ ] EM18 After every result of EM13 to EM17 `destroy` has been called and no timer is left, and the result has no field but `kind` and, for
+      `failed`, `reason`.
+
 ## Invariants
 
 - Alert text carries no balances, amounts or account details; it names the condition and where to look.
@@ -810,6 +833,8 @@ Sending by e-mail (property tests, with a server that follows a script):
 - Undoing the added dots in what was written gives back the lines of the message, in their order.
 - When the server answers each command only after it has arrived whole, the way in which its answers are cut into pieces changes neither the
   result nor what is written.
+- Whatever bytes arrive before `secureConnect`, and in whatever pieces, there is no result because of them and nothing is written before that
+  event. The way in which they are cut into pieces changes neither the result nor what is written.
 
 ## Synthetic examples
 
@@ -1080,6 +1105,25 @@ The balance of at least one account could not be checked. To see which: pnpm fin
 | N9 | the answers before the one to the message hold 65_536 bytes less the 11 of `250 taken`; then one byte more | `sent`; `protocol` |
 | N10 | the answer to `EHLO` is `250-mail.example.com`, `250-AUTH XOAUTH2`, `250 AUTH PLAIN` | `sent` |
 
+**Early, extra and too many bytes.** In N11 to N18 all the bytes shown arrive between `connect` and `secureConnect`, and the check then passes.
+In N14 and N15 the rest is as in C1. In N19 to N22 the conversation is C1 up to the piece that is shown, which arrives whole. Each line ends
+with CRLF unless stated.
+
+| # | The server sends | Result |
+|---|---|---|
+| N11 | `220 mail.example.com ready`, then in a second piece `250 AUTH PLAIN` | `protocol` |
+| N12 | `220 mail.example.com ready`, then in a second piece `2` without a line end | `protocol` |
+| N13 | `554 no`, then in a second piece `221 bye` | `protocol` |
+| N14 | the greeting `220 mail.example.com ready` in three pieces: `22`, `0 mail.example.com ready` + CR, LF | `sent` |
+| N15 | the greeting `220-mail.example.com`, `220 ready` in three pieces: `220-mail.exam`, `ple.com` + CRLF + `220 `, `ready` + CRLF | `sent` |
+| N16 | 65_537 bytes that start with `220 mail.example.com ready` + CRLF; in one piece, and in several | `protocol` |
+| N17 | a refusing greeting of one line, `554 ` and then only `x`, 65_537 bytes with its CRLF; in one piece, and in several | `protocol` |
+| N18 | the same with 65_536 bytes | `server-refused` |
+| N19 | greeting `554 no` and `221 bye` in one piece; `554 no` alone | `protocol`; `server-refused` |
+| N20 | `EHLO`: `502-unknown`, `502 no` and `221 bye` in one piece; the first two lines alone | `protocol`; `server-refused` |
+| N21 | login: `535 not accepted` and `2` without a line end in one piece; `535 not accepted` alone | `protocol`; `login-refused` |
+| N22 | the message: `451 later` and `221 bye` in one piece | `message-refused` |
+
 ## Config options
 
 Options are documented generically; owner values live in the private instance config. All of these are in `src/config`: T162 adds
@@ -1144,6 +1188,7 @@ Later work, in the order in which it must be built:
 - T161: Alerts: send a message by e-mail (spec), §Sending by e-mail.
 - T162: Config: the settings of the mail server and the reference to its secret, `alerts.mail_server`, by §Config options.
 - T163: Alerts: send a message by e-mail (EM1 to EM12).
+- T196: Alerts, tests only: early, extra and too many bytes from the mail server (EM13 to EM18, specified in T195). It needs only T163.
 - T191: Alert command (spec), by §What runs the alerts, with the additions of the later sections, each under "What the alert command
   does with it" (`src/alert-command/SPEC.md`).
 - T192: Alert command: the function that runs the alerts. It is the second user of `readBankConsent` and gets a line in the list

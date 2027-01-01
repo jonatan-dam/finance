@@ -27,10 +27,25 @@ Not in this task:
 - Any other rule of § Sending by e-mail, such as the limits, the TLS options, the conversation or the message.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+The examples N11 to N22 are in `src/alerts/SPEC.md` § Synthetic examples, Sending by e-mail. "The check" is the event `secureConnect` with `authorized` true, and "early" is before that event. T196 writes the tests.
+
+- [ ] EM13 Each case of N11 to N13 gives no result before the check and `protocol` after it, and nothing is written.
+- [ ] EM14 In N14 and N15 nothing is written before the check, the early pieces together count as the greeting, and the result is `sent`.
+- [ ] EM15 Each case of N16 to N18 gives no result before the check and the result shown after it, and nothing is written.
+- [ ] EM16 After the early bytes of N16, each of these gives `tls`: `secureConnect` with `authorized` false, and an `error`, an `end` and a `close`
+      between `connect` and `secureConnect`. When none of them comes, the result is `timeout` after 60_000 ms and not before. Nothing is written.
+- [ ] EM17 In each of the steps 1 to 6, and after each of the three commands of the login with `LOGIN`, an answer with a code that is not accepted
+      gives `protocol` when more bytes follow it in the same piece, and the reason of its step when none do. Both hold for an answer of one line
+      and for one of several lines, and nothing is written after it. Each case of N19 to N22 gives the result shown.
+- [ ] EM18 After every result of EM13 to EM17 `destroy` has been called and no timer is left, and the result has no field but `kind` and, for
+      `failed`, `reason`.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** the three rules are in § Connection and § Conversation of `src/alerts/SPEC.md`, with EM13 to EM18, one property, the examples N11 to N22 and a line for T196 in § Out of scope (commit "T195: hand-off spec").
+- **Next step:** the spec gate. After the merge, T196 writes the tests for EM13 to EM18.
+- **Failing checks:** none known; this phase changed only text and ran no tests.
+- **Files changed:** `src/alerts/SPEC.md`, `docs/tasks/T195-alert-mail-answers-spec.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The SPEC follows the code and not the other way round. In all three cases nothing is sent, nothing is written before the check, and no byte of an unchecked server decides the result, so the code is at least as strict. [U]
@@ -38,3 +53,7 @@ Not started.
 - The code was read in `src/alerts/mail-send.ts` and `src/alerts/mail-answers.ts`. [V] (read on 2027-01-01)
 - The spec phase adds the tests-only task T196 to § Out of scope, and removes nothing there. [U]
 - No new fact, setting, dependency or ADR. ADR 0025 stays as it is. [U]
+- More than `MAX_ANSWER_BYTES` early bytes give `protocol` after the check whatever they say, also when they start with a complete greeting that refuses. The code counts before it reads. [V] (read in `src/alerts/mail-send.ts` on 2027-01-01)
+- The results of N11 to N22 come from reading the code, not from a run. T196 shows whether they hold. [L]
+- The public API and the config do not change, so the SPEC gets no new text there. There are no new open questions. [U]
+- Six criteria, so the task is not split. [U]
