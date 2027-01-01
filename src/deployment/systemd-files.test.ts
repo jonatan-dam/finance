@@ -1,10 +1,11 @@
-// T125 deployment: the systemd files (src/deployment/SPEC.md § Services and timers, § Acceptance criteria, DP1 to DP12).
+// T125, T198 deployment: the systemd files (src/deployment/SPEC.md § Services and timers, § Acceptance criteria, DP1 to DP12).
 // The files are read as text; no systemd is needed and nothing is started. The expected directives are written here,
 // copied from § Synthetic examples, and are not read from the SPEC.
 import { readdirSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
+  ALERT,
   BACKUP,
   BACKUP_TIMER,
   CHECK,
@@ -71,7 +72,7 @@ const COMMON = [
   "SystemCallArchitectures=native",
 ];
 
-/** E1 to E7: the directives of each section. */
+/** E1 to E8: the directives of each section. */
 const EXPECTED: Readonly<Record<FileName, Readonly<Record<string, readonly string[]>>>> = {
   [TIMER]: {
     Unit: [],
@@ -80,7 +81,7 @@ const EXPECTED: Readonly<Record<FileName, Readonly<Record<string, readonly strin
   },
   [TARGET]: {
     Unit: [
-      "Wants=finance-import.service finance-push.service finance-check.service",
+      "Wants=finance-import.service finance-push.service finance-check.service finance-alert.service",
       "StopWhenUnneeded=yes",
     ],
   },
@@ -126,6 +127,19 @@ const EXPECTED: Readonly<Record<FileName, Readonly<Record<string, readonly strin
       "RestrictAddressFamilies=AF_UNIX",
     ],
   },
+  [ALERT]: {
+    Unit: [
+      "Wants=network-online.target",
+      "After=network-online.target finance-import.service finance-push.service finance-check.service",
+      "RequiresMountsFor=__STORE_DIR__",
+    ],
+    Service: [
+      ...COMMON,
+      "ExecStart=__NODE__ --disable-sigusr1 __REPOSITORY__/src/alert-command/main.ts",
+      "ReadWritePaths=-__STORE_DIR__",
+      "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK",
+    ],
+  },
   [BACKUP_TIMER]: {
     Unit: [],
     Timer: ["OnCalendar=*-*-* 03:35:00", "Persistent=true", "Unit=finance-backup.service"],
@@ -133,7 +147,7 @@ const EXPECTED: Readonly<Record<FileName, Readonly<Record<string, readonly strin
   },
   [BACKUP]: {
     Unit: [
-      "After=finance-import.service finance-push.service finance-check.service",
+      "After=finance-import.service finance-push.service finance-check.service finance-alert.service",
       "RequiresMountsFor=__STORE_DIR__ __BACKUP_DIR__",
     ],
     Service: [
@@ -161,7 +175,7 @@ function sectionsOf(file: FileName): Record<string, string[]> {
 }
 
 describe("DP1 files and form", () => {
-  it("the directory holds exactly the seven files", () => {
+  it("the directory holds exactly the eight files", () => {
     expect(namesInDirectory()).toEqual([...FILES].sort());
   });
 
@@ -190,6 +204,7 @@ const PROGRAMS = [
   { file: IMPORT, entry: "src/import-command/main.ts", script: "finance:import" },
   { file: PUSH, entry: "src/push-command/main.ts", script: "finance:push" },
   { file: CHECK, entry: "src/check-command/main.ts", script: "finance:check" },
+  { file: ALERT, entry: "src/alert-command/main.ts", script: "finance:alert" },
   { file: BACKUP, entry: "src/backup-command/main.ts", script: "finance:backup" },
 ] as const;
 
@@ -249,15 +264,16 @@ function unitsInCircle(pairs: readonly Pair[]): string[] {
 }
 
 describe("DP3 order", () => {
-  it("finance.target asks for exactly the import, the push and the check", () => {
-    expect(wordsOf(TARGET, "Wants").sort()).toEqual([CHECK, IMPORT, PUSH]);
+  it("finance.target asks for exactly the import, the push, the check and the alert command", () => {
+    expect(wordsOf(TARGET, "Wants").sort()).toEqual([ALERT, CHECK, IMPORT, PUSH]);
   });
 
   it.each([
     { file: IMPORT, after: [] },
     { file: PUSH, after: [IMPORT] },
     { file: CHECK, after: [IMPORT, PUSH] },
-    { file: BACKUP, after: [CHECK, IMPORT, PUSH] },
+    { file: ALERT, after: [CHECK, IMPORT, PUSH] },
+    { file: BACKUP, after: [ALERT, CHECK, IMPORT, PUSH] },
   ] as const)("$file: is After= the finance units $after and no other", ({ file, after }) => {
     expect(wordsOf(file, "After").filter(isFinanceUnit).sort()).toEqual(after);
   });
@@ -420,20 +436,39 @@ function configNumber(path: string): number {
   return value;
 }
 
+/** The waits between the tries to save a new token (src/import-command/SPEC.md § Stop signal on the SB1 route). */
+const TOKEN_SAVE_WAITS_MS = 4000;
+
+/** The longest time of one request: every try ends at its time limit, with a wait between two tries. */
+function longestRequestMs(adapter: "enable_banking" | "sb1"): number {
+  const retries = configNumber(`adapters.${adapter}.max_retries`);
+  const timeout = configNumber(`adapters.${adapter}.request_timeout_ms`);
+  const backoff = configNumber(`adapters.${adapter}.retry_backoff_ms`);
+  return (retries + 1) * timeout + retries * backoff;
+}
+
 describe("DP9 time to stop", () => {
   it.each(SERVICES)("%s: has no time limit for a run", (file) => {
     expect(valuesOf(file, "TimeoutStartSec")).toEqual(["infinity"]);
   });
 
-  it("the import gets more time to stop than its longest fetch with the example config", () => {
-    const bank = (name: string) => configNumber(`adapters.enable_banking.${name}`);
-    const retries = bank("max_retries");
-    const perPage = (retries + 1) * bank("request_timeout_ms") + retries * bank("retry_backoff_ms");
-    expect(stopMs(IMPORT)).toBeGreaterThan((bank("max_pages") + 1) * perPage);
+  it("the import gets more time to stop than its longest fetch at an aggregator bank with the example config", () => {
+    const pages = configNumber("adapters.enable_banking.max_pages");
+    expect(stopMs(IMPORT)).toBeGreaterThan((pages + 1) * longestRequestMs("enable_banking"));
+  });
+
+  it("the import gets more time to stop than its longest time on the SB1 route with the example config", () => {
+    const save = configNumber("adapters.sb1.request_timeout_ms") + TOKEN_SAVE_WAITS_MS;
+    expect(stopMs(IMPORT)).toBeGreaterThan(2 * save + 3 * longestRequestMs("sb1"));
   });
 
   it("the push gets more time to stop than one step with the example config", () => {
     expect(stopMs(PUSH)).toBeGreaterThan(configNumber("actual.step_timeout_ms"));
+  });
+
+  it("only the import and the push have a TimeoutStopSec=", () => {
+    const withTime = FILES.filter((file) => valuesOf(file, "TimeoutStopSec").length > 0);
+    expect(withTime).toEqual([IMPORT, PUSH]);
   });
 
   it("only the push has a KillMode=, which is mixed, and no service changes the signals", () => {
@@ -458,6 +493,7 @@ describe("DP10 files that a command may write", () => {
     { file: IMPORT, path: "-__STORE_DIR__" },
     { file: PUSH, path: "-__STORE_DIR__" },
     { file: CHECK, path: "-__STORE_DIR__" },
+    { file: ALERT, path: "-__STORE_DIR__" },
     { file: BACKUP, path: "-__BACKUP_DIR__" },
   ] as const)("$file: may write exactly $path", ({ file, path }) => {
     expect(valuesOf(file, "ReadWritePaths")).toEqual([path]);
@@ -496,7 +532,7 @@ describe("DP11 network", () => {
     expect(unitOf(file).directives.filter((d) => d.value.includes(NETWORK))).toEqual([]);
   });
 
-  it.each([IMPORT, PUSH] as const)("%s: has the network and waits for it", (file) => {
+  it.each([IMPORT, PUSH, ALERT] as const)("%s: has the network and waits for it", (file) => {
     expect(valuesOf(file, "PrivateNetwork")).toEqual([]);
     expect(valuesOf(file, "RestrictAddressFamilies")).toEqual([
       "AF_UNIX AF_INET AF_INET6 AF_NETLINK",

@@ -65,12 +65,16 @@ How the tests read the files, and which approved tests and helpers change, is in
       `__` is left, and every `ExecStart=` has exactly three words, of which the first and the third start with `/`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** the criteria DP1 to DP12 of T197 are copied here. `src/deployment/SPEC.md` has a note on the two tests of DP9 in § Approved tests that change, and names T198 as
-  the task that adds the eighth file. The table for the check by hand is below. Commit "T198: hand-off spec".
-- **Next step:** the spec gate. Then the tests phase changes the helper and the two test files as § Approved tests that change says.
-- **Failing checks:** none known; only Markdown changed, and no check was run besides the commit hooks.
-- **Files changed:** `src/deployment/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** the tests and the helper are changed as § Approved tests that change of the SPEC says, and no other approved test. Commit "T198: hand-off tests".
+  - `src/deployment/systemd-files.test.ts`: DP1 to DP12 for the eight files. New: the rows of the alert command (DP1, DP2, DP3, DP10, DP11), the time of the SB1 route
+    and "only the import and the push have a TimeoutStopSec=" (both DP9).
+  - `src/deployment/systemd-files.properties.test.ts`: the three invariants, with the alert command as the last of four services (also DP3, DP6 and DP12).
+  - `tests/helpers/deployment.ts`: the constant `ALERT`, and `SERVICES` with it; no test of its own.
+- Proof: 162 tests in 2 files pass with the throwaway implementation. Shown to fail: 44 on the stubs, 10 on 17 deliberate faults, 0 by the type check only. Not checked (names that existed before): 108. Slow (over 1 s): none.
+- **Next step:** the tests gate. Then the plan and the implementation: the new service file, and the changes to the existing files named at the end of § Approved tests that change.
+- **Failing checks:** `pnpm test -- src/deployment` fails until `finance-alert.service` exists, as intended. `pnpm typecheck` and `pnpm fixtures:check` pass.
+- **Files changed:** `src/deployment/systemd-files.test.ts`, `src/deployment/systemd-files.properties.test.ts`, `tests/helpers/deployment.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase copies the criteria of T197 and adds only what is missing for a test. [U]
@@ -86,6 +90,7 @@ Decided in the spec phase, without an interview:
 - The SPEC now also says that the new test of the SB1 route in DP9 passes before the service file exists, and that with the example values no time fails it alone. For the
   proof of the tests, a `TimeoutStopSec=` of the import of 2 minutes (120 s) makes it fail, together with the one of the aggregator. [V] (124 s and 1632 s, calculated
   from `config/example.json` on 2027-01-01)
+- Tests phase: the title of the DP9 test for the aggregator now names it, as the SPEC allows; what it asks is the same. [U]
 - No limit, time or order differs from T197: the alert command writes only the directory of the store, and has the network for the mail server. [U]
 - Twelve criteria, as before, and one new file, so the task is not split. No new fact, config option or ADR. [U]
 
