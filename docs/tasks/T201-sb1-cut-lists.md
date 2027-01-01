@@ -42,12 +42,13 @@ Not in this task:
 - [ ] CL10 **Invariants.** Property tests check all invariants below. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done. Ready for the spec gate.
+- **Phase and state:** spec, done. Ready for the spec gate, round 2.
+- **Repair after round 1 (S8):** "Decisions and assumptions" now names every approved criterion that was changed or loosened, each with its reason. No SPEC changed in this session ("T201: hand-off spec, reasons for loosened criteria").
 - **Done:** every row of the table "Approved text that changes" is carried out, except the runbook in the last row (T202). The first session ("T201: hand-off spec") changed the SPECs of `src/adapters/sb1`, `src/consent-command` and
-  `src/reconcile`. This one ("T201: hand-off spec, second part") changed those of `src/import-command` and `src/ingest`, copied CL1 to CL10 above, and corrected `docs/STATUS.md`. A search of all SPECs and `CLAUDE.md` files finds the
+  `src/reconcile`. The second ("T201: hand-off spec, second part") changed those of `src/import-command` and `src/ingest`, copied CL1 to CL10 above, and corrected `docs/STATUS.md`. A search of all SPECs and `CLAUDE.md` files finds the
   row limit only where it is meant: as a fact that is not read, as a parameter that is refused, as the old form, and in PX4.
 - **Next step:** the spec gate. Then the tests phase changes the tests, helpers and fixtures in the table "Approved tests that change" and writes those for CL1 to CL10.
-- **Failing checks:** `pnpm check` stops at `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync` fail, which `docs/STATUS.md` lists as failing in the AI sandbox only; the other 19968 pass. Types, lint and format pass. The steps
+- **Failing checks:** in this session only this file changed, and `pnpm check:fast`, `public:check` and `secrets:scan` pass. The full run is that of the second session: `pnpm check` stops at `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync` fail, which `docs/STATUS.md` lists as failing in the AI sandbox only; the other 19968 pass. Types, lint and format pass. The steps
   after it were run one by one and pass: `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan`, `public:check`.
 - **Files changed:** `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `src/consent-command/SPEC.md`, `src/reconcile/SPEC.md`, `src/import-command/SPEC.md`, `src/ingest/SPEC.md`, `docs/STATUS.md`, this file.
 
@@ -56,6 +57,33 @@ Not in this task:
 - Gap closed: no longer period is asked for when `from` is before `0001-01-01`, because the day 366 days earlier could not be written as `YYYY-MM-DD`. The list then stays `not-shown`. [U]
 - `longer` and `others` are safe integers, as the row limit was in the old form. [U]
 - The criteria are CL1 to CL10 of the section. The spec phase writes no new rule, unless the section has a gap. [U]
+- **Approved criteria that were changed or loosened, each with its reason.** Except for the gaps in CL1 and CL3, each follows from the table "Approved text that changes" of § Cut lists. What makes up for
+  all of them: a list that was not shown to be whole is `not-shown`, never complete (CL7). [U]
+  - SF1 with G1, loosened: `rowLimit` 0 and 1.5 give no `RangeError` any more. Reason: the option is gone, so there is no value to refuse. A `transactionsRequest` with `&rowLimit=9` is still refused.
+  - SF2 with G2, loosened: "exactly the two requests" holds only for an empty list, and they have no `&rowLimit=`. Reason: a list with items is shown to be whole by one request for a longer period, and no value of
+    `rowLimit` is known to work. CL2 and CL3 say exactly when the third request is sent and when not.
+  - SF6 with G6, loosened: the case of a body with `rowLimit` items or more is gone, and the stored text has another form. Reason: without the option no number of items is a special case. The body is still
+    stored unchanged for any number of items (CL5), and CL7 judges the list.
+  - SF10 and the last invariant of fetching, loosened: with `maxRetries` 0 up to 2 requests for transactions are sent, not 1. Reason: the extra request takes the place of an unused retry, and with 0 there is
+    none, so no list with items could ever be shown to be whole without it. It is sent once and never again. With `maxRetries` of at least 1, and for the balance and `listAccounts`, the limit is as before.
+  - SF11, changed but not loosened: the extra request has a log entry of its own, with `op` "transactions" and `attempt` 1. Reason: there is one entry per request, and its four keys and the secrecy stay (CL9).
+  - SF12 and SP11, and LT12 read with them, loosened: `index.ts` exports one more type, `Sb1RequestCount`. Reason: it is the type of the new member `requests` of `AccountFetch`, which a caller has to be able to
+    name. It holds numbers and an error only, and CL9 allows no other new name.
+  - CL1, changed but not loosened: it now says how the `RangeError` comes, also with an empty token. Reason: the first gap above.
+  - CL3, one more case without the extra request: a `from` before `0001-01-01`. Reason: the second gap above. The list stays incomplete then.
+  - SP1 with P1, changed: the old form and a wrong `longer` give "shape", in place of a wrong `rowLimit`. Reason: the stored text has another form. CL6 refuses every other form, so this is not weaker.
+  - SP7 with P7, the first invariant of parsing, and SX9 with RX3, changed: `not-shown` in place of `row-limit`, and the case with all three reasons is two cases with two reasons each. Reason: an answer with errors is not judged for a cut, because A2
+    says nothing about it. It stays incomplete with `errors`.
+  - SL14 with Q1, Q5 and Q6, loosened: four needed facts in place of five, so a row limit that is unknown, missing or of a wrong form is no error any more, and Q1 has no `rowLimit`. Reason: the fact was needed only
+    to notice a cut list, and that is now done without it. The other four give the same errors as before.
+  - SL11 with W14, changed: its example uses `api.base_url`. Reason: an unknown row limit stops no login any more, and the check of a needed fact stays with a fact that is still needed.
+  - IB4 with IX3 and IX4, loosened: an unknown row limit is no problem of the bank any more, so IX4 is a usual import with exit code 0, and the reader needs four facts. Reason: the same as for SL14. IX3 still shows
+    the line and exit code 2 for an unknown fact, and a list that may be cut gives `not-shown` and exit code 2.
+  - IB3, its text unchanged but one result changed: with `max_retries` 1 and a 503 for the first list, the account is `not-shown` and the exit code 2. Reason: the retry has used the only request that was left (C7). This is the
+    safe side: it is never called complete without being shown.
+  - IB3, IB7, IB8 and IB10 with IX1, IX5, IX6, IX11 and IX12, changed but not loosened: one more call line for an account with items, none when its answer has errors (IX6), and the stored text of IX11 in the new form. Reason: the
+    extra request and the new form. The results and exit codes stay.
+  - The longest time after a stop signal and the quota table, no criteria, loosened for `max_retries` 0 only: one `request_timeout_ms` more, and 2 × *n* or 3 × *n* requests for transactions. Reason: that of SF10.
 - The SPEC says that the runbook is in the `paths` of this task. Only a chore can have paths, so the runbook is T202, and the spec phase corrects that line. [V] (rules for new task files, read on 2027-01-01)
 - The section names tests of T189 as tests that stay. When one of them fails, this task stops and reports it, as the section says. [V] (read there on 2027-01-01)
 - `src/import-command/SPEC.md` has a new open question in place of the one about the two facts: an account that stays `not-shown` gives exit code 2 at every fetch. That follows from the approved rules, so it is accepted and no new rule. [U]
