@@ -46,7 +46,7 @@ command, `src/config/SPEC.md` and `src/secret-refs/SPEC.md`. Documentation only:
       example of one. `pnpm public:check` passes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; ready for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 6 steps of the plan, in one commit: `T126: install guide for Linux with systemd`.
 - **Next step:** review and merge gate.
 - **Failing checks:** `pnpm check` stops in `pnpm test`: 9 tests in two files of `src/actual-sync` (B11 and B14, known to fail only in the AI sandbox).
