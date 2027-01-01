@@ -85,7 +85,10 @@ issues at some paths means these and no others, all `invalid-schema`.
       with one invalid field, integers inside, at and outside both limits of `port`, and strings near the edge of each rule.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T162-plan.md` is ready for the plan gate.
+- **Phase and state:** implement phase done; all 4 steps of `docs/tasks/T162-plan.md` are built, without deviations.
+- **Done in the implement phase:** commits "T162: schema of the mail server object", "T162: the mail password is a secret of its own" and
+  "T162: mail server in the example config". All 2554 tests in `src/config` pass. MS1: since the tests phase, only the three files below
+  changed in `src`, `tests`, `fixtures` and `config`.
 - **Done in the plan phase:** the plan, with 4 steps and no open questions (commit "T162: hand-off plan").
 - **Done in the tests phase:** the type `MailServerConfig` and the optional field `alerts.mail_server` as interface stubs, and three new test files (commit
   "T162: hand-off tests"):
@@ -97,12 +100,12 @@ issues at some paths means these and no others, all `invalid-schema`.
   - MS1 has no test of its own: no approved test, helper or fixture changed, and the proof runs all other tests too.
   - Proof: 228 tests in 3 files pass with the throwaway implementation. Shown to fail: 214 on the stubs, 14 on 29 deliberate faults, 0 by the
     type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm test`: 214 of the new tests fail until the rules are built, two of them until `config/example.json` has the object
-  (MS2). Also B11 and B14 (9 tests), which fail inside the AI sandbox only. The type check passes. Lint and the other checks were not run in
-  the plan phase, because no code changed.
-- **Files changed:** in the plan phase `docs/tasks/T162-plan.md`, `docs/STATUS.md` and this file; before it `src/config/types.ts`,
-  `src/config/index.ts` and the three test files above.
+- **Next step:** the code review and the security pass, then the merge gate.
+- **Failing checks:** `pnpm test`: B11 and B14 (9 tests in `src/actual-sync`), which fail inside the AI sandbox only; the other 19355 tests pass.
+  So `pnpm check` as one command stops there in the sandbox. Each of its parts was run by itself instead (`pnpm test` in three shards), and all
+  the others pass: types, lint, format, tools tests, golden, fixtures, secrets and public check.
+- **Files changed:** in the implement phase `src/config/schema.ts`, `src/config/rules.ts`, `config/example.json`, `docs/STATUS.md` and this
+  file; before it `docs/tasks/T162-plan.md`, `src/config/types.ts`, `src/config/index.ts` and the three test files above.
 
 ## Decisions and assumptions (with labels)
 - The names, types, rules and defaults come from `src/alerts/SPEC.md` § Config options (T161) and are not chosen again here. If that section leaves one open, the spec phase picks
