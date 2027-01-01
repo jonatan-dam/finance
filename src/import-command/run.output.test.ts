@@ -1,5 +1,5 @@
 // T080 import command: the lines and the exit code of whole commands (src/import-command/SPEC.md § Output, § Exit codes,
-// § Accounts without a route; criteria IC9 and IC10). `command` checks the form of every line, the markers and the one
+// § Accounts that are not in the run; criteria IC9 and IC10). `command` checks the form of every line, the markers and the one
 // line per account. `busy` cannot be brought about through ImportCommandIo: output.test.ts covers it.
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -83,7 +83,7 @@ describe("IC9 the order of the lines", () => {
     ]);
   });
 
-  it("then come the accounts without a route, in config order of the accounts and not of the banks", async () => {
+  it("then come the accounts of the banks that were left out, in config order of the accounts and not of the banks", async () => {
     const w = await world({
       config: [
         withBankC("after"),
@@ -108,13 +108,17 @@ describe("IC9 the order of the lines", () => {
     const ran = await command(w, at("06:05"));
     expect(ran.code).toBe(2);
     expect(ran.out).toEqual([
+      // bank-a has no settings, which is no problem of step 1: it is in the run.
+      skipped("acc-001", "bank-problem"),
+      skipped("acc-002", "bank-problem"),
       done("acc-005"),
       skipped("acc-003", "bank-problem"),
-      skipped("acc-001", "no-route"),
       skipped("acc-004", "bank-problem"),
-      skipped("acc-002", "no-route"),
     ]);
-    expect(withoutCalls(ran.err)).toEqual(["bank-b: unknown-field"]);
+    expect(withoutCalls(ran.err)).toEqual([
+      "bank-a: adapters.sb1 is not set",
+      "bank-b: unknown-field",
+    ]);
   });
 });
 
@@ -219,7 +223,7 @@ describe("IC10 the exit code of whole commands", () => {
     putCredentialsC(w);
     await saveConsent(w.setup, "bank-c", consentDoc(CONSENTS["bank-c"]));
     const ran = await command(w, now);
-    expect(ran.out[2]).toBe(done("acc-005"));
+    expect(ran.out.at(-1)).toBe(done("acc-005"));
     return ran;
   }
   const both = (reason: string) => [skipped("acc-003", reason), skipped("acc-004", reason)];
@@ -285,7 +289,7 @@ describe("IC10 the exit code of whole commands", () => {
     }
   });
 
-  it("2: not-linked, no-consent and no-route, each beside a complete import", async () => {
+  it("2: not-linked, no-consent and bank-problem of an SB1 bank without settings, each beside a complete import", async () => {
     const consent = CONSENTS["bank-b"];
     const notLinked = await world({ consents: [] });
     const onlyFirst = { ...consent, links: consent.links.slice(0, 1) };
@@ -299,7 +303,7 @@ describe("IC10 the exit code of whole commands", () => {
     expect(second.code).toBe(2);
 
     const third = await besideAnImport(await world(), at("06:05"), withBankA);
-    expect(third.out).toEqual([...N1, done("acc-005"), skipped("acc-001", "no-route")]);
+    expect(third.out).toEqual([skipped("acc-001", "bank-problem"), ...N1, done("acc-005")]);
     expect(third.code).toBe(2);
   });
 

@@ -101,7 +101,8 @@ describe("W1 src/planner-web imports only core, config and planner, plus node:ht
   /** What these files may import besides the rule for every file (W1 as amended by T032). */
   const ENTRY_BUILTINS = ["node:module", "node:url", "node:path", "node:os"];
   const MORE_IMPORTS: Readonly<Record<string, readonly string[]>> = {
-    "src/planner-web/run.ts": ["facts", "tax", "store", "secret-refs"].map(
+    // planner-baseline: amended by T174 (SPEC § Baseline from stored data).
+    "src/planner-web/run.ts": ["facts", "tax", "store", "secret-refs", "planner-baseline"].map(
       (module) => `src/${module}/index.js`,
     ),
     "src/planner-web/demo.ts": ["node:fs", "node:path"],
@@ -243,8 +244,10 @@ describe("W1 src/planner-web has no rate, limit or tax literal and no floating-p
     for (const { file, text } of moduleSources("planner-web")) {
       const code = stripComments(text);
       expect(code, file).not.toMatch(
-        /\bparseFloat\b|\.toFixed\b|\.toPrecision\b|\btoLocaleString\b|\bIntl\b/,
+        /\bparseFloat\b|\.toFixed\b|\.toPrecision\b|\btoLocaleString\b/,
       );
+      // Amended by T174: the current day is worked out with Intl in day.ts, and nowhere else.
+      if (file !== "src/planner-web/day.ts") expect(code, file).not.toMatch(/\bIntl\b/);
       if (!isClientFile(file) && file !== CLIENT_FILES_TS)
         onServer.push(...[...code.matchAll(/\bMath\.round\b/g)].map(() => file));
     }

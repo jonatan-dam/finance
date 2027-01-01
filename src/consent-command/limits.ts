@@ -27,6 +27,10 @@ export const REFRESH_CLAIM_MS = 660_000;
 export const MAX_GRANT_CHANGES = 5;
 export const GRANT_CHANGE_WAIT_MS = 1_000;
 
+/** Added to the lifetime of a login in the note before its exchange, so that the note is never too early. */
+export const NOTE_EXTRA_DAYS = 1;
+export const MS_PER_DAY = 86_400_000;
+
 /** SQLite busy timeout of the store, in milliseconds; the same as the push command. */
 export const STORE_BUSY_TIMEOUT_MS = 1_000;
 

@@ -24,7 +24,6 @@ import {
   PAUSE,
   type Ran,
   rows,
-  skipped,
   syncOf,
   withBankA,
   type World,
@@ -290,20 +289,16 @@ describe("IC3 nothing to import", () => {
     return ran;
   }
 
-  it("accounts only at a bank on another route: no-route for each, and 2", async () => {
+  it("accounts only at an SB1 bank: the command goes on, so without a facts file it is refused", async () => {
     const ran = await bare(withBankA, withoutRoute, ONE_ACCOUNT_MORE);
-    expect(ran).toMatchObject({
-      code: 2,
-      out: [skipped("acc-001", "no-route"), skipped("acc-002", "no-route")],
-      err: [],
-    });
+    expect(ran).toMatchObject({ code: 1, out: [], err: ["facts: cannot be read"] });
   });
 
-  it("the same when a bank on the route is configured without an account", async () => {
+  it("the same when an aggregator bank is configured without an account", async () => {
     const ran = await bare(withBankA, (doc) => {
       doc.accounts = (doc.accounts as JsonObject[]).filter((a) => a.bank === "bank-a");
     });
-    expect(ran).toMatchObject({ code: 2, out: [skipped("acc-001", "no-route")], err: [] });
+    expect(ran).toMatchObject({ code: 1, out: [], err: ["facts: cannot be read"] });
   });
 
   it("no account at all: one line that says so, and 0", async () => {

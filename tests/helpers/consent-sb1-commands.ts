@@ -1,6 +1,7 @@
 // Helpers for the tests of `status`, `status --check`, `revoke` and `revoke --forget` for an SB1 bank (T156;
 // src/consent-command/SPEC.md § The commands for an SB1 bank, § Details of status and revoke, § Synthetic examples of
-// this section, "Commands without a login"). Test code only; nothing here is the implementation. It puts the setup of
+// this section, "Commands without a login"), and the answers of the fake bank that `give` needs too (T178; the runs of
+// `give` are in consent-sb1-give.ts). Test code only; nothing here is the implementation. It puts the setup of
 // those examples on the "world" of consent-give.ts: the fake bank answers `POST /token` there. Every value is synthetic.
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -11,6 +12,7 @@ import {
   BANK,
   give,
   type GiveOptions,
+  OPEN_THIS,
   putSecret,
   type Ran,
   type Reply,
@@ -29,6 +31,8 @@ import {
   newAnswer,
   NOW,
   PLAIN,
+  type ReaderFactChanges,
+  readerFactList,
   SB1_BANK,
   sb1FactList,
   type Texts,
@@ -38,6 +42,8 @@ import type { JsonObject } from "./json.js";
 
 export const CHECK = ["status", "--check"];
 export const TOKEN_CALL = "POST /token";
+/** The request for the list of accounts (T178). */
+export const LIST_CALL = "GET /syn/accounts";
 /** The end of `A` as the SPEC shows it in Europe/Oslo. */
 export const SHOWN = "2026-03-21 11:00";
 export const AFTER_END = "2026-03-25T10:00:00.000Z";
@@ -100,7 +106,12 @@ export type Sb1WorldOptions = Omit<WorldOptions, "doc" | "marked"> & {
   readonly at?: string;
   /** What the bank answers; may change the world first. `NEW` by default. */
   readonly answer?: (w: World) => Reply;
+  readonly readerFacts?: ReaderFactChanges;
+  /** What the bank answers to an exchange and to the request for the list of accounts (T178); may change the world first. */
+  readonly exchange?: BankAnswer;
+  readonly list?: BankAnswer;
 };
+export type BankAnswer = (w: World) => Reply | Promise<Reply>;
 
 /** A world with every claim that was in the store before or after a run, or at a request. */
 export type Sb1World = World & { readonly claims: Set<string> };
@@ -126,20 +137,28 @@ export async function sb1World(o: Sb1WorldOptions = {}): Promise<Sb1World> {
     },
     others: { ...(doc === null ? {} : { [SB1_BANK]: doc }), ...o.others },
   });
-  putSb1Facts(w.setup, o.facts);
+  putSb1Facts(w.setup, o.facts, o.readerFacts);
   putClient(w.setup, texts);
   w.clock.at = o.at ?? NOW;
   const claims = new Set<string>();
   w.agg.on.other = () => {
     // The claim of a refresh is in the store now, and usually gone when the run ends.
     for (const claim of claimsIn(w.setup)) claims.add(claim);
+    if (w.agg.calls.at(-1) === LIST_CALL && o.list !== undefined) return o.list(w);
+    const form = new URLSearchParams(w.agg.requests.at(-1)?.body ?? "");
+    if (form.get("grant_type") === "authorization_code" && o.exchange !== undefined)
+      return o.exchange(w);
     return o.answer === undefined ? newAnswer(texts) : o.answer(w);
   };
   return Object.assign(w, { claims });
 }
 
-export const putSb1Facts = (setup: Setup, changes: FactChanges = {}): void => {
-  writeFacts(setup, (facts) => [...facts, ...sb1FactList(changes)]);
+export const putSb1Facts = (
+  setup: Setup,
+  changes: FactChanges = {},
+  ofReader: ReaderFactChanges = {},
+): void => {
+  writeFacts(setup, (facts) => [...facts, ...sb1FactList(changes), ...readerFactList(ofReader)]);
 };
 export const putClient = (setup: Setup, t: Texts = PLAIN, name: string = SB1_BANK): string =>
   putSecret(setup, name, `${t.clientId}\n${t.clientSecret}\n`);
@@ -153,8 +172,9 @@ export const docIn = (w: World, bankId: string = SB1_BANK): unknown => stored(w.
 export const rowsOf = (w: World): unknown => consentRows(w.setup.storePath);
 
 /**
- * Runs a command and checks what holds for each: no line holds a text of `texts` or a claim, and no file of the store
- * directory holds a claim, or with markers a text of `texts` (a short plain text can be in sealed bytes by chance).
+ * Runs a command and checks what holds for each: no line but the bank's address, and no prompt, holds a text of `texts` or
+ * a claim, and no file of the store directory holds a claim, or with markers a text of `texts` (a short plain text can be
+ * in sealed bytes by chance).
  */
 export async function runSb1(
   w: Sb1World,
@@ -168,17 +188,21 @@ export async function runSb1(
   noteClaims();
   const ran = await give(w, answers, { args, interactive: args[0] === "give", ...options });
   noteClaims();
-  const lines = [...ran.out, ...ran.err];
+  const lines = [...ran.out.filter((_, i) => ran.out[i - 1] !== OPEN_THIS), ...ran.err];
   for (const text of [...textsOf(texts), ...w.claims])
-    expect(lines.filter((l) => l.includes(text))).toEqual([]);
-  const sealed = [...(texts === PLAIN ? [] : textsOf(texts)), ...w.claims];
+    expect([...lines, ...ran.prompts].filter((l) => l.includes(text))).toEqual([]);
+  expectSealed(w, [...(texts === PLAIN ? [] : textsOf(texts)), ...w.claims]);
+  return ran;
+}
+
+/** No file of the store directory holds one of these texts as UTF-8. */
+export function expectSealed(w: World, sealed: readonly string[]): void {
   const names = readdirSync(w.setup.dataDir);
   expect(names.length).toBeGreaterThan(0);
   for (const name of names) {
     const bytes = readFileSync(join(w.setup.dataDir, name));
     expect(sealed.filter((text) => bytes.includes(text, 0, "utf8"))).toEqual([]);
   }
-  return ran;
 }
 
 /**

@@ -1,8 +1,8 @@
 # Adapter: SpareBank 1 Personlig klient: specification
 
-T133 specifies the first part: login, tokens and HTTP client (LT1 to LT12). Nothing is built yet; T135 builds it. The second part, fetching and parsing, is
-only a draft at the end of this file (§ Draft: fetching and parsing). It has no acceptance criteria, and nothing is built from it before a follow-up spec
-task has completed it and it is approved.
+T133 specifies the first part: login, tokens and HTTP client (LT1 to LT12), built by T135. T160 specifies the second part, § Fetching
+(SF1 to SF12), built by T177. T179 specifies the third part, § Parsing and profiles (SP1 to SP11), built by T180. The second and the
+third part have their own types, criteria, invariants and examples.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -20,12 +20,12 @@ All exports go through `src/adapters/sb1/index.ts`. A name is exported only once
 
 ### Adapter interface
 
-The adapter gets the same three parts as `src/adapters/enable-banking/SPEC.md`: setup checks (pure), calls, and parsing (pure). This SPEC has so far:
+The adapter gets the same three parts as `src/adapters/enable-banking/SPEC.md`: setup checks (pure), calls, and parsing (pure). The first part has:
 
 - **Setup check** (pure): `createClient` reads the client id and secret from the text of a secret.
 - **I/O**: `Sb1Login` makes the address for the login, and gets and refreshes tokens. `createHttpClient` is the HTTP client for it.
 
-Reading accounts, balances and transactions gets an object of its own in the second part, which never gets the client secret or a refresh token.
+Reading accounts, balances and transactions has an object of its own in the second part, `Sb1Reader`, which never gets the client secret or a refresh token.
 
 Everything from outside is injected: HTTP client, clock, log. Addresses, codes and lifetimes come from facts, through options (§ Options and facts). The
 adapter imports only `core` and `config`, stores nothing and keeps no state between calls. Tokens go in and out as values.
@@ -261,7 +261,7 @@ Each answer to a request to `tokenUrl` is mapped in this order:
 The composition root reads facts and config and builds the options; the adapter never reads a fact. A fact with the value "unknown" or not in its form
 refuses the options with the id of the fact, as `aggregatorOptions` does in `src/consent-command/SPEC.md`, unless the table says otherwise. So while a needed
 fact is unknown, no login can start. The ids below start with `sb1.personal_client.`; the value and label of each are in `data/facts.json` (read from the
-developer portal on 2026-12-29). The facts that only the second part needs are in the draft.
+developer portal on 2026-12-29). The facts that only the second part needs are in § Facts and options of the reader.
 
 | Fact | Option or rule | Form | While it is unknown | Criteria that need it |
 |---|---|---|---|---|
@@ -284,10 +284,11 @@ developer portal on 2026-12-29). The facts that only the second part needs are i
 
 <a id="read-only"></a>
 
-**Read-only.** The closed list of requests of this part is: `POST` to `tokenUrl`. The second part adds only `GET` requests, by three templates (draft). The API
-documents a transfer endpoint [V] (fact `sb1.personal_client.documented_apis`); no option, type or function of this module names it. Whether a token itself can
-be limited to reading depends on the scope [?] (fact `sb1.personal_client.api.login_scope`); while that fact is unknown, no login can start. The developer
-portal names no scope and says that the tokens can be used to transfer money, so "read-only" is a property of this adapter and not of the token.
+**Read-only.** The closed list of requests of the adapter is: `POST` to `tokenUrl` (this part), `GET` for the list of accounts and `GET` for the transactions of one
+account (second part). There is no other `POST`, also not the one that the API has for a balance. The API documents a transfer endpoint [V] (fact
+`sb1.personal_client.documented_apis`); no option, type or function of this module names it. Whether a token itself can be limited to reading depends on the
+scope [?] (fact `sb1.personal_client.api.login_scope`); while that fact is unknown, no login can start. The developer portal names no
+scope and says that the tokens can be used to transfer money, so "read-only" is a property of this adapter and not of the token.
 
 ## Acceptance criteria
 
@@ -327,7 +328,10 @@ Tests use a stand-in for the HTTP client that records requests, a fake clock, an
 
 ## Invariants
 
-- Read-only: never calls a transfer or payment endpoint, even though one is documented [V]. The only request is a `POST` to `tokenUrl`.
+These are the invariants of the first part, and hold for the second one too where they speak of the whole adapter. Those of the second part are in § Invariants of
+fetching.
+
+- Read-only: never calls a transfer or payment endpoint, even though one is documented [V]. The only request of this part is a `POST` to `tokenUrl`.
 - Never sees BankID credentials; the browser login is done by the user of the app.
 - Tokens, codes, states, the client id and secret and answers are never logged and never in an error, except an error code of the closed list
   `OAuthErrorCode`. Nothing is stored by this module.
@@ -364,8 +368,9 @@ and its end `2026-03-21T10:00:00Z`.
 
 ## Config options
 
-A follow-up config task adds these to the `src/config` schema. Owner values live in the private instance config; the values below are synthetic. The limits are
-technical and not the bank's. The login uses `redirect_url`, `request_timeout_ms`, `bank_key` and `credentials_ref`; the others are for the second part.
+T154 added these to the `src/config` schema (`src/config/SPEC.md` § SB1 route options). Owner values live in the private instance config; the values below are
+synthetic. The limits are technical and not the bank's. The login uses `redirect_url`, `request_timeout_ms`, `bank_key` and `credentials_ref`; the second part uses
+`max_retries`, `retry_backoff_ms`, `request_timeout_ms` and `profile`. T160 adds no config option.
 
 | Name | Type | Default | Description | Example |
 |---|---|---|---|---|
@@ -373,14 +378,14 @@ technical and not the bank's. The login uses `redirect_url`, `request_timeout_ms
 | `adapters.sb1.redirect_url` | URL by the rule of `adapters.enable_banking.redirect_url` | required in `adapters.sb1` | Where the bank sends the user back after the login; the same text as registered with the bank | `"https://app.example/consent/callback"` |
 | `adapters.sb1.max_retries` | integer 0 to 10 | required in `adapters.sb1` | How often a `GET` is sent again after a network error or 5xx | `2` |
 | `adapters.sb1.retry_backoff_ms` | integer 0 to 60000 | required in `adapters.sb1` | Wait before each of them | `1000` |
-| `adapters.sb1.max_pages` | integer 1 to 1000 | required in `adapters.sb1` | Most transaction pages per account and fetch | `50` |
+| `adapters.sb1.max_pages` | integer 1 to 1000 | required in `adapters.sb1` | No effect: the API turned out to have no pages (T160). It stays required, so that existing configs stay valid | `50` |
 | `adapters.sb1.request_timeout_ms` | integer 1 to 600000 | required in `adapters.sb1` | Time limit of one request | `10000` |
 | `banks[].bank_key` | text `^[A-Za-z0-9._-]{1,64}$`; refused for another adapter than `sb1` | absent | Names the bank within the group at the login. When the fact `sb1.personal_client.api.bank_parameter` names a parameter, a bank without it is refused at the login; when the fact is `none`, it is not sent | `"bank-x"` |
 | `banks[].credentials_ref` (existing) | SecretRef | required | Names the secret with the client id and the client secret, one on each line (§ Client id and secret) | `"secret:bank-a"` |
-| `banks[].profile` (existing) | id or null | required | null gives the default profile of this route, which the second part settles (draft, § Profiles) | `null` |
+| `banks[].profile` (existing) | id or null | required | null gives the default profile of this route. What that is, and what a profile of its own may have on this route, is in § Profiles | `null` |
 
-**What that config task changes.** T135 changes nothing in `src/config`. The config task does, and one approved test becomes wrong with it. Its spec and tests phases
-change these places in `src/config`:
+**What that config task changed** (done in T154; the table is the plan as T133 made it). T135 changed nothing in `src/config`. The config task did, and one approved test
+became wrong with it:
 
 | Place | Now | With the new fields |
 |---|---|---|
@@ -400,22 +405,28 @@ Follow-up tasks, in the order in which they must be built:
 
 - Specified in T134 (`src/consent-command/SPEC.md` § Login on the SB1 route): the command, `state`, the pasted redirect, linking, where tokens are stored, the
   order of a refresh, and the function that builds `Sb1LoginOptions`. Its code comes in three tasks, and § Out of scope there says where they stand between the
-  tasks below. For linking, `Sb1Account` in the draft shows what is planned; code that links accounts waits until fetching is built.
-- Follow-up task: SB1 adapter: login, tokens and HTTP client (T135). LT1 to LT12.
-- Follow-up task: Config: settings of the SB1 route. § Config options, with the approved test of E12 in `src/config` that it changes.
-- Follow-up task: SB1 adapter: fetching and parsing (spec). It completes § Draft: fetching and parsing after the facts named there are checked: the real names
-  replace `‹name›`, the open rules are settled, and it gets acceptance criteria, at most 12 for each task that builds it.
-- Follow-up task: SB1 adapter: fetching and parsing. The code of that part.
-- Follow-up task: Ingest: route for the SB1 adapter. `BankRoute` on `Sb1Reader`, what it does after `access-refused`, and how often it may fetch.
-- Follow-up task: Import command: banks on the SB1 route. Until then their accounts are `no-route`. That task
-  makes approved results wrong, and its spec and tests phases change them: § Accounts without a route, IC3, IE3 and N7 of `src/import-command/SPEC.md`, and the
-  tests in that module that expect `no-route` for a bank with the adapter `sb1`.
-- Follow-up task: Balance check for accounts on the SB1 route. Which balance and which sign its profile names, and the default.
-- Follow-up task: Runbook for the SB1 personal client. It completes `docs/runbooks/sb1-personal-client.md`, with the form of the secret and the checks by hand.
+  tasks below. For linking, § Fetching has `Sb1Account`; code that links accounts waits until fetching is built.
+- Done: login, tokens and HTTP client (T135, LT1 to LT12), the settings in the config (T154), and the specs of fetching (T160) and of
+  parsing and profiles (T179).
+- Built by T177: fetching. `createSb1Reader`, SF1 to SF12, and the comment on `max_pages` in `src/config/types.ts` (§ Acceptance criteria of
+  fetching, Other text that this section makes wrong). `give` needs its list of accounts, so `give` can be built after it
+  (`src/consent-command/SPEC.md` § Out of scope of § Login on the SB1 route). The function that builds `Sb1ReaderOptions` from facts and config belongs to the task of `give`.
+- Built by T180: parsing and profiles. `parseTransactions`, `parseBalance` and `checkBank`, SP1 to SP11.
+- Specified in T181 and built by T182: `src/ingest/SPEC.md` § Incomplete answer. The batch is imported, `importedTo` stays where it is, and the outcome of the run
+  says so (§ Incomplete answers).
+- Specified in T183 and built by T184: `src/ingest/SPEC.md` § SB1 route, a `BankRoute` on `Sb1Reader`. It settles the quota (with the table of § Requests and answers, Number of requests), which
+  `overlap_days` the route needs (§ The day of a transaction), and what it does after `access-refused`.
+- Specified in T185 and built by T186: `src/import-command/SPEC.md` § Banks on the SB1 route (IB1 to IB12). The import command imports these banks in the same run
+  as those at the aggregator.
+- Specified in T187: `src/reconcile/SPEC.md` § Balance check on the SB1 route. Which balance and which sign the profile names, why the default profile has no
+  `balance_check`, and what the check says when the balance and the list differ. No code changes; the follow-up task for its tests is named there.
+- Follow-up task: SB1 adapter: credit cards (spec). Only after the fact `sb1.personal_client.api.card_transactions` is checked: whether cards are listed, and how they are
+  told apart from pension agreements. It does not hold up the other tasks.
+- The runbook for the SB1 personal client, `docs/runbooks/sb1-personal-client.md`, with the form of the secret and the checks by hand: done by T188.
 
 Not planned here:
 
-- Payments and transfers of any kind; loans, and cards that the API does not document.
+- Payments and transfers of any kind; loans, which the API does not document [?].
 - Ending the access at the bank. If the API has a request for it [?] (fact `sb1.personal_client.api.revocation`), T134 says whether the adapter gets it, as a
   change to the closed list under **Read-only**. Until then the user ends the access at the bank by hand.
 - PKCE (RFC 7636): whether the API takes it is [?] (fact `sb1.personal_client.api.login_request`). `state` and the client secret protect the exchange until then.
@@ -429,66 +440,37 @@ Not planned here:
   without it [U]. If the first login by hand is refused, this is the first thing to look at. Sending it changes approved results (LT2, L3), so it is a task of its own.
 - Whether a refresh gives a new period [?], and whether the old refresh token still works after a lost answer [?]. A refresh does give a new refresh token [L].
   The rules above hold in both cases.
-- The open questions of the second part are at the end of the draft.
+- Those of the second part are in § Open questions of fetching, and those of the third part in § Open questions of parsing.
 
 <a id="draft-fetching-and-parsing"></a>
+<a id="fetching"></a>
 
-## Draft: fetching and parsing
+## Fetching
 
-**Not approved with T133.** This is the design of the second part so far, kept for the follow-up spec task (§ Out of scope). Nothing is built from it: it has no
-acceptance criteria, most of it depends on facts that are still [?], and every rule in it can still change.
+Specified in T160, built by T177: `createSb1Reader`, SF1 to SF12. `Sb1Reader` lists the accounts, sends the requests for one account, and gives texts that the caller
+stores before anything is parsed. It never parses a transaction: turning the stored texts into the shared types of `src/core/SPEC.md` § Adapter output types is the third
+part (§ Parsing and profiles). Fetching can be built, tested and merged without that part.
 
-`Sb1Reader` fetches raw answers and never parses transactions, so that the caller can store an answer first. `parseTransactions` and `parseBalance` turn stored
-raw answers into the shared types of `src/core/SPEC.md` § Adapter output types. `checkBank` gives the profile of a bank.
+The names of the API below are from the developer portal, read on 2026-12-29 [V] (facts `sb1.personal_client.api.*`), unless a label says otherwise.
 
-### Types of the second part
+### Types of fetching
 
 ```ts
-import type { AccountBalance, FetchBatch, FetchedTransaction, IsoDate } from "../../core/index.js";
-import type { BankConfig, BankProfile } from "../../config/index.js";
+import type { IsoDate } from "../../core/index.js";
 
-/** Re-exported unchanged from core. */
-export type { AccountBalance, FetchBatch, FetchedTransaction } from "../../core/index.js";
-
+/** No variant holds a token, an account key or text of an answer. `code` of `client-error` is always null here. */
 export type Sb1ReadError =
   | Sb1TransportError
   /** The bank did not take the access token. The caller refreshes; a new login is needed only when that gives `consent-expired`. */
   | { readonly kind: "access-refused" }
   | { readonly kind: "invalid-window" }
   | { readonly kind: "invalid-link" }
-  | { readonly kind: "pagination-loop" }
-  | { readonly kind: "pagination-limit"; readonly pages: number };
-
-export type Sb1ParseError =
-  | { readonly kind: "invalid-response"; readonly detail: "json" | "shape" }
-  | { readonly kind: "unsupported-currency"; readonly currency: string }
-  | { readonly kind: "invalid-amount"; readonly index: number }
-  | { readonly kind: "missing-date"; readonly index: number }
-  | { readonly kind: "missing-balance-type"; readonly balanceType: string };
-
-export type Sb1SetupError =
-  | { readonly kind: "wrong-adapter"; readonly bankId: string }
-  | { readonly kind: "profile-not-found"; readonly bankId: string; readonly profileId: string }
-  | { readonly kind: "unknown-field"; readonly profileId: string; readonly setting: string; readonly field: string }
-  | { readonly kind: "unstable-field"; readonly profileId: string; readonly setting: string; readonly field: string };
-
-/** Names of `FetchedTransaction.fields` on this route, in this order (§ Parsing). */
-export const SB1_FIELDS: readonly string[];
-/** Names in SB1_FIELDS that a profile may not use to recognise an item. */
-export const SB1_UNSTABLE_FIELDS: readonly string[];
-/** Balances that a profile can name: "booked" and "available". */
-export const SB1_BALANCE_TYPES: readonly string[];
-
-/** The bank's own profile, or this route's default for `profile: null`; or the first setup error. */
-export function checkBank(
-  bank: BankConfig,
-  profiles: Readonly<Record<string, BankProfile>>,
-  refreshTokenDays: number,
-): Sb1Result<BankProfile, Sb1SetupError>;
+  /** The list of accounts does not have the account. It says nothing about whether the account is closed. */
+  | { readonly kind: "account-not-listed" };
 
 /** One account of the list. `name`, `numberEnd` and both keys are personal data and are never logged. */
 export type Sb1Account = {
-  /** The id with which the account is asked for. */
+  /** The key with which the account is asked for. */
   readonly accountKey: string;
   /** Three capital letters, or null. */
   readonly currency: string | null;
@@ -496,20 +478,31 @@ export type Sb1Account = {
   readonly name: string | null;
   /** The last 4 characters of the account number; null when there is none. The full number is never returned. */
   readonly numberEnd: string | null;
-  /** An id that is the same after a new login, or null while it is not known that there is one. */
+  /** A key that is the same after a new login, or null while it is not known that there is one. */
   readonly matchKey: string | null;
+};
+
+export type Sb1AccountList = {
+  readonly accounts: readonly Sb1Account[];
+  /** Entries without a usable key. */
+  readonly accountsWithoutKey: number;
+  /** Entries without an owner: credit cards and pension agreements, which this route does not support yet. */
+  readonly accountsWithoutOwner: number;
+  /** True when the bank reported errors with the list: an account can then be missing. */
+  readonly incomplete: boolean;
 };
 
 export type AccountLink = { readonly accountId: string; readonly accountKey: string };
 
-/** Raw transaction pages of one account, in request order. */
+/** The answer with the transactions of one account, ready to be stored. */
 export type RawTransactions = {
   readonly accountId: string;
   readonly window: { readonly from: IsoDate; readonly to: IsoDate };
+  /** Always exactly one text on this route (§ What is stored). */
   readonly pages: readonly string[];
 };
 
-/** The raw balance answer of one account. */
+/** The balances of one account, ready to be stored (§ What is stored). */
 export type RawBalance = { readonly accountId: string; readonly body: string };
 
 export type AccountFetch = {
@@ -521,24 +514,23 @@ export type Sb1ReaderOptions = {
   readonly baseUrl: string;
   /** Value of the `accept` header. */
   readonly accept: string;
-  /** Request templates: path and query, with `{account}`, `{from}` and `{to}` where the values go. */
+  /** Path and query of the request for the list of accounts. */
   readonly accountsRequest: string;
-  readonly balanceRequest: string;
+  /** Path and query of the request for transactions, with `{account}`, `{from}` and `{to}` where the values go. */
   readonly transactionsRequest: string;
-  /** True only when it is known that an account's id stays the same after a new login. */
+  /** Sent as `rowLimit`. A list with this many items may have been cut. */
+  readonly rowLimit: number;
+  /** True only when it is known that an account's key stays the same after a refresh and after a new login. */
   readonly accountKeyStable: boolean;
   readonly maxRetries: number;
   readonly retryBackoffMs: number;
-  readonly maxPages: number;
   readonly requestTimeoutMs: number;
 };
 
 export type Sb1Reader = {
-  /** The accounts that the access covers. `accountsWithoutKey` counts entries that cannot be asked for. */
-  listAccounts(accessToken: string): Promise<
-    Sb1Result<{ readonly accounts: readonly Sb1Account[]; readonly accountsWithoutKey: number }, Sb1ReadError>
-  >;
-  /** All transaction pages of the window (both days included) and then the balance of one account. */
+  /** The accounts that the access covers and that this route supports. One request, plus retries. */
+  listAccounts(accessToken: string): Promise<Sb1Result<Sb1AccountList, Sb1ReadError>>;
+  /** The transactions of the window (both days asked for) and then the balance of one account. Two requests, plus retries. */
   fetchAccount(req: {
     readonly accessToken: string;
     readonly link: AccountLink;
@@ -546,132 +538,422 @@ export type Sb1Reader = {
   }): Promise<AccountFetch>;
 };
 
-/** Throws `RangeError` for options that are not usable (§ Facts and options of the second part). */
+/** Throws `RangeError` for options that are not usable (§ Facts and options of the reader). */
 export function createSb1Reader(
   deps: { readonly http: HttpClient; readonly sleep: (ms: number) => Promise<void>; readonly log?: (entry: Sb1LogEntry) => void },
   options: Sb1ReaderOptions,
 ): Sb1Reader;
+```
 
+### Requests and answers
+
+**Requests.** The reader sends only `GET`, without a body, with the headers `accept` and `authorization: Bearer <accessToken>` and with `requestTimeoutMs`:
+
+- **Accounts**: `baseUrl` + `accountsRequest`. The API has no `GET` for the balance of one account, so this request also gives the balance.
+- **Transactions**: `baseUrl` + `transactionsRequest` + `&rowLimit=` + `rowLimit`. `{account}`, `{from}` and `{to}` are replaced by the account key and the two
+  days as `YYYY-MM-DD`, each encoded with `encodeURIComponent`.
+
+**Checks before a request.** An access token is usable as in § Login and tokens, Token answer. An account key is usable when it is a text of 1 to 512 characters
+from `!` to `~`. `listAccounts` gives `access-refused` for a token that is not usable. `fetchAccount` checks in this order, and each failure gives its error for
+both parts and sends nothing: the token (`access-refused`); the window (`invalid-window` when a day is not a real date `YYYY-MM-DD`, or `from` is after `to`);
+the account key (`invalid-link`).
+
+**`listAccounts`.** The body is an object with a list `accounts`. A body that is not JSON gives `invalid-response` "json"; one without the list, or in which two
+entries have the same usable `key`, gives "shape". Each entry is judged in this order:
+
+1. It is not an object, or its `key` is not a usable account key: left out and counted in `accountsWithoutKey`.
+2. Its `owner` is not an object: left out and counted in `accountsWithoutOwner`. Credit cards and pension agreements have no `owner`, and their key does not
+   work in the other requests of the Accounts API. Whether it works for transactions is unknown [?] (fact `sb1.personal_client.api.card_transactions`), and an
+   empty list would look like a card without purchases. So this route refuses them until that is checked (§ Out of scope). Of `owner` only this is looked at;
+   nothing in it is read.
+3. Else it is an account of the list. That covers accounts in NOK and in another currency, BSU and ASK accounts, as far as `accountsRequest` asks for them.
+
+The members of an account:
+
+- `currency` is `currencyCode` when it matches `^[A-Z]{3}$`, else null. An account in another currency is listed, so that the caller can say why it cannot be linked.
+- `name` is `name`: characters of the Unicode categories C, Zl and Zp are removed, the rest is trimmed and cut to 40 code points. Empty or not a text gives null.
+- `numberEnd` is the last 4 characters of `accountNumber`, after white space and dots are removed, when the rest is 8 to 64 characters from `[A-Za-z0-9]`; else
+  null.
+- `matchKey` equals `accountKey` when `accountKeyStable` is true, else null. The user then confirms each link again after a new login (T134).
+
+`incomplete` is true when the body has errors (next paragraph). The accounts that did arrive are given all the same.
+
+**Errors in an answer.** An answer with status 200 can lack items and say so in `errors`. A body *has errors* unless its `errors` is absent, null or an empty
+list. Every other value counts, also a text, because the examples of the API show both a list and a text. What it holds is never read, logged or returned.
+
+**`fetchAccount`.** First the transactions, then the balance.
+
+- Transactions: the body must be JSON (else "json"). Nothing else in it is checked: a list with `errors`, a cut list and a body of another shape are stored too,
+  and are judged only when they are parsed (§ Incomplete answers). So nothing that arrived is lost.
+- Balance: the list of accounts is asked for. The body gives "json" or "shape" as in `listAccounts`, except that only the entries whose `key` is the account key
+  are looked at: none gives `account-not-listed`, two or more give "shape". `errors` do not matter here when the account is there, and neither does its `owner`.
+  A body that is JSON but nested too deeply to be read gives "json" for the balance too.
+- After `access-refused` for the transactions the balance gets the same error without a request. After any other error the balance is still asked for.
+
+**Errors of a `GET`.** Each answer is mapped in this order: a transport failure gives `network`; 2xx is read as above; 429 gives `rate-limited`, with
+`retryAfterSeconds` as in § Errors and retries; 401 gives `access-refused`; 5xx gives `server-error`; every other status, also 403, 404 and 3xx, gives
+`client-error` with that status and `code` null. A `GET` is sent again after `network` or `server-error`, at most `maxRetries` times, each time after
+`sleep(retryBackoffMs)`. `attempts` is the number of requests sent. No other error is tried again, and no redirect is followed.
+
+**Number of requests.** The quota is counted for each API [L] (fact `sb1.personal_client.api.request_limits`), and Accounts and Transactions are two of them:
+
+| Call | Accounts API | Transactions API |
+|---|---|---|
+| `listAccounts` | 1, at most `maxRetries` + 1 | 0 |
+| `fetchAccount` | 1, at most `maxRetries` + 1 | 1, at most `maxRetries` + 1 |
+
+So one round over *n* accounts sends at most *n* × (`maxRetries` + 1) requests to each API. The reader does not count and does not wait; keeping within the quota
+is the task of the caller.
+
+<a id="what-is-stored"></a>
+
+### What is stored
+
+- **`pages`** has one text: `{"rowLimit":` + the row limit that was sent + `,"answer":` + the body exactly as received + `}`. The row limit is kept with the
+  answer, because an answer can be parsed days later, when the option has another value. There are no further pages: the API has no request for them.
+- **`body`** of a balance is made from the one entry of the account: `{"balance":<b>,"availableBalance":<a>,"currencyCode":<c>}`, without white space. `<b>` and
+  `<a>` are the number exactly as it is written in the answer, or `null` when it is not a JSON number. `<c>` is `currencyCode` as a JSON text when it matches
+  `^[A-Z]{3}$`, else `null`. Nothing else of the answer is kept: no other account, no name, number or key, and nothing about the holder.
+- The stored transactions hold what the bank gives about each of them, also the other party. The store encrypts raw answers (ADR 0011).
+
+<a id="incomplete-answers"></a>
+
+### Incomplete answers
+
+An answer with status 200 can lack items. Fetching stores it all the same, and sends no request for the rest. These rules bind every part that uses a stored answer:
+
+- An answer with transactions **does not count as complete** when it has errors (§ Requests and answers, Errors in an answer), or when its list has `rowLimit` items or
+  more. The API gives no sign of its own for a cut. Both can be seen in the stored text alone, also days later.
+- Its items may be imported, but the caller must not count its window as imported, and no stored item is marked as vanished because of it. How the parser tells the caller
+  is in § What the parser says of an incomplete answer; what the caller does with it is in `src/ingest/SPEC.md` § Incomplete answer.
+- An account that is missing from the list of accounts gives `account-not-listed` and no balance. It never means that the account is closed or that the balance is 0.
+- What `rowLimit` cannot show: a server that cuts at a lower number than it was asked for, without saying so [?]. The fact `sb1.personal_client.api.row_limit` must
+  therefore be a value that the API really applies.
+
+<a id="reader-options"></a>
+
+### Facts and options of the reader
+
+The rules of § Options and facts hold here too. The caller builds the options with `sb1ReaderOptions` of `src/consent-command/SPEC.md` (T178). While a needed fact is
+unknown, nothing is fetched. The ids start with `sb1.personal_client.`. **No fact in this table must be checked before fetching is built**: the tests use
+invented options and answers.
+
+| Fact | Option or rule | Form | While it is unknown |
+|---|---|---|---|
+| `api.base_url` [V] | `baseUrl` | an https origin | nothing is fetched |
+| `api.accept_header` [V] | `accept` | the value of the header | nothing is fetched |
+| `api.accounts_request`, `api.transactions_request` [V] | `accountsRequest`, `transactionsRequest` | a request as below | nothing is fetched |
+| `api.row_limit` [?] | `rowLimit` | an integer ≥ 1 | nothing is fetched, because a cut list could not be noticed |
+| `api.account_id_stable` [?] | `accountKeyStable` | true only for `yes` | false; no refusal |
+| `api.request_limits` [L] | how often the route in `src/ingest` may fetch (`src/ingest/SPEC.md` § SB1 route, Quota) | description | no option; no refusal |
+
+The options `maxRetries`, `retryBackoffMs` and `requestTimeoutMs` are the fields of `adapters.sb1` in the config. The fact `api.balance_request` is no longer used.
+
+- `baseUrl` has `https:`, no user name or password, and equals its `URL.origin`.
+- `accept` is 1 to 256 characters from space to `~`.
+- Both **requests** start with exactly one `/` and have no `#`, `\`, white space, or segment `.` or `..` in the path. `accountsRequest` has at most one `?` and no
+  brace. `transactionsRequest` has exactly one `?`, after it `{account}`, `{from}` and `{to}` exactly once each and no other brace, and no parameter `rowLimit`.
+- `rowLimit` and `requestTimeoutMs` are safe integers ≥ 1; `maxRetries` and `retryBackoffMs` are safe integers ≥ 0.
+- `createSb1Reader` throws a `RangeError` with a fixed text when an option does not have its form. The text holds none of the options.
+
+### Acceptance criteria of fetching
+
+Tests use a stand-in for the HTTP client that records requests, a fake `sleep`, and invented tokens, keys and answers. No test sends a request outside the machine.
+
+- [ ] SF1 **Options.** `createSb1Reader` throws a `RangeError` for each option of G1, with a text that holds none of the options, and accepts the setup.
+- [ ] SF2 **Requests.** `listAccounts` sends exactly the request of G2, and `fetchAccount` exactly the two of G2 in that order: method, address, headers, `body` null
+      and `timeoutMs`. An account key with `&`, `=`, `/`, `{from}` and `$&` comes back unchanged from the query.
+- [ ] SF3 **Refused before a request.** Each case of G3 gives the named error, for both parts in `fetchAccount`, and no request is sent. When several apply, the
+      order is token, window, link.
+- [ ] SF4 **List of accounts.** `listAccounts` gives the accounts and counts of G4, with `matchKey` null, or equal to `accountKey` when `accountKeyStable` is true.
+- [ ] SF5 **Wrong or incomplete list.** Each body of G5 gives the named error, or the accounts with the named `incomplete`.
+- [ ] SF6 **Stored transactions.** `pages` has exactly the one text of G6, with the body unchanged, also for a body with `errors`, with `rowLimit` items or more, and
+      without a list `transactions`. A body that is not JSON gives "json". The result has the `accountId` and `window` of the request.
+- [ ] SF7 **Stored balance.** `body` is exactly the text of G7. With markers in every other member of the entry, in its `owner`, in another account and beside the
+      list, the result holds no marker.
+- [ ] SF8 **No balance.** Each answer of G8 gives the named error for the balance, and the transactions stay `ok`.
+- [ ] SF9 **Errors of a `GET`.** Each answer of G9 gives the named result, for `listAccounts` and for both parts of `fetchAccount`, with the named number of requests
+      and calls of `sleep`. The `code` of `client-error` is null also for a body with an `error` of `OAuthErrorCode`.
+- [ ] SF10 **The two parts.** After `access-refused` for the transactions no second request is sent, and the balance has the same error. After every other error of
+      G9 the balance is still asked for. For any answers, `fetchAccount` sends at most `maxRetries` + 1 requests to each of the two addresses, and `listAccounts` as
+      many in all.
+- [ ] SF11 **Secrecy.** With markers as access token, account key, account id, and in every field and header of an answer, no error holds a marker, and each log
+      entry has exactly the four keys of `Sb1LogEntry` and holds none. There is one entry per request; `op` is "accounts" for `listAccounts`, and "transactions" and
+      "balance" for the two parts of `fetchAccount`; `attempt` counts from 1 for each part.
+- [ ] SF12 **Wiring.** `index.ts` also exports `createSb1Reader` and the types of § Types of fetching, and no other new name. The rules of LT12 on imports, `node:fs`
+      and the global `fetch` hold for the new files. No request is a `POST`. Every fixture carries `"_synthetic": true`.
+
+**Approved tests that change.** The tests phase of fetching changes only these, in `src/adapters/sb1`:
+
+| Test | Change |
+|---|---|
+| `sb1.wiring.test.ts`, the two tests under "LT12 exports" | the lists of names grow by the names of SF12, beside the names that LT12 allows |
+| `sb1.invariants.test.ts`, the set `TECHNICAL` | may grow by the lengths that this section names (4, 8, 40, 64, 256 and 512), if `data/` has the same number |
+
+`Sb1LogEntry` stays as it is. The tests of `max_pages` in `src/config` (SO2 to SO6, SO11 and SO12) stay right, because its validation does not change.
+
+**Other text that this section makes wrong:**
+
+| Place | What is wrong | Repair |
+|---|---|---|
+| `src/config/SPEC.md`: the comment on `max_pages` in § SB1 route options, and its row in § Config options | "Most transaction pages per account and fetch", but the API has no pages | done in T160: no effect, still required, same validation |
+| `src/config/types.ts`: the comment on `Sb1Config.max_pages` | the same text | the code task of fetching (T177) copies the new comment from that SPEC. Only the comment changes; the goal of that task names this file |
+| `src/consent-command/SPEC.md` § Open questions of this section: whether an account keeps its id | it said that the spec of fetching must settle this | done in T160: it says what happens while the fact is unknown, as § Open questions of fetching does |
+| LT12: "exports the names of the code block in § Adapter interface and no other" | fetching adds names | from T177 on, LT12 is read together with SF12: those names, the names of SF12, and no other |
+
+### Invariants of fetching
+
+- Every request of the reader is a `GET`, for the accounts or the transactions.
+- Access tokens, account keys and answers are never logged and never in an error.
+- For any list of accounts, the stored balance holds nothing but the three members of the one entry, and each number in it is the text of the answer.
+- For any body that is JSON, the stored transactions hold that body unchanged, with the row limit that was sent.
+- For any answers, `fetchAccount` sends at most `maxRetries` + 1 requests to each of the two addresses.
+
+### Synthetic examples of fetching
+
+Every value is invented. Setup: `baseUrl` `https://api.example`, `accept` `application/json`, `accountsRequest` `/syn/accounts?all=true`, `transactionsRequest`
+`/syn/transactions?account={account}&from={from}&to={to}`, `rowLimit` 3, `accountKeyStable` false, `maxRetries` 2, `retryBackoffMs` 1000, `requestTimeoutMs` 10000,
+access token `AT-1`, link `{accountId: "acc-001", accountKey: "key/1="}`, window `2026-03-01` to `2026-03-31`.
+
+`ENTRY` is `{"key":"key/1=","name":"Example Account","accountNumber":"0000.00.01234","owner":{"name":"HOLDER-SYNTH"},"currencyCode":"NOK","balance":1500.00,"availableBalance":-20.5}`.
+
+| # | Input | Expected |
+|---|---|---|
+| G1 options | `baseUrl` `http://api.example`, `https://api.example/`, `https://u@api.example`; `accept` empty, or with a line break; `accountsRequest` `//other.example/x`, `/syn/../x`, with `#`, with `{account}`; `transactionsRequest` without `{to}`, with `{account}` twice, with `{page}`, with `{account}` before the `?`, with `&rowLimit=9`; `rowLimit` 0, 1.5; `maxRetries` −1, `NaN`; `requestTimeoutMs` 0 | `RangeError` for each |
+| G2 requests | `listAccounts` / `fetchAccount` | `GET https://api.example/syn/accounts?all=true` / `GET https://api.example/syn/transactions?account=key%2F1%3D&from=2026-03-01&to=2026-03-31&rowLimit=3`, then the first one again. Headers `accept: application/json` and `authorization: Bearer AT-1` |
+| G3 refused | token empty, or `A T` / `from` `2026-04-01` with `to` `2026-03-31`; `to` `2026-02-30` / account key empty, with a space, or of 513 characters / token empty and `from` after `to` | `access-refused` / `invalid-window` / `invalid-link` / `access-refused` |
+| G4 list | `ENTRY` with `name` `" Example\u0007  Account "`; `{"key":"k-2","owner":{},"currencyCode":"EUR","accountNumber":"1234"}`; `{"key":"k-3","currencyCode":"NOK"}` (no owner); `{"key":"k 4","owner":{}}`; `{"key":42,"owner":{}}`; `7` | two accounts: `key/1=`, `NOK`, `Example  Account`, `1234`; and `k-2`, `EUR`, name and number end null. `accountsWithoutOwner` 1, `accountsWithoutKey` 3, `incomplete` false |
+| G5 wrong or incomplete | `<html>` / `[]`, `{}`, `{"accounts":{}}`, two entries with the key `k-2` / `{"accounts":[]}` / `{"accounts":[],"errors":X}` with `X` null or `[]` / with `X` `["E"]`, `"E"`, `""`, `{}` or `0` | "json" / "shape" for the four / no accounts, `incomplete` false / the same / `incomplete` true |
+| G6 stored transactions | body `{"transactions":[] , "errors":"E"}` / `[1.50]` | `{"rowLimit":3,"answer":{"transactions":[] , "errors":"E"}}` / `{"rowLimit":3,"answer":[1.50]}` |
+| G7 stored balance | `{"accounts":[7,{"key":"k-2"},ENTRY],"errors":["E"]}` / the same, where `ENTRY` has no `owner`, `"balance":"1500.00"`, `"availableBalance":1e3` and `"currencyCode":"kr"` | `{"balance":1500.00,"availableBalance":-20.5,"currencyCode":"NOK"}` / `{"balance":null,"availableBalance":1e3,"currencyCode":null}` |
+| G8 no balance | `{"accounts":[]}`, also with `errors` / `ENTRY` twice / `{}` / `<html>` | `account-not-listed` / "shape" / "shape" / "json" |
+| G9 errors | 503, 503, then 200 / 503 three times / no connection three times / no answer in time, then 401 / 429 with `retry-after: 60` / 429 / 401 / 403, 404, 302 | ok, 3 requests, 2 sleeps of 1000 / `server-error` 503, `attempts` 3 / `network` "network", `attempts` 3 / `access-refused`, 2 requests, 1 sleep / `rate-limited` 60, 1 request / `rate-limited` null, 1 request / `access-refused`, 1 request / `client-error` with that status, 1 request |
+
+### Out of scope of fetching
+
+- Parsing, profiles, the day of a transaction and the sign of an amount (§ Parsing and profiles).
+- Credit cards and pension agreements, until the fact `sb1.personal_client.api.card_transactions` is checked (§ Out of scope, follow-up task).
+- Asking for the details of a transaction, for its booking date or anything else: one request for each item, against the quota.
+- Dividing a window whose list may have been cut. It would first have to be known that both days of a window are included [?]. Until then such an answer is incomplete.
+- Asking for the list of accounts once for several accounts. It would save requests; the route in `src/ingest` can ask for it when the quota turns out too small.
+- History before the first window, the export to CSV, and loans.
+
+### Open questions of fetching
+
+None of these holds up building fetching. The user of the app checks them by hand, outside this repository, and reports the rule and never the data.
+
+- `sb1.personal_client.api.row_limit` [?]: which `rowLimit` the API accepts and applies. Nothing is fetched before it is known.
+- `sb1.personal_client.api.card_transactions` [?]: whether the key of a credit card works in the request for transactions. Until then cards are left out of the list.
+- Whether a normal account always has `owner` [L]. One without it is counted in `accountsWithoutOwner` and not offered, which the user would see.
+- Whether an answer for an ordinary account can carry errors that concern only credit cards [?]. It would then always count as incomplete. If that is seen, a follow-up
+  decides which codes may be ignored.
+- Whether an account's key changes with a refresh or a login [?] (fact `sb1.personal_client.api.account_id_stable`). An old key gives `client-error` 404 [L] and
+  `account-not-listed`, so the import fails and says so, and the user logs in and links again. This is checked by hand before the first import. If keys do change
+  at a refresh, links work only until the next refresh, and a spec task must first find another way to recognise an account.
+- How far back the history goes, whether both days of a window are included, and whether automatic calls are allowed [?] (facts
+  `sb1.personal_client.api.transaction_pages` and `sb1.personal_client.api.request_limits`).
+
+<a id="draft-parsing-and-profiles"></a>
+<a id="parsing-and-profiles"></a>
+
+## Parsing and profiles
+
+Specified in T179, from the design that T160 left; built by T180. The first anchor above is an old name that a task file uses.
+
+`parseTransactions` and `parseBalance` turn the texts of § What is stored into the shared types of `src/core/SPEC.md` § Adapter output types. `checkBank` gives the
+profile of a bank. All three are pure: they send nothing, read no clock and store nothing.
+
+### Types of parsing and profiles
+
+```ts
+import type { AccountBalance, FetchBatch } from "../../core/index.js";
+import type { BankConfig, BankProfile } from "../../config/index.js";
+
+/** Re-exported unchanged from core. */
+export type { AccountBalance, FetchBatch, FetchedTransaction } from "../../core/index.js";
+
+/** Why an answer does not count as complete. */
+export type Sb1Incomplete = "errors" | "row-limit" | "skipped";
+
+/** An item that was left out because it cannot be read with certainty. `index` counts from 0. */
+export type SkippedItem = { readonly index: number; readonly reason: "status" | "amount" | "currency" | "date" };
+
+/** What a stored answer with transactions gives. */
+export type ParsedTransactions = {
+  readonly batch: FetchBatch;
+  /** Empty only for a complete answer. Else the caller must not count the window as imported (§ Incomplete answers). */
+  readonly incomplete: readonly Sb1Incomplete[];
+  /** In the order of the answer. */
+  readonly skipped: readonly SkippedItem[];
+};
+
+/** No variant holds text of an answer. `parseTransactions` gives only the first one. */
+export type Sb1ParseError =
+  | { readonly kind: "invalid-response"; readonly detail: "json" | "shape" }
+  | { readonly kind: "unsupported-currency" }
+  | { readonly kind: "invalid-amount" }
+  | { readonly kind: "missing-balance-type"; readonly balanceType: string };
+
+/** Why a bank or its profile cannot be used on this route. `bank` is the id of the bank in the config. */
+export type Sb1SetupError =
+  | { readonly kind: "wrong-adapter"; readonly bank: string }
+  | { readonly kind: "profile-not-found"; readonly bank: string; readonly profileId: string }
+  /** The setting names something that this route does not deliver, or cannot use there. */
+  | { readonly kind: "unknown-field"; readonly profileId: string; readonly setting: string; readonly field: string }
+  /** The setting needs a value that stays the same, and this one is not known to. */
+  | { readonly kind: "unstable-field"; readonly profileId: string; readonly setting: string; readonly field: string };
+
+/** The keys of `FetchedTransaction.fields` on this route, in this order (§ Parsing, Fields). */
+export const SB1_FIELDS: readonly string[];
+/** Ids of the API that are not in `fields`, and that a profile may not name: "transaction_id" and "non_unique_id", in this order. */
+export const SB1_UNSTABLE_FIELDS: readonly string[];
+/** Balances that a profile can name: "balance" and "availableBalance", in this order; the names of the API. */
+export const SB1_BALANCE_TYPES: readonly string[];
+
+/** The bank's own profile, or this route's default for `profile: null`; or the first setup error (§ Profiles). */
+export function checkBank(
+  bank: BankConfig,
+  profiles: Readonly<Record<string, BankProfile>>,
+  refreshTokenDays: number,
+): Sb1Result<BankProfile, Sb1SetupError>;
+
+/** What the caller knows from facts, and the parser cannot see in an answer. */
 export type Sb1ParseRules = {
-  /** IANA zone in which a point in time becomes a day; config `sync.timezone`. */
-  readonly timeZone: string;
   /** True only when it is known that an answer lists every current pending item. */
   readonly pendingComplete: boolean;
 };
 
-/** Builds a FetchBatch from stored raw pages. `skipped` lists items that are neither booked nor pending. */
-export function parseTransactions(raw: RawTransactions, rawRef: string, profile: BankProfile, rules: Sb1ParseRules): Sb1Result<
-  { readonly batch: FetchBatch; readonly skipped: readonly { readonly index: number }[] },
-  Sb1ParseError
->;
+/** Builds a batch from a stored answer. Of the profile it reads only `amount_sign`. Never throws. */
+export function parseTransactions(
+  raw: RawTransactions,
+  rawRef: string,
+  profile: BankProfile,
+  rules: Sb1ParseRules,
+): Sb1Result<ParsedTransactions, Sb1ParseError>;
 
-/** The balance that the profile's `balance_type` names; "booked" when the profile names none. */
-export function parseBalance(raw: RawBalance, rawRef: string, profile: BankProfile, rules: Sb1ParseRules): Sb1Result<AccountBalance, Sb1ParseError>;
+/** The balance that the profile's `balance_type` names; "balance" when it names none. Never throws. */
+export function parseBalance(raw: RawBalance, rawRef: string, profile: BankProfile): Sb1Result<AccountBalance, Sb1ParseError>;
 ```
 
-<a id="fetching"></a>
+<a id="parser-incomplete"></a>
 
-### Fetching
+### What the parser says of an incomplete answer
 
-In this draft, `‹name›` stands for the name or place of something in the API's answer. Most of them are known since 2026-12-29: § What the checked facts settle
-has the real names and the rules of this draft that they make wrong. The follow-up spec task works them in.
+`parseTransactions` gives every item that it can read, and says in `incomplete`, in this order and each at most once, why the answer does not count as complete:
 
-**Requests.** The reader sends only `GET`, to `baseUrl` followed by one of the three templates. `{account}`, `{from}` and `{to}` are replaced by the
-account key and the days as `YYYY-MM-DD`, each encoded with `encodeURIComponent`. The headers are `accept` and `authorization: Bearer <accessToken>`. An
-access token that is not usable (§ Login and tokens) gives `access-refused` without a request.
+| Value | When | What may be missing |
+|---|---|---|
+| `errors` | the body in `answer` has errors (§ Requests and answers, Errors in an answer) | any item [?]: the text of the error is not used to tell which |
+| `row-limit` | the list has `rowLimit` items or more, with the `rowLimit` that is stored with the answer | items beyond the limit; the API gives no sign of a cut |
+| `skipped` | `skipped` is not empty | the items named there, which arrived but cannot be read with certainty |
 
-**Usable account key.** A text of 1 to 512 characters from `!` to `~`, but not `.` or `..`, which would change the path. In an answer, a JSON number counts
-as its text in the body.
+- An incomplete answer has `batch.pendingComplete` false, whatever the rules say, so ingest never marks a stored item as vanished because of it
+  (`src/ingest/SPEC.md` § Pending to booked, step 4).
+- `FetchBatch` promises that every booked item of each covered day is there. An incomplete batch does not keep that promise. It may be imported: equal items are
+  numbered from 0, so a later complete answer adds only what is missing. But the caller **must not count its window as imported**: the next fetch asks for the
+  same days again, before the first complete answer only as far as `ingest.fetch.first_fetch_days` goes back (`src/ingest/SPEC.md` § Incomplete answer, built by T182).
+- While every answer stays incomplete, that day stands still, and the alert "import stopped" follows (`src/alerts/SPEC.md` § Import that fails or stops). The user
+  of the app is told, and what did arrive is stored.
 
-**`listAccounts`.** Reads ‹accounts›, a list. A body that is not JSON gives "json"; one without the list, or in which two entries have the same key, gives
-"shape".
-
-- An entry that is not an object, or whose ‹account id› is not usable, is left out and counted in `accountsWithoutKey`.
-- `currency` is ‹account currency› when it matches `^[A-Z]{3}$`, else null.
-- `name` is ‹account name›: characters of the Unicode categories C, Zl and Zp are removed, the rest is trimmed and cut to 40 code points. Empty gives null.
-  The name of the account's holder is never read.
-- `numberEnd` is the last 4 characters of ‹account number›, after white space and dots are removed, when the rest is 8 to 64 characters from
-  `[A-Za-z0-9]`; else null.
-- `matchKey` equals `accountKey` when `accountKeyStable` is true, else null. The user then confirms each link again after a new login (T134).
-
-**`fetchAccount`.** The checks come first, and each gives its error for both parts without a request: the access token, then `window.from > window.to`
-(`invalid-window`), then an account key that is not usable (`invalid-link`). Then come the transactions, and then the balance.
-
-- `pages` and `body` are the bodies exactly as received. The fetch checks only that they are JSON ("json") and reads ‹next page›.
-- After `access-refused` for the transactions the balance gets the same error without a request. After any other error the balance is still fetched.
-- A stored answer holds no token. The adapter does not check that an answer is about the account that was asked for.
-
-**Pages** [?] (fact `sb1.personal_client.api.transaction_pages`):
-
-- If the API has pages, the next request is the first one with ‹next page› added, percent-encoded. A value that is null, absent or `""` ends the fetch; one
-  that is not a text or a number gives "shape". A value that was seen before gives `pagination-loop`, and more than `maxPages` pages `pagination-limit`.
-- If it has none, `pages` has one body.
-- If it has none but cuts a long list at a fixed number of items, an answer with that many items must not be taken as complete, because items would be
-  missing without a sign. The follow-up spec task then adds a rule for it.
-
-**Errors of a `GET`.** The order of § Errors and retries holds, with these differences: a 2xx body is read by the rules of the operation, 401 gives
-`access-refused` in place of step 4, and the `code` of `client-error` is always null. A `GET` is sent again after `network` or `server-error`, at most
-`maxRetries` times, each after `sleep(retryBackoffMs)`. No other error is tried again, and no redirect is followed.
+<a id="parsing"></a>
 
 ### Parsing
 
-**Shape.** Each page is JSON ("json") and has the list ‹transactions› ("shape"). `index` counts items over all pages from 0. An item that is not an object
-gives "shape".
+**Shape.** `raw.pages` has exactly one text, else "shape". The text is JSON, else "json"; a text that is nested too deeply to be read gives "json" too. It has the form
+of § What is stored: an object with `rowLimit`, a number written with digits only that is a safe integer ≥ 1, and `answer`, an object with a list `transactions`. Any
+other form, and an item that is not an object, gives "shape". Other members of the text, of `answer` and of an item are ignored.
 
-**Status** [?] (fact `sb1.personal_client.api.transaction_fields`). ‹booked› gives `booked` and ‹pending› gives `pending`. Any other text is left out and
-listed in `skipped` with its index only. A status that is not a text gives "shape". If the API gives no status, every item is booked.
+Each item is then judged in the order **status, amount, currency, date**. The first of them that cannot be read with certainty puts the item in `skipped`, with that
+reason and its index. One such item never stops the others, and nothing about it is guessed or rounded.
 
-**Pending items** [?] (fact `sb1.personal_client.pending_transactions`). The rules hold with and without them. `batch.pendingComplete` is
-`rules.pendingComplete`, which stays false while the fact is unknown. Ingest then never marks a pending item as vanished (`src/ingest/SPEC.md` D12); it is
-flagged as old after `pending_stale_after_days`.
+**Status.** `bookingStatus` `BOOKED` [L] gives `booked`, and `PENDING` [V] gives `pending`, written exactly so. Everything else is skipped: the portal does not list
+all values.
 
-**Amount.** ‹amount› is a text, or a JSON number that is read as its text in the body, so that it is never a floating-point value on the way
-(`JSON.parse` gives that text to its reviver [L, tried on 26.13.1 on 2026-12-28]). Core's `parseMoney` reads the text. What it refuses, also a third decimal
-or an exponent, and any other kind of value, gives `invalid-amount` for the whole account: nothing is rounded.
+**Amount.** `amount` is a JSON number. Its text in the answer is read by core's `parseMoney`, so that it is never a floating-point value on the way. An absent amount
+(the API marks it as optional), any other kind of value, and what `parseMoney` refuses, such as a third decimal, an exponent or a number out of range, is skipped.
 
-**Sign.** With the profile's `amount_sign` "debit_negative" the amount is as delivered, and with "debit_positive" it is turned around. Zero is `0`, never
-`-0`. If the API gives the direction in a field of its own [?] (fact `sb1.personal_client.api.amount_format`), the follow-up spec task changes this rule.
+**Sign.** The API has no field for the direction, and does not say which sign money out has [?] (fact `sb1.personal_client.api.amount_format`). With the profile's
+`amount_sign` "debit_negative" the amount is as delivered, and with "debit_positive" it is turned around. Zero is `0`, never `-0`.
 
-**Currency.** ‹currency› that is not three capital letters gives "shape"; another one than `NOK` gives `unsupported-currency`.
+**Currency.** An item can have `currencyCode`, `accountCurrency` and `currencyAmount`, all optional. It is unknown in which currency `amount` is when the purchase and
+the account have different ones [?], and only accounts in NOK are linked (`src/consent-command/SPEC.md`). So an item counts as NOK only when nothing in it speaks of
+another currency; else it is skipped:
 
-**Dates.** A date is one of these forms, after trimming a text; anything else counts as absent [?] (fact `sb1.personal_client.api.date_format`):
+1. Of the two codes, null, absent and an empty text count as absent. At least one is there, and each one that is there is exactly `NOK`.
+2. When `currencyCode` is absent, `currencyAmount` is absent or null. An amount in a currency that is not named could be of another one.
 
-- a text `YYYY-MM-DD` that is a real calendar date;
-- a text that starts with such a date and goes on with `T`, a real time `hh:mm`, `hh:mm:ss` or with a fraction, and nothing, `Z` or `±hh:mm`. Without `Z` or an
-  offset it is the date as written; else it is the day of that instant in `rules.timeZone`;
-- a JSON integer: milliseconds since 1970-01-01T00:00:00Z, and the day of that instant in `rules.timeZone`. A day before 2000-01-01 or after 2099-12-31 counts
-  as absent, so that seconds are not taken for milliseconds.
+Beyond that `currencyAmount` is not read, and it is never used as the amount.
 
-`bookingDate` of a booked item is the field that the profile's `booking_date_field` names, else `missing-date`; of a pending item it is null.
-`transactionDate` is `transaction_date`, else `bookingDate`, else `value_date`, else `booking_date`; none gives `missing-date`. A `timeZone` that the runtime
-does not know throws `RangeError`.
+**Dates.** A date is a JSON number whose text in the answer has only digits: milliseconds since 1970-01-01T00:00:00Z. It gives the day of that instant in the zone
+`Europe/Oslo`, whatever `sync.timezone` is, because the API counts days in Norwegian time. Any other kind of value counts as absent, and so does a day before
+2000-01-01 or after 2099-12-31, which seconds taken for milliseconds would give, and a number too large for a date.
 
-**Fields.** Every name of `SB1_FIELDS` is a key of `fields`, in the order of this table. A text is trimmed, a JSON number is its text in the body, and
-anything else or an empty text is null:
+- `transactionDate` is the day of `date`, the day on which the transaction was performed. Without it the item is skipped.
+- `bookingDate` of a booked item is the same day, and null for a pending one (§ The day of a transaction).
+
+**Fields.** Every name of `SB1_FIELDS` is a key of `fields`, in the order of this table. A text is trimmed; anything that is not a text, or is empty, gives null.
 
 | Key | Value |
 |---|---|
-| `transaction_id` | ‹transaction id› |
-| `status` | the status as delivered |
-| `booking_date`, `value_date`, `transaction_date` | the day by the rules above, or null |
+| `status` | `bookingStatus` as delivered |
+| `transaction_date` | the day of `date` |
+| `value_date` | the day of `interestDate` by the rules above, or null; it never makes an item skipped |
 | `amount` | the signed amount in øre, for example `"-12550"` |
 | `currency` | `"NOK"` |
-| `description` | ‹description›; `FetchedTransaction.description` is the same text, `""` when null |
-| `counterparty_name`, `counterparty_account` | ‹counterparty name›, ‹counterparty account› |
-| `type_code` | ‹transaction type› |
+| `description` | `description` |
+| `title` | `transactionTitle` |
+| `creditor_name` | `remoteAccountName` when the signed amount is below 0; else null |
+| `creditor_account` | `remoteAccountNumber` when the signed amount is below 0; else null |
+| `debtor_name` | `remoteAccountName` when the signed amount is above 0; else null |
+| `debtor_account` | `remoteAccountNumber` when the signed amount is above 0; else null |
+| `type_code` | `typeCode` |
 
-A name for which the API has nothing is always null. The list is settled before the first import: a later name changes the fingerprint of every stored item
-(`src/ingest/SPEC.md` § Keys).
+- `FetchedTransaction.description` is the field `description`, else `title`, else `""`.
+- The names for the other party are those of the other route, because the payment detection of `src/loans/SPEC.md` and the rules of `src/planner-baseline/SPEC.md` read
+  them. The API names only "the remote account"; the direction follows from the sign.
+- `id` and `nonUniqueId` are not in `fields`. The id "is not persistent, and may change over sessions" [V], so with it every item would look changed at each fetch and
+  give an event `booked-changed`. Whether `nonUniqueId` stays the same is unknown [?] (fact `sb1.personal_client.api.non_unique_id`). Both are in the stored answer.
+- The list is settled before the first import: a later name changes the fingerprint of every stored item once (`src/ingest/SPEC.md` § Keys).
 
-**Batch.** `window` is `raw.window`, and every transaction has `accountId` and `rawRef`.
+**Batch.** `window` is `raw.window`, and every transaction has `raw.accountId` and `rawRef`, in the order of the answer. An item whose day is outside the window stays
+in the batch; what happens to it is a rule of ingest. `pendingComplete` is `rules.pendingComplete` when `incomplete` is empty, else false. The rule stays false while it
+is unknown whether every pending item is listed [?] (§ Fact of the parser). A pending item is then flagged as old after `pending_stale_after_days`, and never marked as
+vanished.
 
-**Balance.** `parseBalance` reads ‹booked balance› or ‹available balance›, as `balance_type` says. A body that is not JSON gives "json", one that is not an
-object "shape", and an absent or null balance `missing-balance-type`. Amount and currency follow the rules above, with index 0 for `invalid-amount`, but the
-sign stays as delivered (`src/core/SPEC.md` § Adapter output types, Rules). `referenceDate` is ‹balance date›, or null.
+**Balance.** `parseBalance` reads a text of § What is stored. One that is not JSON, or is nested too deeply to be read, gives "json", and one that is not an object
+"shape". Then, in this order:
 
-- `balanceType` is "booked" or "available": here the name of a source field, where core speaks of a code as delivered.
-- If the API gives the balance only inside the list of accounts [?] (fact `sb1.personal_client.api.balance_fields`), the follow-up spec task first adds a rule
-  that keeps the balances of other accounts out of the stored answer.
+- `currencyCode` other than `NOK`, also null or absent, gives `unsupported-currency`.
+- The balance is the member that `balance_type` names, or `balance` when the profile has none. Absent, null or not a number gives `missing-balance-type` with that
+  name.
+- The number is read like an amount; what `parseMoney` refuses gives `invalid-amount`. The sign stays as delivered (`src/core/SPEC.md` § Adapter output types, Rules).
+- `balanceType` is the name, and `referenceDate` is null: the API gives no date. `accountId` is `raw.accountId`.
+
+Whether `balance` is the booked balance, and whether either of the two includes pending items, is unknown [?] (fact `sb1.personal_client.api.balance_fields`). That
+is why the names of the API are used, and not "booked".
+
+<a id="day-of-a-transaction"></a>
+
+#### The day of a transaction
+
+The list has no booking date; only the details of one transaction have it, which would cost one request for each item. So `bookingDate` is the day on which the
+transaction was performed. The API also selects by that day, so a window asks for whole days of it. That is what the keys of ingest need: they number equal items
+within one day (`src/ingest/SPEC.md` § Keys). By any other date, a day at the edge of a window would be only partly there. So `transaction_date` is the only
+`booking_date_field` that this route accepts.
+
+| Case | What follows |
+|---|---|
+| Pending on day 1, booked on day 3, `date` stays day 1 | The booked item has day 1. It is matched to the pending one, whose `transactionDate` is not after it, and becomes `booked` once |
+| As above, but `date` becomes day 3 when it is booked [?] | Matched too, when `pending_match_window_days` covers the two days |
+| As above, but `date` becomes a day before day 1 when it is booked [?] | Not matched: the booked item is new, and the pending one stays beside it, flagged as old after some days. The check by hand looks for this |
+| `date` of an item that is already booked changes later [?] | A new key: the item is stored twice. The check by hand looks for this |
+| Performed on day 1, first listed or booked on day 5 | Seen only if the window still covers day 1. `ingest.fetch.overlap_days` must be at least as long as that can take |
+| The API leaves out the first or the last day of a window [?] | An `overlap_days` of 1 or more covers it |
+| An item arrives whose day is outside the window [?] | Ingest leaves a booked one out until a window covers its day (`src/ingest/SPEC.md` § Pending to booked, step 1a) |
+
+- An item counts in the month in which it was performed, also when the bank books it in the next one.
+- The balance of the bank can count an item on a later day than this one. That alone gives no gap: the balance check goes by the answer that first lists the item as booked, not by its
+  day. A gap opens only when the balance has the item at an earlier or later fetch than that one (`src/reconcile/SPEC.md` § Balance check on the SB1 route, corrected by T187).
 
 <a id="profiles"></a>
 
@@ -680,134 +962,138 @@ sign stays as delivered (`src/core/SPEC.md` § Adapter output types, Rules). `re
 `checkBank` gives the first error in this order, or the profile:
 
 1. `bank.adapter` is not `"sb1"`: `wrong-adapter`.
-2. `bank.profile` is null: the default profile below, and no further check. Not a key of `profiles`: `profile-not-found`.
-3. `booking_date_field` is not `booking_date`, `value_date` or `transaction_date`: `unknown-field`.
-4. `balance_type` is present and not in `SB1_BALANCE_TYPES`: `unknown-field` with setting `balance_type`. When it is absent, the profile is returned with
-   "booked".
-5. `stable_id_field` and then each of `dedup_fields`: not in `SB1_FIELDS` gives `unknown-field`, and in `SB1_UNSTABLE_FIELDS` `unstable-field`.
+2. `bank.profile` is null: the default profile below, and no further check. Not an own key of `profiles`: `profile-not-found`.
+3. `booking_date_field` is not `transaction_date`: `unknown-field`.
+4. `balance_type` is present and not in `SB1_BALANCE_TYPES`: `unknown-field`.
+5. `stable_id_field` is present: `unstable-field`, whatever it names.
+6. Each of `dedup_fields`, in the order of the list: in `SB1_UNSTABLE_FIELDS` gives `unstable-field`, else not in `SB1_FIELDS` gives `unknown-field`.
 
-A valid profile is otherwise returned unchanged. `consent_days` is not used on this route: the end of the access comes from § Login and tokens.
+A valid profile is returned with all its settings unchanged; when it has no `balance_type`, the result has "balance" there. The profile that was passed in is not
+changed.
 
-**Default profile**, for `profile: null`:
+**Config options.** This part adds none. These existing settings of `profiles.<id>` (`src/config/SPEC.md`) count on this route. The column "Default profile" is the
+whole profile for `profile: null`; it has no other key. The examples are synthetic.
 
-| Setting | Value |
-|---|---|
-| `consent_days` | the argument `refreshTokenDays` (fact `sb1.personal_client.refresh_token_lifetime`) |
-| `dedup_fields` | `["booking_date", "amount", "description"]` |
-| `pending_has_stable_id` | `false`; no `stable_id_field`, no `pending_match` |
-| `amount_sign` | `"debit_negative"` |
-| `booking_date_field` | `"booking_date"` |
-| `balance_type` | `"booked"`; no `balance_check`, because the sign of a debt is unknown |
-
-`SB1_UNSTABLE_FIELDS` is `["transaction_id"]` while it is unknown whether that id stays the same [?] (fact `sb1.personal_client.api.transaction_fields`).
-When the checked fact says that it does, the follow-up spec task changes this: the list becomes empty, and `transaction_id` comes first in the default
-`dedup_fields`. That is decided before the first import, because changing `dedup_fields` later needs a migration (`src/ingest/SPEC.md` § Out of scope).
-
-### Facts and options of the second part
-
-The rules of § Options and facts hold here too. While a needed fact is unknown, nothing is fetched, and this part is not built before the facts in the rows
-"this part is not built" are checked.
-
-| Fact | Option or rule | Form | While it is unknown | Rules that need it |
+| Setting | Type | Default profile | What a profile of its own may have on this route | Example |
 |---|---|---|---|---|
-| `api.base_url` | `baseUrl` | an https origin | nothing is fetched | none; first use |
-| `api.accept_header` | `accept` | the value of the header | nothing is fetched | none; first use |
-| `api.accounts_request`, `api.balance_request`, `api.transactions_request` | the three templates | a template as below | nothing is fetched | Requests, only if a template cannot describe the request; first use |
-| `api.account_id_stable` | `accountKeyStable` | true only for `yes` | false; no refusal | none |
-| `api.account_fields` | ‹…› in `listAccounts` | description | this part is not built | `listAccounts` |
-| `api.transaction_pages` | § Fetching, Pages | description | this part is not built | Pages |
-| `api.transaction_fields` | ‹…› of an item, status, `SB1_UNSTABLE_FIELDS` | description | this part is not built | Status, Fields, § Profiles |
-| `api.amount_format` | amount, sign, currency | description | this part is not built | Amount, Sign, Currency, Balance |
-| `api.date_format` | dates, and the days in a request | description | this part is not built | Requests, Dates |
-| `api.balance_fields` | ‹…› of a balance | description | this part is not built | Balance |
-| `pending_transactions` [?] | `pendingComplete`; whether ‹pending› exists | true only when the value begins with `yes, all` | false; no refusal | Status, for the code ‹pending› |
-| `api.request_limits` | how often the import may fetch (route in `src/ingest`) | description | no route is built | none here |
+| `consent_days` | integer ≥ 1 | the argument `refreshTokenDays`, unchanged (fact `sb1.personal_client.refresh_token_lifetime`) | any; not used, because the end of the access comes from § Login and tokens | `20` |
+| `dedup_fields` | list of texts | `["transaction_date", "amount"]` | names of `SB1_FIELDS`; it should keep `amount` | `["amount", "description"]` |
+| `pending_has_stable_id` | boolean | `false` | only `false`: with `true` the config asks for a `stable_id_field`, which step 5 refuses | `false` |
+| `stable_id_field` | text | absent | must be absent | absent |
+| `pending_match` | object | absent | any; read by ingest | `{"window_days": 3}` |
+| `amount_sign` | `debit_negative` or `debit_positive` | `"debit_negative"` [?], to be checked by hand before the first import | either | `"debit_positive"` |
+| `booking_date_field` | text | `"transaction_date"` | only `transaction_date` | `"transaction_date"` |
+| `balance_type` | text | `"balance"` | a name of `SB1_BALANCE_TYPES`, or absent | `"availableBalance"` |
+| `balance_check` | object | absent, because the sign of a debt is unknown | any; only the balance check reads it, and it is set after the checks by hand of `src/reconcile/SPEC.md` § Balance check on the SB1 route | absent |
 
-- `baseUrl` has `https:`, no user name or password, and equals its `URL.origin`.
-- **Template**: starts with exactly one `/`, has no `#`, `\`, white space or segment `.` or `..`. It holds `{account}` exactly once for a balance and for
-  transactions, `{from}` and `{to}` exactly once for transactions, and no other brace.
-- `createSb1Reader` throws a `RangeError` with a fixed text when `baseUrl` or a template does not have its form.
-- The reader cannot send a `POST`. With `POST` to `tokenUrl` and `GET` for the three templates, the closed list of requests of the adapter is complete.
+**Why no `stable_id_field`.** No id of this route is known to be stable [?]. With one, ingest gives all pending items with the same value one key, and books an item on a
+pending one with the same value without looking at the amount (`src/ingest/SPEC.md` § Keys, and § Pending to booked, step 2.2). With a field such as `description` two
+purchases would become one, and the sum would be wrong.
 
-<a id="what-the-checked-facts-settle"></a>
+**Why the description is not in the default `dedup_fields`.** Whether a description stays the same when a list is fetched again is unknown [?]. Equal items of one day
+are numbered, so with day and amount alone the number of booked items, and their sum, are right for every complete answer:
 
-### What the checked facts settle
+| What happens | With day and amount | With the description too |
+|---|---|---|
+| A description changes after the import | an event `booked-changed`; nothing twice | the item is stored twice, and the sum is wrong |
+| Two different purchases of one amount on one day arrive together | both are kept, with their own texts | the same |
+| The second of them arrives in a later answer | both are kept; one can carry the text and the other party of the other, with an event `booked-changed` | both are kept, with their own texts |
 
-Read from the developer portal on 2026-12-29 (`docs/facts-log.md`). The rest of the draft was written before that. Where it differs from this section, this
-section is right, and the follow-up spec task changes the draft, its types and its examples.
+A wrong sum weighs more than a wrong text. A profile of its own can add `description`, before the first import: a later change of `dedup_fields` needs a migration
+(`src/ingest/SPEC.md` § Out of scope).
 
-| In the draft | In the API |
+### Fact of the parser
+
+`sb1.personal_client.pending_transactions` [V] gives `rules.pendingComplete`: true only when the value begins with `yes, all`, which it does not now; else false, and
+nothing is refused. The caller reads it, not the parser. No fact has to be checked before this part is built.
+
+### Acceptance criteria of parsing
+
+Tests use invented texts, profiles and banks. Nothing is sent.
+
+- [ ] SP1 **Shape.** Each stored text of P1 gives the named `invalid-response`. An empty list gives an empty batch with `incomplete` and `skipped` empty. For any texts
+      `parseTransactions` and `parseBalance` give a result and never throw.
+- [ ] SP2 **Status.** The items of P2 give `booked`, `pending` or a skipped item with the reason "status".
+- [ ] SP3 **Amount and sign.** The amounts of P3 give the named øre or a skipped item with the reason "amount". With `amount_sign` "debit_positive" each sign is
+      turned around, and zero is `0` with both, never `-0`.
+- [ ] SP4 **Currency.** The items of P4 give a transaction or a skipped item with the reason "currency".
+- [ ] SP5 **Dates.** The dates of P5 give the named day in `transactionDate`, in `fields.transaction_date`, and in `bookingDate` for a booked item (null for a pending
+      one), or a skipped item with the reason "date". An `interestDate` of the same values gives `value_date` or null, and never a skipped item. The result is the
+      same with every `TZ` of the process.
+- [ ] SP6 **Fields and description.** `fields` of P6 are exactly those named, with the keys of `SB1_FIELDS` in that order, and `description` is the text named. No value
+      of `id` or `nonUniqueId` is anywhere in the result.
+- [ ] SP7 **Incomplete.** The answers of P7 give the named `incomplete`, in the order of the type, and `batch.pendingComplete` is true only when `incomplete` is empty
+      and `rules.pendingComplete` is true. An item with several faults is skipped once, with the first reason in the order status, amount, currency, date.
+- [ ] SP8 **Batch.** `window`, `accountId` and `rawRef` are those passed in, the transactions are in the order of the answer, also one whose day is outside the window,
+      and every item of the answer is either a transaction or in `skipped`. The same input gives a deep-equal result, and the input is not changed.
+- [ ] SP9 **Balance.** `parseBalance` gives the results of P8, with the `accountId` and `rawRef` passed in. `amount_sign` changes none of them.
+- [ ] SP10 **Profiles.** `checkBank` gives the results of P9, the first error in the order of § Profiles, and exactly the default profile for `profile: null`. The
+      profiles that were passed in are not changed.
+- [ ] SP11 **Secrecy and wiring.** With markers in every text of a stored answer, no error and no entry of `skipped` holds one. `index.ts` also exports the names of
+      § Types of parsing and profiles, and no other new name. The rules of LT12 on imports, `node:fs` and the global `fetch` hold for the new files. Every fixture
+      carries `"_synthetic": true`.
+
+**Approved tests that change.** The tests phase of the code task changes only these, in `src/adapters/sb1`:
+
+| Test | Change |
 |---|---|
-| ‹accounts›; ‹account id›, ‹account name›, ‹account number›, ‹account currency› | `accounts`; `key`, `name`, `accountNumber`, `currencyCode` |
-| ‹booked balance›, ‹available balance›, ‹balance date› | `balance` (not stated that it is the booked one [?]), `availableBalance`, no date |
-| ‹transactions›, ‹next page› | `transactions`; there are no pages |
-| ‹transaction id›, status, ‹pending›, ‹booked› | `id`, `bookingStatus`, `PENDING`, `BOOKED` [L: only in a third-party copy of the specification] |
-| ‹amount›, ‹currency› | `amount`, a JSON number, and `currencyCode`; the API marks both as optional |
-| ‹description›, ‹counterparty name›, ‹counterparty account›, ‹transaction type› | `description`, `remoteAccountName`, `remoteAccountNumber`, `typeCode` |
-| transaction date, value date | `date`, `interestDate`, both milliseconds since 1970 |
-| booking date | not in the list; only the details of one transaction have `bookedDate` |
+| `sb1.wiring.test.ts`, the two tests under "LT12 exports" | the lists of names, and the titles that count or name them, grow by the names of SP11, beside those that LT12 and SF12 allow |
+| `sb1.invariants.test.ts`, the set `TECHNICAL` | may grow by 2000, 2099 and 2100, the years at the edges of § Parsing, Dates, if `data/` has the same number |
 
-Rules that the follow-up spec task has to change or add:
+From that task on, LT12 and SF12 are read together with SP11: the names of the three, and no other. No name in this module is written `bankId`, because the approved
+test on BankID refuses it; that is why the setup errors say `bank`.
 
-1. **Balance.** There is no `GET` for the balance of one account. It is read from the answer that lists the accounts, so `balanceRequest` and its template go.
-   That answer also holds the balances of other accounts and data about the holder: only the entry of the account that was asked for may be stored.
-2. **Incomplete lists.** An answer with status 200 can lack items: `transactions` can come with `errors` (such as `CREDIT_ACCOUNTS_FAILED`), and credit cards
-   that the bank cannot fetch are left out of `accounts`, which also has `errors`. An answer with an error in `errors` must not count as complete, and an
-   account that is missing from the list must not count as closed or as having no balance.
-3. **Row limit.** `rowLimit` is the maximum number of items, and its default is not stated [?]. A long list may be cut without a sign, as § Fetching, Pages
-   already fears.
-4. **Booking date.** The default profile has `booking_date_field` `booking_date`, which the list does not have, so every booked item would give `missing-date`.
-   Either the default becomes `transaction_date`, or a request for the details of each item is added, which costs calls (rule 6).
-5. **Transaction id.** It "is not persistent, and may change over sessions" [V]. `SB1_UNSTABLE_FIELDS` keeps `transaction_id`, and the default `dedup_fields`
-   stay without it. Whether `nonUniqueId` helps is [?].
-6. **Request limit.** Normally 60 requests each hour for each API [L].
-7. **Credit cards and pension agreements.** Their key does not work in the other requests of the Accounts API [V]. Whether a card's key works for
-   transactions is [?].
+### Invariants of parsing
 
-Still open, and only to be seen in a real answer by the user of the app, who reports the rule and never the data: the sign of money out and of a debt, how
-far back the history goes, whether both days of a window are included, and whether an account's key stays the same after a refresh and after a new login.
-
-### Invariants of the second part
-
-- Every request to the API itself is a `GET`.
-- Access tokens, account ids and answers are never logged and never in an error, except the currency of `unsupported-currency`.
-- Parsing is pure: it does not depend on the clock, and the same input gives a deep-equal result.
-- For any parsed transaction: it is `booked` exactly when `bookingDate` is not null, `amount` is a safe integer, and `fields` has exactly the keys of
-  `SB1_FIELDS`.
-- For any amount text that `parseMoney` accepts and that is also a JSON number, the text and the number give the same øre.
-- Output uses the shared adapter types from `core`; no type of this route is needed outside an adapter's caller.
+- An answer with errors, with `rowLimit` items or more, or with an item that cannot be read never has an empty `incomplete`, and never `pendingComplete` true.
+- The number of transactions plus the number of skipped items is the number of items in the answer.
+- For any parsed transaction: it is `booked` exactly when `bookingDate` is not null; `bookingDate` is then `transactionDate`; `amount` is a safe integer; and
+  `fields` has exactly the keys of `SB1_FIELDS`.
+- For any amount with at most two decimals and within the range of `Money`, the øre are exact: `parseMoney` of the text in the answer, with the sign of the profile.
+- For any two answers that differ only in the `id` and `nonUniqueId` of their items, the results are deep-equal.
+- Parsing is pure: it does not depend on the clock, on `TZ` or on an option of the reader.
 - Money is integer øre; no floating point for money.
 
-### Synthetic examples of the second part
+### Synthetic examples of parsing and profiles
 
-Setup: `baseUrl` `https://api.example`, `accept` `application/json`, `accountsRequest` `/syn/accounts`, `balanceRequest`
-`/syn/accounts/{account}/balance`, `transactionsRequest` `/syn/transactions?account={account}&from={from}&to={to}`, `maxRetries` 2, `retryBackoffMs` 1000,
-`maxPages` 3, access token `AT-1`, link `{accountId: "acc-001", accountKey: "key/1="}`, window `2026-03-01` to `2026-03-31`, `timeZone` `Europe/Oslo`, the default
-profile. `{‹x›: …}` is an object in which `x` has that value. A value in quotes is a text; one without is a JSON number.
+Setup: the window and account of § Synthetic examples of fetching, `rawRef` `raw-1`, the default profile, `rules.pendingComplete` true. A stored text is
+`{"rowLimit":100,"answer":{"transactions":[…]}}` unless the row says otherwise. `D1` stands for `1772406000000`, the milliseconds of `2026-03-01T23:00:00Z`, which is
+midnight at the start of 2026-03-02 in Norway. In P2 to P5 each value is put in `ITEM`; "absent" takes the member out.
+
+`ITEM` is `{"id":"ID-1","nonUniqueId":"NU-1","bookingStatus":"BOOKED","date":D1,"interestDate":D1,"amount":-125.50,"currencyCode":"NOK","description":" Example shop ","transactionTitle":"Purchase","remoteAccountName":"Example shop AS","remoteAccountNumber":"SYNTH-0002","typeCode":"SYN"}`.
 
 | # | Input | Expected |
 |---|---|---|
-| D1 accounts | `{‹account id›: "key/1=", ‹account name›: " Example\u0007  Account ", ‹account number›: "0000.00.01234", ‹account currency›: "NOK"}`, `{‹account id›: 42, ‹account number›: "1234"}`, `{‹account id›: ".."}`, `7`; `accountKeyStable` false / true | two accounts: `key/1=`, `Example  Account`, `1234`, `NOK`, and `42` with null for name, number end and currency; `accountsWithoutKey` 2; every `matchKey` null / equal to the `accountKey` |
-| D2 requests | `fetchAccount` | `GET https://api.example/syn/transactions?account=key%2F1%3D&from=2026-03-01&to=2026-03-31`, then `GET https://api.example/syn/accounts/key%2F1%3D/balance` |
-| D3 errors | transactions 503, 503, 200 / 503 three times / no connection three times / 429 / 401 / 403 / 302 / `<html>` with status 200 | ok, 3 requests, 2 sleeps of 1000 / `server-error` 503, attempts 3 / `network` "network", attempts 3 / `rate-limited` null, 1 request / `access-refused` for both parts, 1 request in all / `client-error` 403 null / `client-error` 302 null / "json" |
-| D4 amounts | ‹amount› −125.50 / 1000 / 0.1 / −0.0 / 12.345 / 1e3 / `"1 000,00"` / null, at index 4 | −12550 / 100000 / 10 / 0 / `invalid-amount` 4 for the other four |
-| D5 dates | `"2026-03-02"` / `"2026-03-01T23:30:00Z"` / `"2026-03-01T23:30:00"` / the milliseconds of `2026-03-02T00:00:00+01:00` / those of `2026-07-01T00:00:00+02:00` / the seconds of the first instant / `"2026-02-30"` / `"02.03.2026"` | 2026-03-02 / 2026-03-02 / 2026-03-01 / 2026-03-02 / 2026-07-01 / absent for the other three |
-| D6 balance | `{‹booked balance›: 1500.00, ‹available balance›: -20.5}` in NOK; default profile / own profile with `balance_type` "available" and "debit_positive" / the default profile and no ‹booked balance› | 150000, "booked" / −2050, "available" / `missing-balance-type` "booked"; `referenceDate` null in the first two |
-| D7 profiles | adapter `enable-banking` / profile `p9`, which does not exist / `booking_date_field` `posted` / `balance_type` `ITAV` / `dedup_fields` `["entry_reference"]` / `stable_id_field` `transaction_id` | `wrong-adapter` / `profile-not-found` / `unknown-field` for the next three / `unstable-field` |
-| D8 options | `baseUrl` `http://api.example`, `https://api.example/`, `https://u@api.example`; `transactionsRequest` without `{to}`, with `{account}` twice, with `{page}`, `//other.example/x`, `/syn/../x`, with `#` | `RangeError` for each |
+| P1 shape | `pages` `[]`, or two texts / `<html>`; the usual text where `answer` also has a list nested 100 000 levels deep / `[]`; `{"answer":{"transactions":[]}}`; `rowLimit` 0, 1.5, `"100"`; `"answer":[]`; `"answer":{}`; an item `7` | "shape" for both / "json" for both / "shape" for the eight |
+| P2 status | `bookingStatus` `BOOKED` / `PENDING` / `booked`, `RESERVED`, null, absent, 7 | booked / pending / skipped "status" for the five |
+| P3 amounts | `amount` −125.50 / 1000 / 0.1 / −0.0 / 12.345, 1e3, 99999999999999999, `"125.50"`, null, absent | −12550 / 100000 / 10 / 0 / skipped "amount" for the six |
+| P4 currency | `currencyCode` and `accountCurrency`: `NOK`, absent / `NOK`, `NOK` / null, `NOK` / `""`, `NOK` / absent, absent / `EUR`, absent / `EUR`, `NOK` / `NOK`, `EUR` / 7, `NOK` / `nok`, absent | a transaction for the first four / skipped "currency" for the other six |
+| P4 with `currencyAmount` | `currencyCode`, `accountCurrency` and `currencyAmount`: `NOK`, `NOK`, −125.50 / absent, `NOK`, null / absent, `NOK`, −11.00 | a transaction for the first two / skipped "currency" |
+| P5 dates | the milliseconds of `2026-03-01T23:00:00Z` / one millisecond less / of `2026-06-30T22:00:00Z` / of `1999-12-31T23:00:00Z` / one less / of `2099-12-31T23:00:00Z` / the seconds of the first / `D1` with `.0` / `D1` as a text / `"2026-03-02"` / −1 / a number of 20 digits / null | 2026-03-02 / 2026-03-01 / 2026-07-01 / 2000-01-01 / skipped "date" for the other nine |
+| P6 fields | `ITEM` / `ITEM` with `amount` 125.50 / with `amount` 0 / without `description` / without `description` and `transactionTitle` | `status` `BOOKED`, both dates `2026-03-02`, `amount` `-12550`, `currency` `NOK`, `description` `Example shop`, `title` `Purchase`, `creditor_name` `Example shop AS`, `creditor_account` `SYNTH-0002`, both debtor fields null, `type_code` `SYN`; description `Example shop` / `amount` `12550`, the two values are in the debtor fields, the creditor fields null / `amount` `0`, all four null / `fields.description` null, description `Purchase` / both fields null, description `""` |
+| P7 incomplete | one `ITEM` / with `"errors":[]` / with `"errors":"E"` / `rowLimit` 2 and two items / `rowLimit` 2 and three / an item without `amount` and `date` / `rowLimit` 1, `"errors":["E"]` and an item with the status `X` | `[]`, `pendingComplete` true / the same / `["errors"]` / `["row-limit"]` / `["row-limit"]` / `["skipped"]`, reason "amount" / `["errors","row-limit","skipped"]`; `pendingComplete` false for the last five |
+| P8 balance | the first text of G7; default profile / with `balance_type` "availableBalance" and "debit_positive" / with `"balance":null` / with `"balance":1e3` / `"currencyCode":"EUR"`, or null / `<html>` / `[]` | 150000, "balance", `referenceDate` null / −2050, "availableBalance", `referenceDate` null / `missing-balance-type` "balance" / `invalid-amount` / `unsupported-currency` / "json" / "shape" |
+| P9 bank | adapter `enable-banking`, also with a profile that does not exist / profile `p9` or `constructor`, neither in `profiles` / `profile` null and 20 days | `wrong-adapter` / `profile-not-found` / the default profile with `consent_days` 20 |
+| P9 settings, each in a profile that is valid without it | `booking_date_field` `booking_date`, or `value_date` / `balance_type` `booked` / `dedup_fields` `["entry_reference"]` / `dedup_fields` `["amount", "transaction_id"]`, or `["non_unique_id"]` / `pending_has_stable_id` true with `stable_id_field` `non_unique_id`, `description` or `entry_reference` | `unknown-field` for the first three / `unstable-field` for the last two; each with the id of the profile, the setting and the name that is refused |
+| P9 order and result | `booking_date_field` `value_date` with `stable_id_field` `description` / `dedup_fields` `["entry_reference", "transaction_id"]` / a valid profile without `balance_type` / a profile with every value of the column "Example" in § Profiles | `unknown-field` for `booking_date_field` / `unknown-field` for `entry_reference` / the profile with `balance_type` "balance" / the profile unchanged |
 
-### Out of scope and open questions of the second part
+### Out of scope of parsing
 
-- Out of scope: accounts in another currency than NOK, and currency conversion; splitting a window that is too long for the API, and history before the first
-  window.
-- The status `PENDING` exists [V]. Whether all pending items are delivered, and what stays the same when one is booked, is [?] (fact
-  `sb1.personal_client.pending_transactions`).
-- Whether an account's id changes with a refresh or a login [?] (fact `sb1.personal_client.api.account_id_stable`). A stored link with an old id gives
-  `client-error` [L], so the import fails and says so.
-- Whether a description stays the same when a list is fetched again [?]. If it changes, the default profile imports the item twice; the fact about the
-  transaction fields decides the default before the first import.
-- Whether a large amount can come as a JSON number with an exponent [?]. It would give `invalid-amount`, never a wrong amount.
-- In which time zone a date that is a point in time is meant: the one example in the developer portal is midnight in Norway [L]; `sync.timezone` is used.
-- Whether the developer terms allow automatic calls, and how far back the history goes [?] (facts `sb1.personal_client.api.request_limits` and
-  `sb1.personal_client.api.transaction_pages`).
-- Loan endpoints [?].
+- Accounts in another currency than NOK, purchases whose amount may be in another currency, and currency conversion.
+- Credit cards (§ Out of scope, follow-up task).
+- What a caller does with an incomplete answer and a skipped item (`src/ingest/SPEC.md` § Incomplete answer and § SB1 route), and with `balance_check`
+  (`src/reconcile/SPEC.md` § Balance check on the SB1 route).
+- Checking an amount against the range of ingest (`src/ingest/SPEC.md` § Amounts), which ingest does itself.
+
+### Open questions of parsing
+
+None of these holds up building this part. They are checked by hand like those of fetching, before the first import; only the rule is reported, never the data.
+
+- The sign of money out, and of a debt in a balance [?]. A wrong `amount_sign` turns every amount around, so this is checked first.
+- `sb1.personal_client.api.non_unique_id` [?]: what `nonUniqueId` is, and whether it stays the same. If it does, a profile could use it; that is a change of this
+  section, before the first import.
+- Whether `date` changes when a pending item is booked, or later [?], and how long a purchase takes to be listed and booked (§ The day of a transaction).
+- In which currency `amount` is when the purchase was in another one [?] (fact `sb1.personal_client.api.amount_format`). Such an item is skipped, so the answer stays
+  incomplete while the window covers it.
+- Which values `bookingStatus` has besides `PENDING` [V] and `BOOKED` [L] is unknown [?]. An item with another one is skipped, and the answer is then incomplete.
+- Whether a large amount can come as a number with an exponent [?]. The item would be skipped, never read as a wrong amount.

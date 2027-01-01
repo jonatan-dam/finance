@@ -49,6 +49,7 @@ The page shows hypothetical financial values, so leaks matter more than convenie
 - The decision about the baseline file does not change: plain JSON that the user maintains, read-only to the app. With the
   optional setting `planner_web.stored_baseline` the page also reads stored data, and the file holds only what is entered by
   hand (`src/planner-web/SPEC.md` § Baseline from stored data; not built yet).
+- T174 builds it. The decision still does not change.
 
 ## Sources
 

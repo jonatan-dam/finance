@@ -125,12 +125,12 @@ describe("IC12 the examples of the SPEC", () => {
     ]);
   });
 
-  it("N7 no route: the account comes after the run, although its bank is first in the config", async () => {
+  it("N7 an SB1 bank without settings: its account has a problem and comes first, and bank-b is imported", async () => {
     const w = await world({ config: [withBankA] });
     const ran = await command(w, at("06:05"));
     expect(ran.code).toBe(2);
-    expect(ran.out).toEqual([...N1, skipped("acc-001", "no-route")]);
-    expect(withoutCalls(ran.err)).toEqual([]);
+    expect(ran.out).toEqual([skipped("acc-001", "bank-problem"), ...N1]);
+    expect(ran.err).toEqual(["bank-a: adapters.sb1 is not set", ...CALLS, ...CALLS]);
   });
 
   it("N8 failed import: shown again as a leftover by the next command, and 2 both times", async () => {

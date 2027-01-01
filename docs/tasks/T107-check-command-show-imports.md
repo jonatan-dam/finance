@@ -133,5 +133,5 @@ Done by the user of the app, never by an AI session or a test. It does not hold 
 
 | Step | Date | Result |
 |---|---|---|
-| H9 with `--show-imports` in a terminal: one line for each account, before that of the transfers | | |
-| H10 with `--show-imports` to a file and through a pipe: refused | | |
+| H9 with `--show-imports` in a terminal: one line for each account, before that of the transfers | 2026-12-31 | ok; the line for a bank with the adapter `sb1` not seen, the test config has none |
+| H10 with `--show-imports` to a file and through a pipe: refused | 2026-12-31 | ok |

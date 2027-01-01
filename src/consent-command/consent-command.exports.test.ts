@@ -1,6 +1,7 @@
 // T073 and T074 consent command: exports and imports (src/consent-command/SPEC.md § Public API, § Imports and
 // disk; acceptance criterion CC1), and T078: the entry file main.ts, the module's one exception (§ Entry file; CC31).
 // T155: the names of the SB1 route (CC1 as amended, and SL12); their types are in sb1.types.test.ts.
+// T178: one more function, `sb1ReaderOptions`.
 // T149: the questions in a terminal are in src/terminal, not here (src/terminal/SPEC.md, TQ9).
 // Checked over the module's source files, tests excluded. The package.json half of CC1 and CC31
 // (the script `finance:consent`, no new dependency) is not a test here: no change in src/ could make such a test
@@ -53,7 +54,7 @@ function exportedNames(text: string): string[] {
 }
 
 describe("CC1 exports", () => {
-  it("index.ts exports exactly the six functions of the SPEC at run time", () => {
+  it("index.ts exports exactly the seven functions of the SPEC at run time", () => {
     expect(Object.keys(consentCommand).sort()).toEqual([
       "aggregatorOptions",
       "readBankConsent",
@@ -61,11 +62,12 @@ describe("CC1 exports", () => {
       "refreshSb1Access",
       "runConsentCommand",
       "sb1LoginOptions",
+      "sb1ReaderOptions",
     ]);
     for (const value of Object.values(consentCommand)) expect(typeof value).toBe("function");
   });
 
-  it("with the types counted, index.ts exports exactly those six and the six types of the SPEC", () => {
+  it("with the types counted, index.ts exports exactly those seven and the six types of the SPEC", () => {
     const text = sources.find(({ file }) => file === INDEX)?.text ?? "";
     expect(exportedNames(text).sort()).toEqual([
       "BankConsent",
@@ -80,6 +82,7 @@ describe("CC1 exports", () => {
       "refreshSb1Access",
       "runConsentCommand",
       "sb1LoginOptions",
+      "sb1ReaderOptions",
     ]);
   });
 

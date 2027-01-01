@@ -61,11 +61,11 @@ describe("IC11 a stop signal", () => {
     expect(ran).toMatchObject({
       code: 2,
       out: [
+        skipped("acc-001", "stopped"),
         skipped("acc-003", "stopped"),
         skipped("acc-004", "stopped"),
-        skipped("acc-001", "no-route"),
       ],
-      err: ["stopped by a signal"],
+      err: ["bank-a: adapters.sb1 is not set", "stopped by a signal"],
       requests: [],
     });
     const lines = ran.steps.flatMap((s) => ("line" in s ? [s.line] : []));
@@ -81,15 +81,16 @@ describe("IC11 out and err that throw on every line change nothing", () => {
     expect(ran).toMatchObject({ code: 0, out: N1, err: [...CALLS, ...CALLS] });
   });
 
-  it("in a refusal, in a command without a route and in one without an account", async () => {
+  it("in a refusal, in a command with only an SB1 bank without settings and in one without an account", async () => {
     expect(await command(await world(), at("06:05"), { deaf: true, args: ["x"] })).toMatchObject({
       code: 1,
       err: ["the command takes no arguments"],
     });
-    const noRoute = await world({ consents: [], config: [withBankA, withoutRoute] });
-    expect(await command(noRoute, at("06:05"), { deaf: true })).toMatchObject({
+    const onlySb1 = await world({ consents: [], config: [withBankA, withoutRoute] });
+    expect(await command(onlySb1, at("06:05"), { deaf: true })).toMatchObject({
       code: 2,
-      out: [skipped("acc-001", "no-route")],
+      out: [skipped("acc-001", "bank-problem")],
+      err: ["bank-a: adapters.sb1 is not set"],
     });
     const none: Edit = (doc) => (doc.accounts = []);
     const empty = await world({ consents: [], config: [none] });

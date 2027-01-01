@@ -1,5 +1,5 @@
 // Public API of src/ingest (SPEC.md § Public API › Dedup, T004, T019 and T024 amendments; § Schedule, the
-// parts of T067, T068, T069, T088 and T105).
+// parts of T067, T068, T069, T088 and T105; § SB1 route, T184).
 
 export type { FetchBatch, FetchedTransaction } from "../core/index.js";
 export type {
@@ -24,6 +24,9 @@ export type {
   LocalMinute,
   RawTransactionPages,
   RouteError,
+  Sb1RouteAccess,
+  Sb1RouteAccessError,
+  Sb1RouteError,
   ScheduleRules,
   SkipReason,
   StoredImportProgress,
@@ -38,5 +41,6 @@ export { storedImportedTo } from "./imported-day.js";
 export { planImport } from "./plan.js";
 export { createEnableBankingRoute } from "./route.js";
 export { ingestRules } from "./rules.js";
+export { createSb1Route } from "./sb1-route.js";
 export { decideFetch, fetchWindow } from "./schedule.js";
 export { storedRecords } from "./stored-records.js";

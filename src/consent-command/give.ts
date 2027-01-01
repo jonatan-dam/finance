@@ -1,12 +1,13 @@
 // `give` (SPEC.md § Give and renew, T074, T075), first or a renewal. The order of saves and requests is the point of
 // this file (ADR 0020): every session that may be open at the aggregator is in the store before the next step, first
-// in `mayBeOpen`, then in `toEnd`, and only when it is linked as `current`.
+// in `mayBeOpen`, then in `toEnd`, and only when it is linked as `current`. An SB1 bank goes to give-sb1.ts (T178).
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type {
   ConsentSession,
   EbError,
   EnableBankingAdapter,
 } from "../adapters/enable-banking/index.js";
+import { ask, askForCode } from "./approval.js";
 import {
   type BankRun,
   bankRun,
@@ -18,27 +19,23 @@ import {
   loadOrReport,
   showStatus,
 } from "./bank-run.js";
-import { CONSENT_ID_BYTES, MAX_PASTES, STATE_BYTES } from "./limits.js";
-import { askForLinks, PASTE_PROMPT, sortAccounts, type StoredLinks } from "./linking.js";
+import { giveAccess } from "./give-sb1.js";
+import { CONSENT_ID_BYTES, STATE_BYTES } from "./limits.js";
+import { askForLinks, sortAccounts, type StoredLinks } from "./linking.js";
 import {
   failedLine,
   leftOutLine,
   mayBeOpenLine,
-  mayEndEarlierLine,
   notActiveLine,
   notChangedLine,
   notLinkedLine,
-  OPEN_ADDRESS,
-  pasteLine,
   stoppedLine,
   UNEXPECTED,
 } from "./output.js";
-import { readBankAddress, readPaste } from "./paste.js";
 import { randomText } from "./random-text.js";
-import type { GiveReady } from "./start.js";
+import type { GiveConsentReady, GiveReady } from "./start.js";
 import {
   addPossibleSession,
-  isAfter,
   removePossibleSession,
   removeSession,
   stopUsing,
@@ -55,14 +52,19 @@ type Progress = {
 };
 
 type Run = Pick<CommandRun, "io" | "out" | "err"> & {
-  readonly ready: GiveReady;
+  readonly ready: GiveConsentReady;
   readonly bank: BankRun;
   readonly adapter: EnableBankingAdapter;
   readonly progress: Progress;
 };
 
-/** Steps 1 to 11. Never rejects; the caller closes the store. */
+/** Never rejects; the caller closes the store. */
 export async function give(command: CommandRun, ready: GiveReady): Promise<0 | 1 | 2> {
+  return ready.route === "sb1" ? giveAccess(command, ready) : giveConsent(command, ready);
+}
+
+/** Steps 1 to 11 for an aggregator bank. */
+async function giveConsent(command: CommandRun, ready: GiveConsentReady): Promise<0 | 1 | 2> {
   const { io, out, err } = command;
   const run: Run = {
     io,
@@ -94,49 +96,21 @@ async function getConsent(run: Run): Promise<string | null> {
   return links !== null && (await use(run, session, links)) ? session.sessionId : null;
 }
 
-// ---- Injected functions with a rule of their own ----
-
-/** Null also when a stop signal has come before or during the question. */
-async function ask({ io }: Run, prompt: string, hidden: boolean): Promise<string | null> {
-  if (io.stopped()) return null;
-  const answer = await io.ask(prompt, { hidden });
-  return io.stopped() ? null : answer;
-}
-
 // ---- Steps 1 to 3 ----
 
 type Approval = { readonly code: string; readonly state: string };
 
 async function approve(run: Run): Promise<Approval | null> {
-  const { io, ready, out, err, adapter } = run;
-  const { bankId, aspsp, validUntil, redirectUrl, earlier, startedAt } = ready;
+  const { io, ready, err, adapter } = run;
+  const { bankId, aspsp, validUntil, redirectUrl } = ready;
   const state = randomText(io, STATE_BYTES, "base64url");
   const started = await adapter.startAuthorization({ aspsp, validUntil, redirectUrl, state });
   if (!started.ok) {
     err(failedLine(bankId, "start", started.error));
     return null;
   }
-  const address = readBankAddress(started.value.url);
-  if (address === null) {
-    err(failedLine(bankId, "start", { kind: "invalid-response", detail: "shape" }));
-    return null;
-  }
-  if (earlier !== null && isAfter(earlier.validUntil, startedAt)) out(mayEndEarlierLine(bankId));
-  out(OPEN_ADDRESS);
-  out(address);
-
-  for (let pastes = 0; pastes < MAX_PASTES; pastes += 1) {
-    const pasted = await ask(run, PASTE_PROMPT, true);
-    if (pasted === null) {
-      err(stoppedLine(bankId));
-      return null;
-    }
-    const code = readPaste(pasted, redirectUrl, state);
-    if (code.ok) return { code: code.value, state };
-    err(pasteLine(code.error));
-    if (code.error === "not-approved") return null;
-  }
-  return null;
+  const code = await askForCode(run, { ...ready, address: started.value.url, state });
+  return code === null ? null : { code, state };
 }
 
 // ---- Steps 4 to 6 ----
@@ -232,7 +206,7 @@ async function link(run: Run, session: ConsentSession): Promise<StoredLinks | nu
     return null;
   }
   const links = await askForLinks(sorted, ready.accountIds, ready.earlier?.links ?? [], (prompt) =>
-    ask(run, prompt, false),
+    ask(io, prompt, false),
   );
   if (links.ok) return links.value;
   err(notLinkedLine(bankId, links.error));

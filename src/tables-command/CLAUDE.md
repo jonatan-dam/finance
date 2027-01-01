@@ -1,8 +1,8 @@
 # src/tables-command
 
 Purpose: Composition root of one download of the published withholding tables: config, facts, one call of `fetchWithholdingTables`, one line and an exit code.
-Read SPEC.md first. Public API: `src/tables-command/index.ts` (nothing else is imported from outside). Not built yet: T159 builds the function, a follow-up
-task the entry file.
+Read SPEC.md first. Public API: `src/tables-command/index.ts` (nothing else is imported from outside). T158 is the spec, T159 builds the function; a
+follow-up task specifies and builds the entry file, and until then nothing starts the function.
 
 ## Invariants
 - `runTablesCommand` never rejects. Exit codes: 0 the file of the year is there and valid, downloaded now or before; 1 refused before

@@ -1,0 +1,19 @@
+{
+  "_synthetic": true,
+  "description": "Shared setup of the synthetic examples RX1 to RX9 in src/ingest/SPEC.md (Synthetic examples of the SB1 route, T184), next to schedule-setup.json. Every id, key, amount and time is invented.",
+  "source": "src/ingest/SPEC.md, Synthetic examples of the SB1 route, setup",
+  "consentId": "c1",
+  "links": [
+    { "accountId": "acc-001", "accountKey": "key-1" },
+    { "accountId": "acc-002", "accountKey": "key-2" }
+  ],
+  "ingest": {
+    "pending_match_window_days": 5,
+    "pending_amount_tolerance_ore": 5000,
+    "pending_stale_after_days": 10
+  },
+  "overlapDays": 10,
+  "accessMinutes": 5,
+  "window": { "from": "2026-02-28", "to": "2026-03-10" },
+  "balance": "{\"currencyCode\":\"NOK\",\"balance\":1500.00,\"availableBalance\":-20.5}"
+}

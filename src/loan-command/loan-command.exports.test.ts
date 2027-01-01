@@ -1,4 +1,5 @@
-// T146 loan command: exports and imports (src/loan-command/SPEC.md § Public API, § Imports and disk; criterion LC1).
+// T146, T164, T167 loan command: exports and imports (src/loan-command/SPEC.md § Public API, § Imports and disk, § Payments,
+// § Year-end check; criteria LC1, LY1 and LR1).
 // Checked over the module's source files, tests excluded. "No new dependency" is not a test here: no change in src/ could
 // make it fail. The dependencies are pinned by B15 (src/actual-sync/create-client.dependency.test.ts).
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -80,7 +81,7 @@ describe("LC1 exports", () => {
 });
 
 describe("LC1 imports", () => {
-  const ALLOWED = ["core", "config", "facts", "secret-refs", "store", "loans"].map(
+  const ALLOWED = ["core", "config", "facts", "secret-refs", "store", "loans", "ingest"].map(
     (name) => `../${name}/index.js`,
   );
 
@@ -91,7 +92,7 @@ describe("LC1 imports", () => {
     expect(importers.map(({ file }) => file)).toEqual([START]);
   });
 
-  it("every import is a file of the module or one of the six index files: no package and no node: built-in", () => {
+  it("every import is a file of the module or one of the seven index files: no package and no node: built-in", () => {
     expect(sourcesButMain.map(({ file }) => file)).toContain(START);
     for (const { file, text } of sourcesButMain) {
       const refused = importSpecifiers(text).filter(
@@ -102,11 +103,21 @@ describe("LC1 imports", () => {
     }
   });
 
-  it("of src/facts, src/store and src/loans it uses only the functions that the SPEC names, and types", () => {
+  it("of src/facts, src/store, src/loans and src/ingest it uses only the functions that the SPEC names, and types", () => {
     const functions: Readonly<Record<string, readonly string[]>> = {
       "../facts/index.js": ["loadFacts"],
       "../store/index.js": ["openStore"],
-      "../loans/index.js": ["compareLoanBalances", "createLoanBalance", "readLoanBalances"],
+      "../loans/index.js": [
+        "checkLoanYear",
+        "compareLoanBalances",
+        "createLoanBalance",
+        "divideLoanPayments",
+        "findLoanPayments",
+        "missingLoanPayments",
+        "readLoanBalances",
+        "totalLoanPayments",
+      ],
+      "../ingest/index.js": ["storedImportedTo", "storedRecords"],
     };
     for (const [spec, allowed] of Object.entries(functions)) {
       const names = sources.flatMap(({ text }) => namesFrom(text, spec));

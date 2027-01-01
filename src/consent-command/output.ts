@@ -1,11 +1,16 @@
-// Every line of the consent command (SPEC.md § Output, § Messages, T074, T075, T077, T156). No other file builds a
+// Every line of the consent command (SPEC.md § Output, § Messages, T074, T075, T077, T156, T178). No other file builds a
 // line. Lines hold ids from the config, the store or the facts, counts, kinds, rules and times only: never a session
 // id, token, claim, code, state, uid, account key, match key, name, number end or secret. The bank's address is the one text from outside, and paste.ts
 // checks it first.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { EbError, EbLogEntry } from "../adapters/enable-banking/index.js";
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
-import type { Sb1LogEntry, Sb1TransportError } from "../adapters/sb1/index.js";
+import type {
+  Sb1LogEntry,
+  Sb1LoginError,
+  Sb1ReadError,
+  Sb1TransportError,
+} from "../adapters/sb1/index.js";
 import type { SecretError } from "../secret-refs/index.js";
 import type { FactError } from "./fact-options.js";
 import type { StoredAccess } from "./stored-access.js";
@@ -40,6 +45,8 @@ export const UNEXPECTED = "unexpected error";
 
 export const setupLine = (bankId: string, kind: EbError["kind"]): string => `${bankId}: ${kind}`;
 export const noAccountLine = (bankId: string): string => `${bankId}: no account is configured`;
+export const noSb1SettingsLine = (bankId: string): string => `${bankId}: adapters.sb1 is not set`;
+export const noBankKeyLine = (bankId: string): string => `${bankId}: bank_key is not set`;
 export const factLine = (id: string, problem: "unknown" | "invalid"): string =>
   `fact ${id}: ${problem}`;
 export const credentialsLine = (bankId: string): string =>
@@ -64,7 +71,7 @@ export type Sb1SetupError =
 /** Why the refresh of an SB1 bank failed; for `refresh-failed` its cause. */
 type Sb1RefreshError = Exclude<Sb1AccessError, { kind: "refresh-failed" }> | Sb1TransportError;
 
-type StepError = EbError | Sb1SetupError | Sb1RefreshError;
+type StepError = EbError | Sb1SetupError | Sb1RefreshError | Sb1LoginError | Sb1ReadError;
 
 /** The kind, with the HTTP status or the id of the fact when there is one. Never the code: it is from the response. */
 function errorText(error: StepError): string {
@@ -82,7 +89,7 @@ function errorText(error: StepError): string {
 
 export const failedLine = (
   bankId: string,
-  step: "start" | "exchange" | "ending a session" | "check",
+  step: "start" | "exchange" | "listing the accounts" | "ending a session" | "check",
   error: StepError,
 ): string => `${bankId}: ${step} failed: ${errorText(error)}`;
 
@@ -104,8 +111,15 @@ export const notSavedLine = (
 export const leftOutLine = (
   bankId: string,
   count: number,
-  why: "in another currency" | "without an id",
+  why:
+    | "in another currency"
+    | "without an id"
+    | "that this route cannot import, such as credit cards",
 ): string => `${bankId}: ${String(count)} accounts ${why}`;
+
+/** Before the first question: a link can be lost because the bank did not list its account. */
+export const listErrorsLine = (bankId: string): string =>
+  `${bankId}: the bank reported errors with the list of accounts; an account can be missing`;
 
 export const notLinkedLine = (
   bankId: string,

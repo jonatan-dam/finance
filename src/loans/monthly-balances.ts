@@ -151,17 +151,22 @@ export function latestLoanBalance(
   return newestUpTo(checkedBalances(balances, null), upTo)?.value ?? null;
 }
 
+/** Returns 31 December of a valid `year`, or throws a TypeError with a fixed message. */
+export function checkedYear(year: number): Day {
+  if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) {
+    throw new TypeError("year is not an integer from 1 to 9999");
+  }
+  return { year, month: DECEMBER, day: LAST_DAY_OF_DECEMBER };
+}
+
 /** The balance that counts for 31 December of `year`, or null when none does. */
 export function yearEndLoanBalance(
   loan: LoanConfig,
   balances: readonly LoanBalance[],
   year: number,
 ): LoanBalance | null {
-  if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) {
-    throw new TypeError("year is not an integer from 1 to 9999");
-  }
+  const yearEnd = checkedYear(year);
   const dated = checkedBalances(balances, loan);
-  const yearEnd: Day = { year, month: DECEMBER, day: LAST_DAY_OF_DECEMBER };
   const newest = newestUpTo(dated, yearEnd);
   if (newest === null) return null;
   if (isZero(newest.value.balance)) return newest.value;

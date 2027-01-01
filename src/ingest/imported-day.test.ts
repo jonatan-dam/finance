@@ -253,8 +253,8 @@ describe("F42 index.ts exports storedImportedTo and no new type", () => {
     >();
   });
 
-  // T088 adds no type; T105 (F48) adds StoredImportProgress.
-  it("the exported types are those from before T088 and StoredImportProgress", () => {
+  // T088 adds no type; T105 (F48) adds StoredImportProgress; T184 (SX1) adds the three of the SB1 route.
+  it("the exported types are those from before T088, StoredImportProgress and the three of the SB1 route", () => {
     const file = "src/ingest/index.ts";
     const text = readFileSync(repoPath(file), "utf8");
     const types: string[] = [];
@@ -293,6 +293,9 @@ describe("F42 index.ts exports storedImportedTo and no new type", () => {
       "LocalMinute",
       "RawTransactionPages",
       "RouteError",
+      "Sb1RouteAccess",
+      "Sb1RouteAccessError",
+      "Sb1RouteError",
       "ScheduleRules",
       "SkipReason",
       "StoredImportProgress",

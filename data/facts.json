@@ -1079,8 +1079,8 @@
         "publisher": "Skatteetaten",
         "published": "2026-12-07"
       },
-      "checked_on": "2026-12-24",
-      "next_check": "2026-12-31",
+      "checked_on": "2027-01-01",
+      "next_check": "2027-12-01",
       "trigger": "Weekly in December",
       "notes": "The 2026 version was merged on 2025-12-08. The 2027 version (PR #24 'Trekkrutine 2027') was merged to master on 2026-12-07; PR #25 'oppdatere satser etter budsjettavtale' (2026-12-02) updated the rates after the budget agreement. Check weekly in December for further rate updates."
     },
@@ -1632,17 +1632,22 @@
     },
     {
       "id": "sb1.personal_client.api.login_scope",
-      "value": "unknown",
+      "value": "none",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "SB1 developer portal: guide Create a customer client",
+        "url": "https://developer.sparebank1.no/#/documentation/gettingstarted",
+        "publisher": "SB1",
+        "published": null
+      },
+      "checked_on": "2026-12-31",
       "next_check": "2027-01-29",
       "trigger": null,
-      "notes": "The value of the scope parameter of the login that gives only read access to accounts and transactions, or exactly 'none' when the login takes no scope; no other text (T133, option scope). Both official tutorials log in without a scope (read 2026-12-28), but they do not say that no scope exists, so it is not known whether read-only access can be asked for. The developer portal (read 2026-12-29) logs in without a scope and names none on any page that was read, and its FAQ says that the tokens can be used to transfer money. The owner decided on 2026-12-29 to keep this unknown, so no login starts."
+      "notes": "The value of the scope parameter of the login that gives only read access to accounts and transactions, or exactly 'none' when the login takes no scope; no other text (T133, option scope). 'none' does not mean read-only: the FAQ of the portal says that the tokens can be used to transfer money. This is an accepted risk since 2026-12-31; only the adapter is read-only, not the token. L because the guide has no date and no page says outright that no scope exists: the portal (read by hand 2026-12-31) and both official tutorials (read 2026-12-31, the Python one last changed 2024-03-26) log in without one."
     },
     {
       "id": "sb1.personal_client.api.bank_parameter",
@@ -2021,7 +2026,54 @@
       "checked_on": "2026-12-29",
       "next_check": "2027-01-29",
       "trigger": null,
-      "notes": "The agreement that a user accepts when creating a client was not read. L because the FAQ has no date (T133, needed by the import route)."
+      "notes": "The agreement that a user accepts when creating a client was read by hand on 2026-12-31: it does not mention automatic calls, so it neither allows nor forbids them, and it says that documented limits must not be circumvented. The 60 requests are from the FAQ, last read 2026-12-29. L because the FAQ has no date (T133, needed by the import route)."
+    },
+    {
+      "id": "sb1.personal_client.api.row_limit",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": {
+        "title": "SB1 developer portal: API page Transactions, version 1",
+        "url": "https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422",
+        "publisher": "SB1",
+        "published": null
+      },
+      "checked_on": "2026-12-31",
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Placeholder from T160 (option rowLimit). Only digits: a value of the parameter rowLimit of the Transactions API that the API accepts and really applies, so that a longer list comes back with exactly that many items. The largest such value is best. Also of use: the default of rowLimit, and what happens above the largest value. The portal (read by hand 2026-12-31) says only 'Maximum number of transactions returned', type integer (int64), and states no default and no maximum. So the documentation does not answer this; an answer of the API after a login, or a written answer from the publisher, may be the only way to find it."
+    },
+    {
+      "id": "sb1.personal_client.api.card_transactions",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Placeholder from T160. Whether the key of a credit card from the list of accounts works in the request for transactions, and which field tells a credit card from a pension agreement. The page Accounts says that these keys do not work in the other requests of the Accounts API. The portal could not be read on 2026-12-29. A third-party copy of the bank's specification (May 2026) has creditCardIdentifiers on a transaction and an error for credit card accounts whose transactions could not be retrieved, so the request seems to cover cards; it does not say that the key from the list of accounts is the one to send. The field that tells the kinds apart was not found."
+    },
+    {
+      "id": "sb1.personal_client.api.non_unique_id",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Placeholder from T160. What the field nonUniqueId of a transaction is, whether it stays the same when a list is fetched again, after a new login and when a pending item is booked, and when two items can have the same one. The portal could not be read on 2026-12-29. A third-party copy of the bank's specification (May 2026) says only that it can not be used alone as an ID for the transaction; it does not say whether it stays the same."
     },
     {
       "id": "enable_banking.api.base_url",
@@ -2567,6 +2619,48 @@
       "next_check": "2027-03-13",
       "trigger": null,
       "notes": "Stability index of the built-in node:sqlite module in the Node.js version pinned in package.json engines (>=26.13.1 <27) (T015, store scenarios). Read 2026-12-12 [V]: v26.13.1 and v26.15.0 (latest v26, 2026-12-07) docs both say 'Stability: 1.2 - Release candidate' (history: v25.7.0 'SQLite is now a release candidate.'; v23.4.0/v22.13.0 'no longer behind --experimental-sqlite but still experimental'), so no flag is needed. Release candidate is a stage of Stability 1 - Experimental; the docs say only that experimental features 'may also emit a warning'; whether loading node:sqlite emits an ExperimentalWarning in 26.x is not stated [?]. The constructor has a 'timeout' option (busy timeout in ms, default 0; added v24.0.0/v22.16.0); PRAGMA busy_timeout and BEGIN IMMEDIATE through exec() are not mentioned in the docs [?]. DEP0210 (v26.11.0, documentation-only): 'DatabaseSync' class renamed to 'Database'; 'DatabaseSync' is kept as a deprecated alias. published = release date of v26.13.1 in nodejs.org/dist/index.json (the docs page itself is undated). Primary source: the Node.js API documentation for that version."
+    },
+    {
+      "id": "tax.return.loan_figures",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder from T153 (year-end check of loans). What the pre-filled tax return shows for a loan: whether debt at the end of the year and interest of the year are given for each lender or for each loan, whether they are in whole kroner and how they are rounded, and whether the debt includes interest that has run and is not paid."
+    },
+    {
+      "id": "tax.return.loan_interest_basis",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder from T153 (year-end check of loans). Whether the year's interest that a lender reports for the pre-filled tax return follows the day of payment, the due day or the period that the interest is for, and whether it includes fees and interest that was added to the debt."
+    },
+    {
+      "id": "tax.return.joint_loans",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder from T153 (year-end check of loans). How the debt and the interest of a loan with two borrowers are divided between them in the pre-filled tax returns."
     }
   ]
 }

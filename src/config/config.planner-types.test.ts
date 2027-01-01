@@ -63,7 +63,7 @@ const CHECKS: [string, string][] = [
        | { readonly kind: "percent"; readonly percent: Rate }> = true;`,
   ],
   [
-    "PlannerWebConfig has exactly the five required readonly fields (port, allowed_hosts, session_idle_minutes, cookie_secure, baseline_path_ref) and the optional access_link_file (T032)",
+    "PlannerWebConfig has exactly the five required readonly fields (port, allowed_hosts, session_idle_minutes, cookie_secure, baseline_path_ref) and the optional access_link_file (T032) and stored_baseline (T172)",
     `const c: Equal<PlannerWebConfig, {
        readonly port: number;
        readonly allowed_hosts: readonly string[];
@@ -71,6 +71,7 @@ const CHECKS: [string, string][] = [
        readonly cookie_secure: boolean;
        readonly baseline_path_ref: SecretRef;
        readonly access_link_file?: string;
+       readonly stored_baseline?: { readonly old_after_days: number };
      }> = true;`,
   ],
   [

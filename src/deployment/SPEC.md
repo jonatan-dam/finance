@@ -459,6 +459,7 @@ values are synthetic:
 | `actual.work_dir` | is `/run/finance-push` when the push is started by its service | `"/run/finance-push"` |
 | `actual.step_timeout_ms` | shorter than `TimeoutStopSec=` of the push | `60000` |
 | `adapters.enable_banking` | its longest time is shorter than `TimeoutStopSec=` of the import | 50 pages, 2 retries, 10000 ms, 1000 ms: 1632 s |
+| `adapters.sb1` | the same, for a bank on the SB1 route (T185, `src/import-command/SPEC.md` § Stop signal on the SB1 route); the files do not change for it | 2 retries, 10000 ms, 1000 ms: 124 s |
 | `backup.dir` | the same directory as `__BACKUP_DIR__` | `"/var/lib/example-app/backups"` |
 
 `config/example.json` keeps its own synthetic `work_dir`, because it does not describe a machine with these services.

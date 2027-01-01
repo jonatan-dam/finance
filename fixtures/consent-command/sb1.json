@@ -1,6 +1,6 @@
 {
   "_synthetic": true,
-  "_comment": "Setup of the examples V1 to V6, P1 to P9 and F1 to F15 (src/consent-command/SPEC.md § Synthetic examples of this section). The mark stands outside the document, because a stored document may have no other key. Every token, address, id and lifetime is invented; the lifetimes are not those of the facts.",
+  "_comment": "Setup of the examples V1 to V6, P1 to P9, F1 to F18 and Q1 to Q8, and of the logins W1 to W17 (src/consent-command/SPEC.md § Synthetic examples of this section). The mark stands outside the document, because a stored document may have no other key. Every token, address, id and lifetime is invented; the lifetimes are not those of the facts.",
   "document": {
     "route": "sb1",
     "current": {
@@ -39,6 +39,28 @@
     "refreshRollsForward": false,
     "refreshEndField": null,
     "grantRefusedCodes": ["invalid_grant"],
+    "requestTimeoutMs": 10000
+  },
+  "readerFacts": {
+    "api.base_url": { "value": "https://api.example", "unit": "text" },
+    "api.accept_header": { "value": "application/json", "unit": "text" },
+    "api.accounts_request": { "value": "/syn/accounts?all=true", "unit": "text" },
+    "api.transactions_request": {
+      "value": "/syn/transactions?account={account}&from={from}&to={to}",
+      "unit": "text"
+    },
+    "api.row_limit": { "value": "3", "unit": "text" },
+    "api.account_id_stable": { "value": "unknown", "unit": "text" }
+  },
+  "readerOptions": {
+    "baseUrl": "https://api.example",
+    "accept": "application/json",
+    "accountsRequest": "/syn/accounts?all=true",
+    "transactionsRequest": "/syn/transactions?account={account}&from={from}&to={to}",
+    "rowLimit": 3,
+    "accountKeyStable": false,
+    "maxRetries": 2,
+    "retryBackoffMs": 1000,
     "requestTimeoutMs": 10000
   }
 }
