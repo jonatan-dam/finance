@@ -185,6 +185,14 @@ Do these in order.
 
 ## The services and timers
 
+**Do steps 1 and 2 first with test paths.** The checks of step 3 end services by force and turn on timers. With the
+instance paths in the copies they would act on the real store, and an import that is ended by force can cost the access to
+a bank, so that a new login is needed ([why](../../src/import-command/SPEC.md#stop-signal-on-the-sb1-route)). The test
+config, test secrets, test store and test backups have directories of their own, with the owners and modes of
+§ Directories, for example `/etc/example-app-test/` and `/var/lib/example-app-test/`. In the test config,
+`backup.dir` is the test backup directory, and the secret of `store.path_ref` names the test store. Step 4 brings in the
+instance paths.
+
 1. Copy the seven files, and fill in the placeholders in the copies only. Never edit the files of the repository. The
    `sed` command takes your own paths on the right side of each rule.
 
@@ -212,20 +220,41 @@ Do these in order.
    sudo systemctl daemon-reload
    ```
 
-3. Do the [check by hand of the files](../../src/deployment/SPEC.md#check-by-hand) (H1 to H10), with the test store and
-   test config. Then, with the instance config in the copies, run the sequence once and look at the result (§ Daily use):
+3. With the test paths in the copies, do the
+   [check by hand of the files](../../src/deployment/SPEC.md#check-by-hand) (H1 to H10). Then remove what the test left:
+   turn off both timers, stop the services and remove every drop-in of these units.
+
+   ```sh
+   sudo systemctl disable --now finance.timer finance-backup.timer
+   sudo systemctl stop finance-import.service finance-push.service finance-check.service finance-backup.service
+   sudo rm -rf /etc/systemd/system/finance*.d
+   sudo systemctl daemon-reload
+   systemctl list-timers 'finance*'
+   ```
+
+   The last command must list no timer. Do this also when a step failed, and go on only when every step is `ok`.
+
+4. Do steps 1 and 2 again, now with the instance paths. The `sudo install` of step 1 puts the placeholders back, so
+   never leave it out: `sed` alone changes nothing in a copy that is filled in. Then look at the paths:
+
+   ```sh
+   grep -h -e __ -e FINANCE_ -e ReadWritePaths= -e RequiresMountsFor= /etc/systemd/system/finance*.service
+   ```
+
+   Every path must be an instance path, and no test path may be left. Only then run the sequence once and look at the
+   result (§ Daily use):
 
    ```sh
    sudo systemctl start finance.target
    ```
 
-4. Turn on the timer for the import, the push and the check:
+5. Turn on the timer for the import, the push and the check:
 
    ```sh
    sudo systemctl enable --now finance.timer
    ```
 
-5. The backup is a step of its own and needs the section `backup` in the config. `__BACKUP_DIR__` must exist. When it is
+6. The backup is a step of its own and needs the section `backup` in the config. `__BACKUP_DIR__` must exist. When it is
    on a disk of its own, make it a directory below the mount point, so that an unmounted disk is noticed.
 
    ```sh
