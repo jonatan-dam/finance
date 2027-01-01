@@ -75,7 +75,7 @@ From `src/alert-command/SPEC.md` § Acceptance criteria, Alert command, which al
       X1 to X16 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; ready for the reviews and the merge gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** all 6 steps of the plan, without deviation in the code. Commits: "T192: lines and start of the alert command", "T192: read, decide, send and save
   the alerts". No test, helper, fixture, SPEC, `CLAUDE.md` or `package.json` was changed.
 - **Done in the plan phase:** `docs/tasks/T192-plan.md`, 6 steps, no open questions. Commit: "T192: hand-off plan".
