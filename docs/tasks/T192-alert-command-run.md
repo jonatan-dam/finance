@@ -75,8 +75,9 @@ From `src/alert-command/SPEC.md` § Acceptance criteria, Alert command, which al
       X1 to X16 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** stubs of `index.ts` and `types.ts`, and the tests below. Commit: "T192: tests for the alert command". In `src/alert-command/`:
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done in the plan phase:** `docs/tasks/T192-plan.md`, 6 steps, no open questions. Commit: "T192: hand-off plan".
+- **Done in the tests phase:** stubs of `index.ts` and `types.ts`, and the tests below. Commit: "T192: tests for the alert command". In `src/alert-command/`:
   - `alert-command.exports.test.ts`: AC1 (exports, types, imports and the values used, no process, timer, `fetch` or clock).
   - `run.refusals.test.ts`: AC2 and AC3 (every refusal, each pair of neighbours, no store file, no directory `data`).
   - `run.alerts.test.ts`: AC4 (all rules in one message, order of the steps, each setting, own bank's consent), AC5, AC6.
@@ -91,9 +92,10 @@ From `src/alert-command/SPEC.md` § Acceptance criteria, Alert command, which al
   existed before): 5. Slow (over 1 s): none.
 - **Not covered by a test:** that `package.json` has no new dependency (no change in `src/` could make it fail; B15 pins the dependencies); that an exception from closing the store is
   ignored (`io` cannot bring it about); that the store key is overwritten (the SPEC leaves it to the review).
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test` fails on the stubs until the implementation is there, the test of SR1 included; `pnpm typecheck`, lint and `pnpm fixtures:check` pass.
-- **Files changed:** `src/alert-command/index.ts`, `src/alert-command/types.ts`, the test files, the helper and the fixture above, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan. Steps 1 to 5 belong in one session, because the tests need the whole function.
+- **Failing checks:** `pnpm exec vitest run src/alert-command src/secret-refs`: 205 tests fail until the implementation is there, the test of SR1 included. `pnpm typecheck` passes. Lint and
+  `pnpm fixtures:check` passed in the tests phase and were not run again in the plan phase.
+- **Files changed in the plan phase:** `docs/tasks/T192-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase takes the criteria from the section of T191 and does not write new rules, unless that section has a gap. [U]
@@ -115,3 +117,8 @@ Decided in the tests phase (unattended run):
   `src/check-command/output.ts` do. The type check therefore does not compare the two; a test checks that `run.ts` exports both names. [U]
 - AC9: the server given to `send` may hold more fields than host, port, user and sender, because `src/alerts` says that the object of the config fits as it is. [U]
 - AC1 is checked without the entry file `main.ts`, which T193 specifies. [U]
+
+Decided in the plan phase (unattended run):
+- The files follow the split of `src/check-command`, with one more file for the reading (`read.ts`). [U]
+- Any refusal by `consentAlerts` or `importAlerts` counts as a wrong clock, because their other inputs are checked before and the text of an exception is never used. [L]
+- An exception from reading `dataDir` or from `loadData` is `unexpected error`; only a result that is not `ok` gives the line about `data/`. [U]
