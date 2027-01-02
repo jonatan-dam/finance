@@ -74,7 +74,9 @@ server, a stand-in). E13 to E20 are in its § Synthetic examples. WT2 to WT12 st
       `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T208-plan.md` is ready for the plan gate.
+- **Phase and state:** implement phase done; ready for the reviews.
+- **Done, implement phase:** "T208: entry file of the tables command" and "T208: script finance:tables". All 273 tests of the module pass. No test, helper, fixture, SPEC or other script was changed, and the program was started only by the
+  approved tests. The check by hand (H1 to H6) is still open and belongs to the user of the app.
 - **Done, plan phase:** "T208: hand-off plan": the plan, with 5 steps and no open question. At plan time 88 of the 273 tests of the module fail, all because `main.ts` does not exist.
 - **Done, tests phase:** "T208: hand-off tests": 88 new tests in 6 files for TE1 to TE12 and E13 to E20, their helper and their fixture, and one change to an approved test.
   - `src/tables-command/entry.imports.test.ts`: TE1 (exports nothing, exactly the allowed imports, no call of `fetch`, no timer or clock, imported by no file).
@@ -90,10 +92,10 @@ server, a stand-in). E13 to E20 are in its § Synthetic examples. WT2 to WT12 st
   and the slow reader of TE12 (1.5 s); all have a time limit of their own.
 - How to read the proof: `main.ts` cannot be a stub, so before it exists every new test fails with "not implemented". Each of the 19 faults is also noticed by at least one test. For two of them the failing tests were read: without the
   check of certificates all three cases of TE6 fail because the file is downloaded, and with a final name that comes too early only TE9 fails, because the file of the year is not valid.
-- **Next step:** after the plan gate, the implement phase: step 1 of the plan, `src/tables-command/main.ts`, then the one script in `package.json`. Run the module's tests with `pnpm test src/tables-command`, without `--`:
-  with it, every test of the repository runs.
-- **Failing checks:** `pnpm test`: the 88 new tests fail until `main.ts` exists, as intended, and 9 tests of B11 and B14 fail in the AI sandbox only. `pnpm typecheck`, `pnpm lint` and `pnpm format:check` pass; `pnpm check` as a
-  whole was not run.
+- **Next step:** the code review and the security review, then the merge gate. Read the `fetch` line of `main.ts` and the one new line in `package.json`.
+- **Failing checks:** `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync` fail, as known in the AI sandbox only; the other 20481 pass. These stop `pnpm check` in the sandbox, so its parts were run one by one: `typecheck`, `lint`,
+  `format:check`, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` all pass. `pnpm check` as a whole still has to run outside the sandbox.
+- **Files changed, implement phase:** `src/tables-command/main.ts`, `package.json`, `docs/STATUS.md`, this file.
 - **Files changed, plan phase:** `docs/tasks/T208-plan.md`, `docs/STATUS.md`, this file.
 - **Files changed, tests phase:** the seven test files above, `tests/helpers/tables-entry.ts`, `fixtures/tables-command/entry-examples.json`, `docs/STATUS.md`, this file.
 
