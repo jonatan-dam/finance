@@ -64,7 +64,7 @@ withdrawing investments there names the approved tests and helpers that the task
       with corrections and withdrawals, also of funds, among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, ready for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** first session: the draft is checked against the code and the tests after T216, completed, and moved to § Correcting and withdrawing investments (anchor `correcting-investments`). Second session, after the runner refused 17
   criteria: that section now has the entries only, with 10 criteria. The funds are in § Draft: renaming, withdrawing and bringing back a fund, at the end of the SPEC, without criteria. Commits: `T217: hand-off spec` (two).
 - **Next step:** the spec gate. After the merge, task files for the `Follow-up task:` lines in § Out of scope of `src/planner-web/SPEC.md`, in their order: the code for entries, then the spec for funds.
