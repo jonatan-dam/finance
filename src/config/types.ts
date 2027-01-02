@@ -327,8 +327,7 @@ export type LoanConfig = {
   /** Largest difference between an entered balance and the forecast that is not called large; Money ≥ 0; ZERO when absent (T142). */
   readonly balance_tolerance_ore: Money;
   /** The share of the loan's interest that the user of the app deducts, 0 to 1 as a Rate; null when null or absent: unknown (T207). */
-  // Stub: required in the SPEC (TJ11); optional only until the schema returns the field.
-  readonly own_interest_percent?: Rate | null;
+  readonly own_interest_percent: Rate | null;
 };
 
 /** A planned extra principal payment of `amount_ore` (> 0), paid with the first planned payment on or after `date` (T038). */
@@ -358,8 +357,7 @@ export type TaxConfig = {
   /** Which holiday-month exemption the payer uses (T003). */
   readonly holiday_pay_rule: "holiday-pay-exempt" | "month-pay-exempt";
   /** Null when null or absent: no projection is made (T207). */
-  // Stub: required in the SPEC (TJ11); optional only until the schema returns the field.
-  readonly projection?: TaxProjectionConfig | null;
+  readonly projection: TaxProjectionConfig | null;
 };
 
 /** The amounts for the projection of `tax.income_year` (T207, `src/tax/SPEC.md` § Config options). In the amounts, null means unknown and 0 is known. */
