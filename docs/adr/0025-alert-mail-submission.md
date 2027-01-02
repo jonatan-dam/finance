@@ -1,6 +1,6 @@
 # ADR 0025: Alerts go by e-mail through one submission server, over TLS only
 
-- Status: proposed
+- Status: accepted (2027-01-02, owner)
 - Date: 2026-12-29
 
 ## Context

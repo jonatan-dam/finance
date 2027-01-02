@@ -142,7 +142,7 @@ The word stands for `<reason>`.
 |---|---|---|
 | `invalid-input` | the password cannot be used or is too long with the user name, or `alerts.to` has a form that only the config accepts | correct the secret or `alerts.to` |
 | `network` | no connection, or it broke after the certificate check; for example no network, or a wrong host or port [L] | check the network, `host` and `port` |
-| `tls` | the certificate is not from a known public authority or has another name, or the port starts without encryption [L] | check `host` and `port`; if they are right, the server does not fit |
+| `tls` | the certificate is not from a known public authority or has another name, the port starts without encryption [L], or the connection broke before the certificate check was done | check `host` and `port`, and wait for the next start; if they are right and it stays, the server does not fit |
 | `timeout` | no end within 60 seconds; for example a port that starts without encryption and waits [L] | check `port`; else wait for the next start |
 | `protocol` | an answer of a form that the app does not accept; perhaps the server is no mail server [L] | check `host` and `port`; if it stays, report it |
 | `server-refused` | the server refused the greeting or the first command | wait; if it stays, ask the provider |
