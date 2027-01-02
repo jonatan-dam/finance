@@ -100,7 +100,8 @@ sudo install -d -o finance -g finance -m 0700 /run/finance-push
    ```
 
 2. Take out `_synthetic` and `_comment`. Replace or take out every example; `store.tables_dir`, `planner_web` and
-   `planner_baseline` can go when you do not use them.
+   `planner_baseline` can go when you do not use them. With `store.tables_dir`, the directory is the one of
+   [§ Optional: the withholding tables](#optional-the-withholding-tables).
 3. Set `actual.work_dir` to `/run/finance-push` and `backup.dir` to `__BACKUP_DIR__`.
 
 The fields are described in [src/config/SPEC.md](../../src/config/SPEC.md#config-options). The services depend on these:
@@ -193,6 +194,26 @@ Do these in order.
    the instance. With the instance config this step can send a real mail. `alerts: none new` is a good result too, but
    does not show that the mail settings work. Without mail settings, leave this step out.
 8. **The backup**, once: `src/backup-command/main.ts` ([starting it](../../src/backup-command/SPEC.md#starting-the-command)).
+
+### Optional: the withholding tables
+
+Only an instance that needs the published withholding tables does this
+([who needs them](withholding-tables.md#when)). Make the directory, and name it in `store.tables_dir`:
+
+```sh
+sudo install -d -o finance -g finance -m 0700 <directory-of-the-tables>
+```
+
+Do the [check by hand](../../src/tables-command/SPEC.md#check-by-hand) first. Then start the command once as `finance`,
+without `FINANCE_SECRETS_DIR`:
+
+```sh
+sudo -u finance env FINANCE_CONFIG=__CONFIG_FILE__ \
+  __NODE__ --disable-sigusr1 __REPOSITORY__/src/tables-command/main.ts
+```
+
+No service or timer starts this command. The planner page must run as `finance` too, else it cannot read the file.
+For what the command says, see [reading the result](withholding-tables.md#reading-the-result).
 
 ## The services and timers
 

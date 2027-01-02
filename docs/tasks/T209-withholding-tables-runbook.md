@@ -51,7 +51,11 @@ Not in this task:
       the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** commit "T209: runbook for downloading the withholding tables" (the five files of `paths:`).
+- **Next step:** the review and the merge gate.
+- **Failing checks:** `pnpm check` stops at 9 tests of B11 and B14 (`src/actual-sync`), which fail in the AI sandbox only. Its other parts pass.
+- **Files changed:** `docs/runbooks/withholding-tables.md`, `docs/runbooks/install-linux.md`, `docs/runbooks/tax-card-check.md`, `docs/runbooks/README.md`, `src/tables-command/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the file is `withholding-tables.md`. [U]
@@ -60,6 +64,18 @@ Not started.
 - Where the SPEC and this file differ, the SPEC holds, and the difference is recorded here. [U]
 - The function `projectTax` (TP1 to TP12 of `src/tax/SPEC.md`) has no task yet. Its SPEC lets that task start only after four facts are checked, and they still have the label [?]. [V] (read in `data/facts.json` on 2027-01-02) This runbook
   does not depend on them.
+
+Decided in the plan phase:
+- In the install guide the command is an optional subsection at the end of § Before a timer is turned on, outside the numbered list and the two tables of names and directories, so that nothing about the services, timers and secrets changes. [U]
+- The runbook names the day on which 2026 was the only pinned year, and the ids in `data/facts.json` that show the years, so the text stays right when a year is added. [U]
+- `missing` and `unreadable` are named as words that a start never gives, without a next step. [V] (read in SPEC § Messages)
+- The SPEC gives no next step for `http-status`, `invalid-source`, `invalid-dir`, `write-failed` and `unexpected error`. The plan derives one from the cause of each. [L]
+- The task says not to start again after the four kinds, and the SPEC that it seldom helps. The runbook gives the advice of the task with the reason of the SPEC. [U]
+- The command is never started in the implement phase, because it would contact the publisher. [U]
+
+Decided in the implement phase:
+- The plan's steps went into one commit, not one each. [U]
+- Of the plan's searches C1 to C10, only C4 (29 of 29) and C5 were run in full; a guard or a permission rule refused the script with the others. The texts were compared by reading, and the links were not followed by a tool. [U]
 
 ## Before first use
 - The steps of `src/tables-command/SPEC.md` § Check by hand, by the user of the app, never by an AI session. The results go in the table of the task file of T208.

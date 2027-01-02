@@ -16,7 +16,8 @@ large change in loans or rates.
    `tax.card_interest_ore` (the interest on the card) and `tax.expected_interest_ore` (the interest
    expected for that whole year). The two amounts are in øre: kroner times 100. The three values
    belong together: for a new income year change all three, because the app cannot see that an amount
-   is still that of the year before. 0 means no interest; `null` means unknown.
+   is still that of the year before. 0 means no interest; `null` means unknown. After a change of `tax.income_year`,
+   an instance that uses the withholding tables needs [those of the new year](withholding-tables.md#when).
 3. Run `pnpm finance:check --show-amounts` in a terminal and read the last line, `tax card: …`. It
    shows the gap in yearly tax and whether too much or too little is withheld. The gap is an estimate
    of the tax for the whole year; it does not count what has already been withheld.
