@@ -119,6 +119,9 @@ Each such fetch gives exit code 2, and the
 alert "import stopped" can follow although nothing is missing (when alerts are set up, [alert-mail.md](alert-mail.md)).
 This holds for `not-shown` only; look into `errors`, `skipped` and any other line.
 
+`not-shown` can also be a real cut. When it stays on an account with many items, compare the days of the window with
+the bank by hand. If an item is missing, stop the schedule, and report the rule only, never a real value.
+
 When the bank answers the extra request with 429 (too many requests), the account itself keeps what arrived, with
 `not-shown`. The later accounts of the bank that would have been asked for
 are not asked for in that run and show `rate-limited`. They are tried again after the pause, at a later sync time.

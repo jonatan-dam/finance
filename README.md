@@ -4,7 +4,8 @@ A self-hosted personal-finance overview for Norway. It pulls transactions and ba
 banks, reconciles them, pushes clean data to a self-hosted [Actual Budget](https://actualbudget.org/)
 for envelope budgeting, and adds what Actual does not do: loan tracking and a Norwegian tax projection.
 
-Status: **early; setup in progress.** No application code yet. See `docs/STATUS.md`.
+Status: **in development, not ready for use yet.** The commands for consent, import, push, check, alerts, backup, loans and
+withholding tables and the local planner pages are built; the yearly tax projection is not. See `docs/STATUS.md`.
 
 ## What it does
 
@@ -59,14 +60,14 @@ The code is written by AI agents (Claude Code) and checked by a human:
 
 - A runner (`pnpm task <id>`) starts a fresh session per task phase (spec, tests, plan, implement,
   review) with a role agent and skills.
-- Human gates approve the spec, the tests, the plan and the merge. Approved tests are not edited
-  during implementation.
+- Gates approve the spec, the tests, the plan and the merge: a human, or in an unattended run a read-only
+  reviewer session with a fixed checklist. Approved tests are not edited during implementation.
 - Hooks inject the task and phase, block writes that break the rules, and run checks when a session
   stops.
 - Deterministic checks decide pass or fail: types, lint, tests, golden tests, fixture flags, gitleaks
   and `public:check`.
 
-Details: `docs/ai-workflow.md` (written later) and ADR 0004.
+Details: `docs/ai-workflow.md` and ADR 0004.
 
 ## Disclaimer
 

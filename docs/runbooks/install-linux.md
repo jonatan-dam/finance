@@ -186,6 +186,9 @@ Do these in order.
    `src/consent-command/main.ts give <bank>` ([consent command](../../src/consent-command/SPEC.md#give)). See the end of
    each consent with the argument `status`.
 4. **The import**, once: `src/import-command/main.ts` ([starting it](../../src/import-command/SPEC.md#starting-the-command)).
+   For `sb1`, first do [before the first import](sb1-personal-client.md#before-the-first-import), then follow
+   [the first import](sb1-personal-client.md#the-first-import). When that import is a trial, leave out step 5 and turn on
+   no timer until [the trial of the balance check](sb1-personal-client.md#the-balance-check) is right.
 5. **The push**, first with the argument `--preview`, then without: `src/push-command/main.ts`
    ([starting it](../../src/push-command/SPEC.md#starting-the-command)). It needs `/run/finance-push`.
 6. **The check**, once: `src/check-command/main.ts` ([starting it](../../src/check-command/SPEC.md#starting-the-command)).
