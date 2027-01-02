@@ -20,3 +20,7 @@ export const STORE_BUSY_TIMEOUT_MS = 1_000;
 export const MAX_SCENARIO_BYTES = 262_144;
 /** `createBaselineSource` `maxBytes`. */
 export const MAX_BASELINE_BYTES = 1_048_576;
+/** Random bytes in the id of a new fund or movement (T215). */
+export const INVESTMENT_ID_BYTES = 16;
+/** The first day that an investment form accepts, so that a year of two digits is never saved unseen (T215). */
+export const EARLIEST_ENTRY_DAY = "1900-01-01";

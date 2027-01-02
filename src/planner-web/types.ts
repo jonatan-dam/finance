@@ -46,7 +46,7 @@ export type BaselineSource = () => Promise<MoneyResult<unknown, BaselineReadErro
 export type InvestmentEntryRepository = {
   /** Every document, in the order in which they were added. */
   list(): Promise<MoneyResult<readonly unknown[], RepositoryError>>;
-  /** Adds the documents after all others: all of them or none. Not called by the investment pages. */
+  /** Adds the documents after all others: all of them or none. Called only when an investment form is sent (T215). */
   add(documents: readonly unknown[]): Promise<MoneyResult<null, RepositoryError>>;
 };
 
@@ -217,7 +217,11 @@ export type RouteName =
   | "preview-edits"
   | "preview-change"
   | "investments"
-  | "investment-fund";
+  | "investment-fund"
+  | "investment-fund-form"
+  | "investment-fund-add"
+  | "investment-entry-form"
+  | "investment-entry-add";
 
 export type LogEvent =
   | "login"
@@ -243,7 +247,7 @@ export type LogEntry = {
 /** Everything the handler needs; injected so tests need no disk, socket, clock or global randomness. */
 export type PlannerWebDeps = {
   readonly scenarios: ScenarioRepository;
-  /** Read by the investment pages only (T141). */
+  /** Read by the investment pages (T141) and by the investment forms, which also add to it (T215). */
   readonly investmentEntries: InvestmentEntryRepository;
   readonly baseline: BaselineSource;
   /** Absent: the baseline file is the whole baseline. */
@@ -253,6 +257,8 @@ export type PlannerWebDeps = {
   readonly settings: PlannerWebSettings;
   /** Milliseconds since the epoch. */
   readonly now: () => number;
+  /** The current calendar day in `sync.timezone`, worked out again at each call. */
+  readonly today: () => IsoDate;
   /** Cryptographically strong random bytes (`node:crypto` `randomBytes` in production). */
   readonly randomBytes: (n: number) => Uint8Array;
   /** Shows the access link to the operator (stdout in production). Never routed through `log`. */

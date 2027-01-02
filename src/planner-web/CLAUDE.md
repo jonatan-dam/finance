@@ -25,7 +25,7 @@ Read SPEC.md first. Public API: `src/planner-web/index.ts` (nothing else is impo
 - GET never writes. Writes go through the injected `ScenarioRepository` with a revision check, and from the investment forms
   (T215) through `add` of `investmentEntries`. The baseline is never written.
 - All numbers come from `src/planner`, on the investment pages from `src/investments`, and those of the source block from `src/planner-baseline` (T132); this module formats and parses strings only. No money arithmetic here.
-- Investment forms (T215, SPEC § Investment forms; not built yet): only for entering. Correcting and withdrawing is a draft at the end of
+- Investment forms (T215, built by T216, SPEC § Investment forms): only for entering. Correcting and withdrawing is a draft at the end of
   the SPEC: build nothing from it before its own spec task. Each form has a page of its own. Entries are
   only added, with one call of `add` per POST, after `createInvestmentDocument` accepted them. Entering never replaces an entry
   that counts. The same form sent twice adds nothing, and an entry that changed since the form was opened gives 409. An amount

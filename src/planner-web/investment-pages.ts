@@ -1,5 +1,5 @@
-// The two investment pages (SPEC § Investments, Overview page and Fund page; T214). They only show: no form but the
-// logout form, no script, and no figure that is computed here.
+// The two investment pages (SPEC § Investments, Overview page and Fund page; T214). They only show, and link to
+// the forms (T215): no form but the logout form, no script, and no figure that is computed here.
 
 import type {
   FundOverview,
@@ -23,8 +23,9 @@ import {
   type ShownShare,
   totalFigures,
 } from "./investment-figures.js";
+import { entryLinkText, NEW_FUND_TITLE } from "./investment-form-pages.js";
 import { pageReply, type Reply } from "./pages.js";
-import { fundPath, INVESTMENTS_PATH } from "./routes.js";
+import { ENTRY_KINDS, entryPath, fundPath, INVESTMENTS_PATH, NEW_FUND_PATH } from "./routes.js";
 
 // ---- Parts of both pages ----
 
@@ -120,6 +121,7 @@ export function overviewPage(
   else parts = overviewParts(overview);
   const body = html`${NOTES}
 ${parts}
+<p><a href="${NEW_FUND_PATH}">${NEW_FUND_TITLE}</a></p>
 <p><a href="/">All scenarios</a></p>`;
   return pageReply(200, "Investments", csrf, body);
 }
@@ -193,6 +195,14 @@ function figuresPart(fund: FundOverview): Html {
   return html`<div class="figures">${figures}</div>${markLines("fund", fundMarks(fund))}${FUND_NOTE}`;
 }
 
+/** The links to the forms of the fund. An opening that counts is not entered again, so it has no link then. */
+function entryLinks({ fundId, opening }: InvestmentFund): Html {
+  const links = ENTRY_KINDS.filter((kind) => kind !== "opening" || opening === null).map(
+    (kind) => html`<li><a href="${entryPath(fundId, kind)}">${entryLinkText(kind)}</a></li>`,
+  );
+  return html`<section><h2>Add an entry</h2><ul>${links}</ul></section>`;
+}
+
 /** `overview` is that of all funds, since the share needs them; null when the amounts are too large. */
 export function fundPage(
   csrf: string,
@@ -205,6 +215,7 @@ export function fundPage(
 <p>${fund.group === null ? "No group" : `Group: ${fund.group}`}</p>
 <section><h2>Figures</h2>${counts === null ? TOO_LARGE_LINE : figuresPart(counts)}</section>
 <section><h2>Entries</h2>${note("Corrected and withdrawn entries are not shown.")}${openingTable(fund)}${movementTable(fund, counts)}${valueTable(fund, counts)}</section>
+${entryLinks(fund)}
 <p><a href="${INVESTMENTS_PATH}">All investments</a></p>`;
   return pageReply(200, fund.name, csrf, body);
 }
