@@ -51,7 +51,11 @@ Not in this task:
       the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan phase done. The plan is ready for the plan gate.
+- **Done:** `docs/tasks/T209-plan.md`, 7 steps, no open questions.
+- **Next step:** the plan gate, then step 1 of the plan: the first half of `docs/runbooks/withholding-tables.md`.
+- **Failing checks:** none. `pnpm public:check` passes; the tests were not run, because only documents changed.
+- **Files changed:** `docs/tasks/T209-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the file is `withholding-tables.md`. [U]
@@ -60,6 +64,14 @@ Not started.
 - Where the SPEC and this file differ, the SPEC holds, and the difference is recorded here. [U]
 - The function `projectTax` (TP1 to TP12 of `src/tax/SPEC.md`) has no task yet. Its SPEC lets that task start only after four facts are checked, and they still have the label [?]. [V] (read in `data/facts.json` on 2027-01-02) This runbook
   does not depend on them.
+
+Decided in the plan phase:
+- In the install guide the command is an optional subsection at the end of § Before a timer is turned on, outside the numbered list and the two tables of names and directories, so that nothing about the services, timers and secrets changes. [U]
+- The runbook names the day on which 2026 was the only pinned year, and the ids in `data/facts.json` that show the years, so the text stays right when a year is added. [U]
+- `missing` and `unreadable` are named as words that a start never gives, without a next step. [V] (read in SPEC § Messages)
+- The SPEC gives no next step for `http-status`, `invalid-source`, `invalid-dir`, `write-failed` and `unexpected error`. The plan derives one from the cause of each. [L]
+- The task says not to start again after the four kinds, and the SPEC that it seldom helps. The runbook gives the advice of the task with the reason of the SPEC. [U]
+- The command is never started in the implement phase, because it would contact the publisher. [U]
 
 ## Before first use
 - The steps of `src/tables-command/SPEC.md` § Check by hand, by the user of the app, never by an AI session. The results go in the table of the task file of T208.
