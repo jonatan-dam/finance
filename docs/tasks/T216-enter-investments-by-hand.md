@@ -60,7 +60,7 @@ K1 to K23 and the tables "Amounts in a form" and "Days in a form" are examples i
       with corrections and withdrawals among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done. All 5 steps of the plan are built, and W151 to W161 are met by the approved tests.
+- **Phase and state:** merge gate: status written as merged
 - **Done (implement), commit `T216: build the forms for entering investments`:** the seven forms, their four routes, the steps of § Saving, the links on the two pages, and `today` from `run.ts`.
 - **Next step:** the review, the security pass and the merge gate.
 - **Failing checks:** every part of `pnpm check` was run by itself. Typecheck, lint, tools, golden, fixtures, secrets and public check pass, and so do all tests in `src/planner-web`. Two parts fail in the AI sandbox only:
