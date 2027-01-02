@@ -58,29 +58,23 @@ J1 to J9 are examples in `src/planner-web/SPEC.md`. § Acceptance criteria › I
 - [ ] W127 Property tests (fast-check) check every invariant marked T141 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds, with corrections, withdrawals and groups.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done. `docs/tasks/T214-plan.md` is ready for the plan gate: 5 steps, no open questions.
-- **Done (plan phase, commit `T214: hand-off plan`):** the plan. No code, test or SPEC was changed.
-- **Done (tests phase, commit `T214: hand-off tests`):**
-  - Stubs: `src/planner-web/types.ts` (the port, the event `investments-error`, and `investmentEntries` in `PlannerWebDeps`) and `src/planner-web/index.ts` (the type of the port).
-  - `planner-web.investments-routes.test.ts`: W116 (the types), W117, W118, and the invariant that no request calls `add`.
-  - `planner-web.investments-overview.test.ts`: W119, W120 (also on the fund page), W121 and W122.
-  - Approved tests, only those that the SPEC names: `planner-web.exports.test.ts` (W116: exports, ports and imports), `planner-web.logging.test.ts` (18 routes, 11 events), `planner-web.demo.test.ts` and
-    `planner-web.startup-command.test.ts` (the third source file).
-  - Helpers: the port, the tour and its steps in `tests/helpers/planner-web.ts`. New: `tests/helpers/planner-web-investments.ts` with J1 to J6, the readers, and the expected texts from an overview, for the files that are left.
-  - `fixtures/planner-web/investments-example.json`: J1 in 2024 and 2025, for the demo.
-  - `planner-web.investments-fund.test.ts` (second session): W123.
-  - `planner-web.investments-errors.test.ts` (second session): W124 (with J9) and W125.
-  - `planner-web.investments-startup.test.ts` (second session): W126. That the demo refuses a third file without its mark is in `planner-web.demo.test.ts`.
-  - `planner-web.investments-properties.test.ts` (second session): W127, every invariant marked T141.
-- **Proof (third session, which changed no test):** Proof: 206 tests in 10 files pass with the throwaway implementation. Shown to fail: 165 on the stubs, 15 on 21 deliberate faults, 0 by the type check only. Not checked (names that existed before): 26.
+- **Phase and state:** implement phase done: the 5 steps of `docs/tasks/T214-plan.md`. Ready for the review.
+- **Done (implement phase):** `T214: add the investment overview and fund pages` (steps 1 to 3) and `T214: add invented investment entries to the demo` (step 4). No test, helper, fixture or SPEC was changed.
+- **Done (earlier phases):** the SPEC, the tests and the plan, in the commits `T214: hand-off spec`, `T214: hand-off tests` and `T214: hand-off plan`.
+- **Proof (tests phase):** Proof: 206 tests in 10 files pass with the throwaway implementation. Shown to fail: 165 on the stubs, 15 on 21 deliberate faults, 0 by the type check only. Not checked (names that existed before): 26.
   Slow (over 1 s): `planner-web.investments-errors.test.ts`, W124, the fund pages with 90 072 purchases (1.1 s). That test has a time limit of its own.
-- **Next step:** the plan gate, then the implement phase from step 1 of the plan.
-- **Failing checks:** none that should pass now: `pnpm typecheck` passes on the committed stubs. In `src/planner-web` 165 tests fail until the pages are implemented, as many as the proof says.
-- **Files changed (plan phase):** `docs/tasks/T214-plan.md`, `docs/STATUS.md` and this file.
-- **Files changed (tests phase):** the files named under Done, `docs/STATUS.md` and this file.
-- **Files changed (spec phase):** `src/planner-web/SPEC.md`, `src/investments/SPEC.md`, `src/config/SPEC.md`, `docs/STATUS.md`, this file.
+- **Next step:** the review and the security pass.
+- **Failing checks:** each part of `pnpm check` was run by itself. `pnpm test`: 20 782 pass and 9 fail, all of B11 and B14 in `src/actual-sync`, which fail inside the AI sandbox only (`docs/STATUS.md` § Known limits).
+  `pnpm format:check` stops there on a placeholder file of the sandbox that is not in the repository; `biome ci src docs tests` passes. Types, lint, tools, golden, fixtures, secrets and public check pass.
+- **Files changed (implement phase):** in `src/planner-web`: `investment-figures.ts`, `investment-pages.ts`, `investments.ts` (new), `bars.ts`, `demo.ts`, `describe.ts`, `format.ts`, `handler.ts`, `pages.ts`, `routes.ts`, `run.ts`,
+  `scenarios.ts`, `style.ts`, `types.ts`; `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
+Decided in the implement phase, in an unattended run:
+- `format.ts` also exports `NBSP` and `shareDigits`, so that the text and the bar of a share come from the same digits. `index.ts` does not export them. [U]
+- `routes.ts` also has the two paths of the pages, `INVESTMENTS_PATH` and `fundPath`, next to `scenarioPath`. The plan did not name them. [U]
+- A demo file with the mark but without a list of documents gives `unexpected error`, as an example config that is not valid does. [U]
+
 Decided in the plan phase, in an unattended run:
 - The marks of the total value stand in the order of the table in the SPEC: `without`, `days`, `outdated`. The SPEC states no order and the tests accept each one. [U]
 - A comparison with zero uses `ZERO`, because the approved W1 test does not allow `isZero` of `core` in this module. [V] (`planner-web.exports.test.ts`)
