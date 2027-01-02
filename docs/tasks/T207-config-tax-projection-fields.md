@@ -79,12 +79,20 @@ of the three fields of `J` that end in `_ore`. "Rejected at" a path means `ok: f
       each of the two loans, the share absent, null, from 0 to 100 with up to 18 decimals, above 100, and other invalid values.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** `src/config/SPEC.md` § Tax projection with its rules, TJ1 to TJ12, invariants, examples, config options, out of scope and open questions. The two places in `src/loans/SPEC.md` are
-  corrected, and `src/tax/SPEC.md` names T207 where it said that a follow-up task adds the fields. Commit "T207: hand-off spec".
-- **Next step:** after the gate, the tests phase: the seven lines of TJ1, and the tests for TJ2 to TJ12.
-- **Failing checks:** none. Run in this phase: `pnpm public:check`, `pnpm secrets:scan` and `pnpm format:check`. The test suite was not run, because only text changed.
-- **Files changed:** `src/config/SPEC.md`, `src/loans/SPEC.md`, `src/tax/SPEC.md`, `docs/STATUS.md` and this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** the tests, the type stubs and the seven lines of TJ1 (commit "T207: hand-off tests").
+  - `src/config/config.tax-projection.test.ts`: TJ2 to TJ10.
+  - `src/config/config.tax-projection-types.test.ts`: TJ11.
+  - `src/config/config.tax-projection.properties.test.ts`: TJ12, at least one test for each of the eight T207 invariants.
+  - `src/tax/withholding.card.test.ts`, `tests/helpers/schedule-from-config.ts`, `tests/helpers/schedule-input.ts` and `tests/helpers/stored-baseline.ts`: TJ1, one line in each of the seven objects.
+    No other approved test, helper or fixture changed. TJ1 has no test of its own; `git diff` shows it.
+  - `src/config/types.ts` and `src/config/index.ts`: `TaxProjectionConfig` and the two keys, optional in the stub only (see Decisions).
+- Proof: 163 tests in 4 files pass with the throwaway implementation. Shown to fail: 156 on the stubs, 7 on 39 deliberate faults, 0 by the type check only. Not checked (names that existed before): 0.
+  Slow (over 1 s): none.
+- **Next step:** after the gate, the plan phase. The implementation covers the schema, the two required keys in the types and `config/example.json`.
+- **Failing checks:** `pnpm test`: the new tests of TJ2 to TJ12 fail until the fields are built, as intended. `pnpm typecheck`, eslint on `src/config`, `pnpm fixtures:check`, `pnpm secrets:scan` and
+  `pnpm public:check` pass.
+- **Files changed:** the three new test files, the four files of TJ1, `src/config/types.ts`, `src/config/index.ts`, `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
 - Names, types, limits and defaults come from T157 and are not chosen again here. [V] (read in `src/tax/SPEC.md` § Config options)
@@ -103,3 +111,8 @@ of the three fields of `J` that end in `_ore`. "Rejected at" a path means `ok: f
 - In the example, the share is on `loans[1]`, which already shows the other options, so `loans[0]` still shows the defaults. `as_of` is in the example's income year 2026. [U]
 - In `src/loans`, the comment on `amountsOf` ("no share of a loan is known") stays in the SPEC and the code: this task changes no code there. For that check it still holds, because it reads no share. [U]
 - No new fact: the two open questions are about facts that T157 already added. [V] (read in `data/facts.json`)
+- The two keys are optional in the type stub only, because the loader returns the schema's output and required keys would fail `pnpm typecheck` before the schema has them. Two tests of TJ11 fail until
+  the keys are required. T099 and T142 did the same. [U]
+- The proof ran the type check, lint and all other tests with the keys required: no approved test fails because of them, so the seven lines of TJ1 are enough. [L]
+- The rejection tests first check that valid values load, because today's schema rejects the unknown keys at some of the same paths. [U]
+- The generated dates have years from 0001 to 9999, and the generated shares have no extra leading zeros: the criteria say nothing about year 0000 or about such zeros. [U]

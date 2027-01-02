@@ -42,6 +42,7 @@ export type {
   StoreConfig,
   SyncConfig,
   TaxConfig,
+  TaxProjectionConfig,
 } from "./types.js";
 
 export {

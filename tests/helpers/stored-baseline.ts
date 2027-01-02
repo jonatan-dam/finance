@@ -178,6 +178,7 @@ export const loanOf = (
   extra_payments: [],
   payment_holidays: [],
   balance_tolerance_ore: m(0),
+  own_interest_percent: null,
 });
 
 // ---- Records ----

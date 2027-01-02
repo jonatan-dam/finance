@@ -34,6 +34,7 @@ export const LOAN_S = {
   detection: { from_account: "acc-001", payee_name_contains: "EXAMPLE LENDER" },
   balance_entry: "monthly_manual",
   balance_tolerance_ore: m(0),
+  own_interest_percent: null,
 } as const satisfies LoanConfig;
 
 /** Loan P: annuity with a fixed payment 250 000, fee 5 000, payment day 15, default options, no term. */
@@ -55,6 +56,7 @@ export const LOAN_P = {
   detection: { from_account: "acc-001", payee_account: "SYNTHETIC-PAYEE" },
   balance_entry: "monthly_manual",
   balance_tolerance_ore: m(0),
+  own_interest_percent: null,
 } as const satisfies LoanConfig;
 
 /** Loan S as an annuity without a fixed payment: the other kind that gives `term`. */
