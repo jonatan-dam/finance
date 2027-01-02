@@ -35,15 +35,50 @@ Not in this task:
 - A new script, config option, dependency or field of `PlannerWebDeps`, and any change to the access token, the sessions, the security headers or the address on which the page listens.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+L1 to L24 are in `src/planner-web/SPEC.md` § Synthetic examples. § Acceptance criteria › Correcting and withdrawing investments there names the approved tests and helpers that must change.
+
+- [ ] W162 Routes: each case of L1 to L3 gives the stated status, route and event, with the security headers. For none of them is `add` called,
+      and a 401 has no name, amount or day in it. `RouteName` has the four new names, and `index.ts` exports nothing new.
+- [ ] W163 Forms: the GET of each correction has exactly the stated fields in their order, filled in as L4 says, with the options, note,
+      title, button and link, and `revision` is the number of stored documents. No GET calls `add` or `today`.
+- [ ] W164 Saving: L5 to L9 give one call of `add` with exactly the stated documents, 303 and the stated `location`, and the pages of the funds
+      then have the stated figures.
+- [ ] W165 A value that is moved: L10 and L11 save both documents with one call of `add`, or nothing with the stated message.
+- [ ] W166 Withdrawing: the pages of L12 and L13 have exactly the stated lines and notes, and no field but the hidden ones. L14 saves the key
+      of the path with null, and the page of the fund then has the stated figures and does not show the entry.
+- [ ] W167 Refusals: L15 and L16 give 422 with exactly the stated messages. The form comes back with the typed text and choices, or with
+      "Choose a fund" or "Choose a type", and with `revision` as posted. `add` is not called, and the page holds no posted fund or type
+      that is no option.
+- [ ] W168 Twice and changed: L17 to L23 give the stated status, and only the stated documents are added.
+- [ ] W169 Order and errors: a POST for which several steps hold gets the answer of the first one (L24). Each kind of `RepositoryError` from
+      `list` and from `add`, and `stored-invalid`, gives the stated status, event and text. A POST calls `list` at most once, and `today` once
+      exactly when it reaches step 7. With a `today` that throws, the answer is 500 `internal-error` and `add` is not called.
+- [ ] W170 Links and markup: each row of the three tables has the two links in its last column, to the paths of its own entry, also with amounts
+      that are too large. W16 holds for every new page, and none has a `script`. A name, a day and an amount with `<>&"'` appear only as
+      entities, in an option too. No log entry holds an id, a kind, a name, an amount or a day.
+- [ ] W171 Property tests (fast-check) check every invariant marked T217 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds,
+      with corrections and withdrawals, also of funds, among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** § Correcting and withdrawing investments compared with the code and the tests after T216; it fits. W162 to W171 are copied here unchanged. The lines that called these forms not built or a follow-up now name T218. Commit:
+  `T218: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: the approved tests and helpers that the SPEC names, and new test files for W162 to W171.
+- **Failing checks:** none known. No test was run: only text changed. The examples were checked by reading and by hand, not by running them.
+- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/investments/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Before first use
 - "Manual check for T217" in `src/planner-web/SPEC.md`: correct and withdraw an entry of each kind in a current browser with `pnpm finance:demo`, which has invented entries only.
 
 ## Decisions and assumptions (with labels)
+Decided in the spec phase, in an unattended run:
+- No criterion, example, invariant, route, status or text of a page changed. All names and numbers in the list of approved tests fit the tests of 2027-01-02, and no other approved test reads the last column or all links of a fund page. [V]
+  (read in `src/planner-web/*.test.ts` and `tests/helpers/`)
+- The SPEC now says that `m1` and `m2` in L1 to L24 only stand for the ids of the two purchases. The documents that the test helpers already have use other ids. [U]
+- The lines now say "built by T218" before the code is there, as T216 did, because a later phase does not change the SPEC. They are right once this task is merged. [U]
+- The task stays whole: 10 criteria are within the limit of 12. [V]
+
+Decided before this phase:
 - T217 settled the section with ten criteria for one code task, so the spec phase here only checks that it still fits the code and copies W162 to W171. [V] (`src/planner-web/SPEC.md` § Acceptance criteria › Correcting and withdrawing
   investments)
 - The risk is money, because corrected amounts are read and stored. The forms also write, so the security pass that ADR 0023 asks for is needed too. [V] (`src/planner-web/SPEC.md` § Out of scope)

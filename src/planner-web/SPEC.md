@@ -15,7 +15,7 @@ Budget or to real transactions. Results are estimates for planning, not financia
 
 Two more pages show the investment overview of `src/investments` (§ Investments, ADR 0023). The forms to enter
 its entries are in § Investment forms (T215, built by T216). Those to correct and withdraw them are in § Correcting and withdrawing
-investments (T217, not built yet). Renaming, withdrawing and bringing back a fund is only a draft at the end of this file.
+investments (T217, built by T218). Renaming, withdrawing and bringing back a fund is only a draft at the end of this file.
 
 ## Public API (TypeScript signatures)
 
@@ -89,7 +89,7 @@ export type RouteName =
   | "investments" | "investment-fund"
   // T215 (§ Investment forms)
   | "investment-fund-form" | "investment-fund-add" | "investment-entry-form" | "investment-entry-add"
-  // T217 (§ Correcting and withdrawing investments); not built yet
+  // T217 (§ Correcting and withdrawing investments)
   | "investment-entry-edit-form" | "investment-entry-edit"
   | "investment-entry-withdraw-form" | "investment-entry-withdraw";
 
@@ -1610,9 +1610,9 @@ array is overwritten with zeros as soon as `openStore` has settled. The file is 
 ### Investment forms (T215)
 
 With these forms the user of the app enters funds and entries by hand (ADR 0023). T215 writes no code; T216 builds this
-section (W151 to W161). Correcting and withdrawing an entry has a section of its own (§ Correcting and withdrawing investments). Until
-that is built, no page has a form, a link or a text about it, and a wrong entry cannot be corrected on a page. Renaming, withdrawing
-and bringing back a fund is only a draft so far (§ Draft at the end of this file).
+section (W151 to W161). Correcting and withdrawing an entry has a section of its own (§ Correcting and withdrawing investments, built by
+T218). Renaming, withdrawing and bringing back a fund is only a draft so far (§ Draft at the end of this file). Until that is built, no
+page has a form, a link or a text about it.
 
 Each entry is checked by `createInvestmentDocument` (`src/investments/SPEC.md` § Entry rules) and saved with `add` of
 `investmentEntries`. Nothing stored is deleted or changed. The forms are plain HTML and need no script. Each form has a page of its own, so the two pages of § Investments still have no form but the logout
@@ -1794,7 +1794,7 @@ the code.
 ### Correcting and withdrawing investments (T217)
 
 With these forms the user of the app corrects or withdraws an entry: an opening, a movement or a value (ADR 0023). T217 writes no code;
-one code task builds this section (W162 to W171). Renaming, withdrawing and bringing back a fund is not part of it: that is only a draft,
+T218 builds this section (W162 to W171). Renaming, withdrawing and bringing back a fund is not part of it: that is only a draft,
 which a spec of its own completes (§ Draft at the end of this file). The entries do not need it. No page can withdraw a fund before that is built, but
 a stored list can hold a withdrawn fund, and the rules below cover it.
 
@@ -2949,11 +2949,11 @@ Criteria:
 
 ### Correcting and withdrawing investments (T217)
 
-T217 writes no code. One code task builds § Correcting and withdrawing investments and meets W162 to W171. Tests use the handler with an
+T217 writes no code. T218 builds § Correcting and withdrawing investments and meets W162 to W171. Tests use the handler with an
 in-memory `InvestmentEntryRepository` and a fixed `today`. The examples are L1 to L24.
 
-**Approved tests that change.** In its tests phase the task changes these tests and helpers, and no other (compared with the code and the
-tests on 2027-01-02, after T216). New test files and new helper files are allowed, and so are new functions in
+**Approved tests that change.** In its tests phase T218 changes these tests and helpers, and no other (compared with the code and the
+tests on 2027-01-02, after T216, and again at the start of T218: every name and number below fits). New test files and new helper files are allowed, and so are new functions in
 `tests/helpers/planner-web-forms.ts` and `tests/helpers/planner-web-investments.ts`.
 - `tests/helpers/planner-web.ts`: `LoggedRoute` and `tour` get the four new routes. So in `planner-web.logging.test.ts` "the tour covers
   every route name and every event" has 26 route names in place of 22. It still has 11 events.
@@ -3492,7 +3492,8 @@ Days in a form, for a purchase:
 | `2030-06-30`; ` 2028-02-29 `; `1900-01-01` | saved with that day |
 | `2030-02-30`; `30.06.2030`; `2030-6-30`; `0030-06-30`; `1899-12-31`; nothing | the message for a day that cannot be read |
 
-Correcting and withdrawing investments (T217). As for K1 to K23, with A's purchase `m1` and B's purchase `m2`. So 8 documents are stored, and a
+Correcting and withdrawing investments (T217). As for K1 to K23, with A's purchase `m1` and B's purchase `m2`. These two
+names stand for the ids of the movements, and a test can use other ids, such as those of its helpers. So 8 documents are stored, and a
 form that is opened has `revision` 8. "Saved" means 303, one call of `add`, and the page of the fund in the path as `location`, unless the
 table says otherwise. A field that is not named is sent as it was filled in. Each row, and each case in it, starts from the same 8 documents.
 Where a fund is withdrawn or renamed, the test adds that document itself.
@@ -3712,9 +3713,9 @@ the port is part of the private instance setup (ADR 0010).
     pass of ADR 0023.
   - Planner web: correct and withdraw investments (T217, spec only: § Correcting and withdrawing investments). It settles how entries
     are corrected and withdrawn. For funds there is only a draft.
-  - Follow-up task: Planner web: correct and withdraw investment entries. W162 to W171. The forms write, so it needs the security
+  - Planner web: correct and withdraw investment entries (built by T218: W162 to W171). The forms write, so it needs the security
     pass of ADR 0023.
-  - Follow-up task: Planner web: rename, withdraw and bring back funds (spec). It completes § Draft at the end of this file and writes its
+  - Follow-up task: Planner web: rename, withdraw and bring back funds (T219, spec). It completes § Draft at the end of this file and writes its
     criteria, after the code of the task above, whose steps of a POST and helpers it uses.
   - Follow-up task: Planner web: rename, withdraw and bring back funds (code). It needs the security pass of ADR 0023 too.
   - Follow-up task: Planner web: bring in a file with investment entries.

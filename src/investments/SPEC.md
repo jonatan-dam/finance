@@ -759,8 +759,8 @@ Later pieces, in the order in which they must be built:
 - Planner web: enter investments by hand (built by T216: W151 to W161 there).
 - Planner web: correct and withdraw investments (T217, spec only: `src/planner-web/SPEC.md` § Correcting and withdrawing investments). It settles how entries are corrected and
   withdrawn. How a fund is renamed, withdrawn and brought back is only a draft there.
-- Follow-up task: Planner web: correct and withdraw investment entries (W162 to W171 there).
-- Follow-up task: Planner web: rename, withdraw and bring back funds (spec). It completes that draft and writes its criteria.
+- Planner web: correct and withdraw investment entries (built by T218: W162 to W171 there).
+- Follow-up task: Planner web: rename, withdraw and bring back funds (T219, spec). It completes that draft and writes its criteria.
 - Follow-up task: Planner web: rename, withdraw and bring back funds (code).
 - Follow-up task: Planner web: bring in a file with investment entries. It settles how the file reaches the server, because a request body may have 65 536 bytes today, and shows the result
   before anything is saved. It also settles what the user sees when the result has changed between showing and saving (§ File › Result), and the text for each rule of a row.
