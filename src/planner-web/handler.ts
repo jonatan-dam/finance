@@ -2,6 +2,7 @@
 // the first one that fails gives the response.
 
 import { CLIENT_FILES } from "./client-files.js";
+import { investmentReply, isInvestmentRoute } from "./investments.js";
 import { BIND_ADDRESS, MAX_BODY_BYTES } from "./limits.js";
 import { internalError, messagePage, notFound, redirect, type Reply } from "./pages.js";
 import { isPreviewRoute, PREVIEW_ROUTES, refusedReply } from "./preview.js";
@@ -151,6 +152,7 @@ export function createPlannerWeb(deps: PlannerWebDeps): PlannerWeb {
     if (name === "evaluation" && !isOwnSite(headers["sec-fetch-site"]))
       return refusedReply(403, "csrf", "csrf-refused");
     const { id, index, query } = match;
+    if (isInvestmentRoute(name)) return investmentReply(deps.investmentEntries, name, csrf, id);
     const visit = {
       deps,
       route: name,

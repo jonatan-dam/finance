@@ -753,8 +753,8 @@ Later pieces, in the order in which they must be built:
 - Investments: format of a file with entries (T139, spec only: § File, done).
 - Investments: read a file with entries (T140, IF1 to IF12, done). It built § File.
 - Planner web: page that shows the investment overview (T141, spec only: `src/planner-web/SPEC.md` § Investments, done). It settles the routes, the texts and the marks.
-- Follow-up task: Planner web: the page for the investment overview (W116 to W127 there).
-- Follow-up task: Planner web: forms for investment entries (spec). It settles how each entry is made, corrected and withdrawn, among them the way to enter a sale in full with its value of 0.
+- Planner web: the page for the investment overview (built by T214: W116 to W127 there).
+- Planner web: forms for investment entries (T215, spec). It settles how each entry is made, corrected and withdrawn, among them the way to enter a sale in full with its value of 0.
 - Follow-up task: Planner web: the forms for investment entries.
 - Follow-up task: Planner web: bring in a file with investment entries. It settles how the file reaches the server, because a request body may have 65 536 bytes today, and shows the result
   before anything is saved. It also settles what the user sees when the result has changed between showing and saving (§ File › Result), and the text for each rule of a row.

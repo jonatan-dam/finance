@@ -34,17 +34,76 @@ Not in this task:
 - Out-of-date lines elsewhere in the SPEC, about stored data and card balances.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+J1 to J9 are examples in `src/planner-web/SPEC.md`. § Acceptance criteria › Investments there names the approved tests that must change.
+
+- [ ] W116 `index.ts` also exports the type `InvestmentEntryRepository`, with exactly the shape of store's, and nothing else new. The import rules of § Investments hold. From `core` nothing more than W1 allows is
+      imported.
+- [ ] W117 Routes: each case of J8 gives the stated status, route and event. Each answer has the security headers, and a 401 has no name, amount or day in it.
+- [ ] W118 Independence: over every route, `add` is never called, and `list` is called once for each request that reaches the handler of `investments` or `investment-fund`, and for no other. With a `list` that
+      fails, the list page and the compare page are as before. With each baseline error, with a `stored` that fails, and with `scenarios` that fail, both investment pages are as before and log no
+      `baseline-error`. Neither page calls `baseline`, `stored` or `scenarios`. A document added between two requests is on the second page.
+- [ ] W119 Overview: J1 and J2 give the stated texts of the total and of each fund, in the stated order, and each name is a link to its page.
+- [ ] W120 Not known: for each row of the table of reasons, a fund or total with that reason has exactly the stated text, in each place where the figure stands (J1 to J7).
+- [ ] W121 Marks: each mark of a fund and of the total is there exactly under its condition and with the stated text, for 1 and for 2 movements (J1 to J7). A fund without a mark has `None` in the table of funds.
+- [ ] W122 Shares: J1 to J5 give the stated texts and widths by fund and by group. An element has a bar exactly when its share is known. "By group" is not there when no fund has a group. The drawing is as stated,
+      `.bar.share` has the colour `--scenario`, and no element has a `style` attribute.
+- [ ] W123 Fund page: J6 and J7 give the stated figures, marks and tables, with the stated text in place of an empty table, and "How it counts" for each movement and value. The figures equal those of the
+      overview page for the same fund.
+- [ ] W124 Nothing to show: no funds, `list` with each kind of `RepositoryError`, `stored-invalid`, and a `RangeError` from `investmentOverview` (J9) give the stated status, event, text and parts on both pages.
+      A `RangeError` that `list` rejects with gives 500 `internal-error`.
+- [ ] W125 Text and markup: the three notes are on both pages. A name and a group with `<>&"'` appear only as entities, in the title too. Each `data-figure` and `data-mark` path is there at most once, each table
+      is in its own `div.table-scroll`, W16 holds, and neither page has a `script`. The list page has the link to `/investments`. No log entry holds an id, a name, an amount or a day.
+- [ ] W126 Start and demo: with `runPlannerWeb`, entries that were added to the store before the start are on the page. In a demo run, `/investments` shows three funds with the amounts of J1, no entry has a day
+      after 2025-12-31, and the demo's own directory has no copy of the third file. An error of `openStore` or of `add` in the demo gives `finance: store: <kind>`, the result 1 and an empty `tempRoot`.
+- [ ] W127 Property tests (fast-check) check every invariant marked T141 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds, with corrections, withdrawals and groups.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done (implement phase):** `T214: add the investment overview and fund pages` (steps 1 to 3) and `T214: add invented investment entries to the demo` (step 4). No test, helper, fixture or SPEC was changed.
+- **Done (earlier phases):** the SPEC, the tests and the plan, in the commits `T214: hand-off spec`, `T214: hand-off tests` and `T214: hand-off plan`.
+- **Proof (tests phase):** Proof: 206 tests in 10 files pass with the throwaway implementation. Shown to fail: 165 on the stubs, 15 on 21 deliberate faults, 0 by the type check only. Not checked (names that existed before): 26.
+  Slow (over 1 s): `planner-web.investments-errors.test.ts`, W124, the fund pages with 90 072 purchases (1.1 s). That test has a time limit of its own.
+- **Next step:** the review and the security pass.
+- **Failing checks:** each part of `pnpm check` was run by itself. `pnpm test`: 20 782 pass and 9 fail, all of B11 and B14 in `src/actual-sync`, which fail inside the AI sandbox only (`docs/STATUS.md` § Known limits).
+  `pnpm format:check` stops there on a placeholder file of the sandbox that is not in the repository; `biome ci src docs tests` passes. Types, lint, tools, golden, fixtures, secrets and public check pass.
+- **Files changed (implement phase):** in `src/planner-web`: `investment-figures.ts`, `investment-pages.ts`, `investments.ts` (new), `bars.ts`, `demo.ts`, `describe.ts`, `format.ts`, `handler.ts`, `pages.ts`, `routes.ts`, `run.ts`,
+  `scenarios.ts`, `style.ts`, `types.ts`; `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
+Decided in the implement phase, in an unattended run:
+- `format.ts` also exports `NBSP` and `shareDigits`, so that the text and the bar of a share come from the same digits. `index.ts` does not export them. [U]
+- `routes.ts` also has the two paths of the pages, `INVESTMENTS_PATH` and `fundPath`, next to `scenarioPath`. The plan did not name them. [U]
+- A demo file with the mark but without a list of documents gives `unexpected error`, as an example config that is not valid does. [U]
+
+Decided in the plan phase, in an unattended run:
+- The marks of the total value stand in the order of the table in the SPEC: `without`, `days`, `outdated`. The SPEC states no order and the tests accept each one. [U]
+- A comparison with zero uses `ZERO`, because the approved W1 test does not allow `isZero` of `core` in this module. [V] (`planner-web.exports.test.ts`)
+- The handler of the two routes gets only the entries, the CSRF token and the id, so it cannot reach the baseline or the scenarios. [U]
+
+Decided in the tests phase, in an unattended run:
+- `investmentEntries` is optional in the stub only, because the type check must pass while `run.ts` does not give it yet. The implementation makes it required: the type test of W116 asks for that. [U]
+- `RouteName` does not have the two new names in the stub, because an exhaustive `Record` in `scenarios.ts` would stop type-checking (as in T039). The type test of W116 asks for exactly the names of the SPEC. [V] (read in `scenarios.ts`)
+- The SPEC gives an order for the marks of a fund, but none for the three marks of the total value. The tests only ask that they stand between "Value" and "Gain or loss". [U]
+- The tests ask for no heading level, and a table may have its heading as a caption. [U]
+- Two approved tests in `planner-web.exports.test.ts` have a new name, because the old one states a number and a list of modules that the SPEC changes. [U]
+- The `describe` around the import checks in that file has a new name for the same reason, so the proof counts the other tests in it as new. Their content did not change. [V] (`git diff main` of that file)
+- An error of `openStore` or `add` in the demo comes before its line "Demo with synthetic data", because the SPEC puts the entries between steps 2 and 3. So the message is the only line on stderr. [U]
+- An exception of `openStore` in the demo gives `unexpected error` and the result 1, as § Startup says for every unexpected exception. [U]
+
+Decided in the spec phase:
 - The section was approved with T141, so the spec phase only checks it against the code of today and chooses nothing again. If a rule turns out to be wrong, it names the change. [U]
 - None of these pages exists in the code yet, and no other task file builds them. [V] (searched in `src/planner-web` and `docs/tasks`, 2027-01-02)
 - All of W116 to W127 stay in one task: they are 12, the most that one task may have. [V] (`src/planner-web/SPEC.md` § Acceptance criteria)
 - The risk is money, because amounts and shares are shown. A feature with this risk also gets the security pass that ADR 0023 asks for. [V] (`docs/ai-workflow.md` § Task phases)
 - No open fact and no decision of the owner is needed: ADR 0023 is accepted, and there is no new host, port, secret or dependency. [V] (`docs/adr/0023-investment-overview-entered-data.md`)
+
+Decided in the spec phase, without an interview:
+- The investment pages also never call `stored`, the part of the baseline that T174 added after the section was written. The section said this of `baseline` and `scenarios` only. W118 tests it; the number of criteria is the same. [U]
+- The approved tests in the list of the SPEC have the same names and numbers today, and no other approved test was found that the pages would break. [V] (searched in `src` and `tests`, 2027-01-02)
+- J1, J2, J3 and J5 have the figures of IT1 to IT4 in `src/investments/SPEC.md`, and J6 and J7 those of IO1, IO5, IO9 to IO11, IO15 and IO16. The tests of that module pass with them. [V] (`overview.total.test.ts`, `overview.fund.test.ts`)
+- J4, J9 and the row of J6 with two later movements were worked out again by hand from `src/investments/overview.ts`, and no program checked them. [L]
+- The sentence on the demo of T132 said that its store is empty. This task makes that untrue, so the sentence now says that it has no imported data. `src/config/SPEC.md` § Out of scope, T172, gave the same reason and is corrected in the same way. The decision there stays: the example
+  config does not get `stored_baseline`. The task files of T132 and T172 say it too, and stay as the record of what was decided then. [U]
 
 ## Before first use
 - "Manual check for T141" in `src/planner-web/SPEC.md`: both pages in a current browser with `pnpm finance:demo`, at 360 CSS pixels and at full width, in light and dark mode.

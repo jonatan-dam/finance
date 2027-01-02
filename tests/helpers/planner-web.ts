@@ -22,6 +22,7 @@ import {
 import {
   type BaselineReadError,
   createPlannerWeb,
+  type InvestmentEntryRepository,
   type LogEntry,
   type PlannerWeb,
   type PlannerWebSettings,
@@ -34,6 +35,7 @@ import {
 // eslint-disable-next-line no-restricted-imports -- index.ts does not export the types of the stored baseline (T132)
 import type { StoredBaselineSource } from "../../src/planner-web/types.js";
 import { control, elements, formsTo, type HtmlElement, parsePage, textContent } from "./html.js";
+import { fund, IO, noFund, stored } from "./investments.js";
 import { readJson } from "./json.js";
 import type { ResultResponse } from "./planner-web-client.js";
 import {
@@ -192,6 +194,41 @@ export class MemoryScenarios implements ScenarioRepository {
   }
 }
 
+/** Investment entries in memory (T141), with a spy on both calls and an error on demand. */
+export class MemoryInvestments implements InvestmentEntryRepository {
+  /** What `list` gives. A test may replace it between two requests. */
+  documents: readonly unknown[];
+  /** Every call, the ones that fail included. */
+  readonly calls: ("list" | "add")[] = [];
+  /** An error to answer, or an exception to reject with. */
+  failure: RepositoryError | Error | null = null;
+
+  constructor(documents: readonly unknown[] = []) {
+    this.documents = documents;
+  }
+
+  #answer<T>(run: () => T): Promise<MoneyResult<T, RepositoryError>> {
+    const { failure } = this;
+    if (failure instanceof Error) return Promise.reject(failure);
+    return Promise.resolve(
+      failure === null ? { ok: true, value: run() } : { ok: false, error: failure },
+    );
+  }
+
+  list(): Promise<MoneyResult<readonly unknown[], RepositoryError>> {
+    this.calls.push("list");
+    return this.#answer(() => this.documents.map(asStored));
+  }
+
+  add(documents: readonly unknown[]): Promise<MoneyResult<null, RepositoryError>> {
+    this.calls.push("add");
+    return this.#answer(() => {
+      this.documents = [...this.documents, ...documents.map(asStored)];
+      return null;
+    });
+  }
+}
+
 /** The baseline B document (fixtures/planner-web/baseline-b.json), as a fresh copy. */
 export const baselineDocumentB = (): unknown => readJson("fixtures/planner-web/baseline-b.json");
 
@@ -205,6 +242,7 @@ export function syntheticContext(): PlannerContext {
 export type Harness = {
   readonly web: PlannerWeb;
   readonly repo: MemoryScenarios;
+  readonly investments: MemoryInvestments;
   /** Every announced access link, oldest first. */
   readonly announced: string[];
   readonly logs: LogEntry[];
@@ -227,6 +265,8 @@ export type HarnessOver = {
   readonly baseline?: unknown;
   /** The stored part of the baseline (T132). Left out, the file is the whole baseline. */
   readonly stored?: StoredBaselineSource;
+  /** The stored investment entries (T141); none when left out. */
+  readonly investments?: readonly unknown[];
 };
 
 /** A started handler on baseline B with the SPEC's settings, the clock at 0 and no scenarios. */
@@ -238,6 +278,7 @@ export function setUp(over: HarnessOver = {}): Harness {
 
 export function setUpUnstarted(over: HarnessOver = {}): Harness {
   const repo = new MemoryScenarios();
+  const investments = new MemoryInvestments(over.investments);
   const announced: string[] = [];
   const logs: LogEntry[] = [];
   const clock = { now: 0 };
@@ -252,6 +293,7 @@ export function setUpUnstarted(over: HarnessOver = {}): Harness {
   const settings = { ...SETTINGS, ...over.settings };
   const web = createPlannerWeb({
     scenarios: repo,
+    investmentEntries: investments,
     baseline: () => {
       baseline.reads += 1;
       const { answer } = baseline;
@@ -280,6 +322,7 @@ export function setUpUnstarted(over: HarnessOver = {}): Harness {
   return {
     web,
     repo,
+    investments,
     announced,
     logs,
     clock,
@@ -749,31 +792,37 @@ export function expectSafePage(body: string, name = ""): void {
 
 // ---- A request for every route and every status ----
 
+/** The logged route names, with those of § Investments (T141), which the stub of `RouteName` does not have yet. */
+export type LoggedRoute = LogEntry["route"] | "investments" | "investment-fund";
+
 export type Step = {
   readonly name: string;
   readonly request: WebRequest;
   readonly response: WebResponse;
   /** The entry that SPEC § Logging states for the case. */
-  readonly expected: LogEntry;
+  readonly expected: Omit<LogEntry, "route"> & { readonly route: LoggedRoute };
   /** What was logged during the request. */
   readonly logged: readonly LogEntry[];
   /** Repository writes made during the request. */
   readonly writes: readonly WriteCall[];
+  /** Calls of the investment entries during the request (T141). */
+  readonly entryCalls: readonly ("list" | "add")[];
 };
 
 /** Runs at least one request for each route, each wrong method and each error status, on one handler. */
 export async function tour(): Promise<{ h: Harness; steps: Step[]; secrets: string[] }> {
-  const h = setUp();
+  const h = setUp({ investments: [fund("A"), ...IO.IO1.entries("A")].map(stored) });
   const steps: Step[] = [];
   const secrets: string[] = [];
   const step = async (
     name: string,
     req: WebRequest,
-    route: LogEntry["route"],
+    route: LoggedRoute,
     status: number,
     event: LogEntry["event"] = null,
   ): Promise<WebResponse> => {
     const [logsBefore, writesBefore] = [h.logs.length, h.repo.writes.length];
+    const callsBefore = h.investments.calls.length;
     const response = await h.web.handle(req);
     const method = req.method === "GET" || req.method === "POST" ? req.method : "OTHER";
     steps.push({
@@ -783,6 +832,7 @@ export async function tour(): Promise<{ h: Harness; steps: Step[]; secrets: stri
       expected: { method, route, status, event },
       logged: h.logs.slice(logsBefore),
       writes: h.repo.writes.slice(writesBefore),
+      entryCalls: h.investments.calls.slice(callsBefore),
     });
     return response;
   };
@@ -790,6 +840,7 @@ export async function tour(): Promise<{ h: Harness; steps: Step[]; secrets: stri
 
   // Before login
   await step("list without a session", getRequest("/"), "list", 401);
+  await step("investments without a session", getRequest("/investments"), "investments", 401);
   await step("login without a token", getRequest("/login"), "login", 401, "login-refused");
   await step("login, wrong token", getRequest("/login?token=no"), "login", 401, "login-refused");
   await step("login", getRequest(pendingLogin(h)), "login", 303, "login");
@@ -823,6 +874,8 @@ export async function tour(): Promise<{ h: Harness; steps: Step[]; secrets: stri
     ["GET", at(SCN, "/changes/0/delete"), "change-delete"],
     ["GET", at(SCN, "/changes/0/move"), "change-move"],
     ["GET", at(SCN, "/edits"), "edits"],
+    ["POST", "/investments", "investments"],
+    ["PUT", "/investments/funds/fund-a", "investment-fund"],
   ] as const)
     await step(`${method} on ${route}`, request(method, target, s), route, 405);
   const create = postRequest("/scenarios", { name: "Made" }, s);
@@ -851,6 +904,20 @@ export async function tour(): Promise<{ h: Harness; steps: Step[]; secrets: stri
     "change-form",
     404,
   );
+
+  // Investments (T141)
+  const overview = getRequest("/investments", s);
+  const fundPage = getRequest("/investments/funds/fund-a", s);
+  const entries = h.investments.documents;
+  await step("investments", overview, "investments", 200);
+  await step("investment-fund", fundPage, "investment-fund", 200);
+  h.investments.documents = [...entries, stored(noFund("A"))];
+  await step("investments, no fund", overview, "investments", 200);
+  await step("investment-fund, withdrawn", fundPage, "investment-fund", 404);
+  h.investments.documents = [...entries, { version: 2 }];
+  await step("investments, not valid", overview, "investments", 500, "investments-error");
+  await step("investment-fund, not valid", fundPage, "investment-fund", 500, "investments-error");
+  h.investments.documents = entries;
 
   // Writes
   const send = (
@@ -921,6 +988,11 @@ export async function tour(): Promise<{ h: Harness; steps: Step[]; secrets: stri
   h.repo.failures.get = new Error("synthetic exception text");
   await step("exception", getRequest(at(SCN), s), "show", 500, "internal-error");
   delete h.repo.failures.get;
+  h.investments.failure = { kind: "storage" };
+  await step("investments, storage error", overview, "investments", 500, "storage-error");
+  h.investments.failure = new RangeError("synthetic exception text");
+  await step("investment-fund, exception", fundPage, "investment-fund", 500, "internal-error");
+  h.investments.failure = null;
 
   // Ends of a scenario and of sessions
   await send("delete", "/delete", { revision: "6" }, "delete", 303);

@@ -5,6 +5,7 @@ export type {
   BaselineIssue,
   BaselineReadError,
   BaselineSource,
+  InvestmentEntryRepository,
   LogEntry,
   LogEvent,
   PlannerWeb,

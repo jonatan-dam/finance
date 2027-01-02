@@ -40,6 +40,7 @@ const SPEC_TYPES = [
   "BaselineIssue",
   "BaselineReadError",
   "BaselineSource",
+  "InvestmentEntryRepository", // T214 (W116)
   "LogEntry",
   "LogEvent",
   "PlannerWeb",
@@ -61,7 +62,7 @@ describe("W1 src/planner-web/index.ts exports exactly the names in § Local serv
       expect(typeof (plannerWeb as Record<string, unknown>)[name], name).toBe("function");
   });
 
-  it("with types included, the exports are exactly the 11 functions and the 15 SPEC types", () => {
+  it("with types included, the exports are exactly the 11 functions and the 16 SPEC types", () => {
     const file = repoPath("src/planner-web/index.ts");
     const program = ts.createProgram([file], {
       target: ts.ScriptTarget.ES2024,
@@ -90,12 +91,13 @@ describe("W1 src/planner-web/index.ts exports exactly the names in § Local serv
       Equal<store.RepositoryError, plannerWeb.RepositoryError>,
       Equal<store.BaselineSource, plannerWeb.BaselineSource>,
       Equal<store.BaselineReadError, plannerWeb.BaselineReadError>,
-    ] = [true, true, true, true, true];
+      Equal<store.InvestmentEntryRepository, plannerWeb.InvestmentEntryRepository>,
+    ] = [true, true, true, true, true, true];
     expect(same).not.toContain(false);
   });
 });
 
-describe("W1 src/planner-web imports only core, config and planner, plus node:http and node:crypto", () => {
+describe("W1 src/planner-web imports only core, config, planner and investments, plus node:http and node:crypto", () => {
   const sources = moduleSources("planner-web");
 
   /** What these files may import besides the rule for every file (W1 as amended by T032). */
@@ -105,7 +107,8 @@ describe("W1 src/planner-web imports only core, config and planner, plus node:ht
     "src/planner-web/run.ts": ["facts", "tax", "store", "secret-refs", "planner-baseline"].map(
       (module) => `src/${module}/index.js`,
     ),
-    "src/planner-web/demo.ts": ["node:fs", "node:path"],
+    // store: amended by T214, for the invented entries (SPEC § Demo with investments).
+    "src/planner-web/demo.ts": ["node:fs", "node:path", "src/store/index.js"],
     // Amended by T039: the generator, with the type-stripping tool the plan chooses.
     [BUILD_CLIENT_TS]: ["node:fs", "node:path", "node:url", "node:module", "typescript"],
     "src/planner-web/main.ts": ENTRY_BUILTINS,
@@ -114,7 +117,7 @@ describe("W1 src/planner-web imports only core, config and planner, plus node:ht
   const resolved = (file: string, spec: string): string =>
     spec.startsWith(".") ? posix.join(posix.dirname(file), spec) : spec;
 
-  it("every import is an own file, ../{core,config,planner}/index.js, node:http or node:crypto, with the exceptions for the startup files", () => {
+  it("every import is an own file, ../{core,config,planner,investments}/index.js, node:http or node:crypto, with the exceptions for the startup files", () => {
     expect(sources.map((s) => s.file)).toContain("src/planner-web/index.ts");
     // client-files.ts holds JavaScript with import statements inside strings; its own imports are
     // checked on the syntax tree in the T039 block below.
@@ -122,8 +125,9 @@ describe("W1 src/planner-web imports only core, config and planner, plus node:ht
       for (const spec of importSpecifiers(text)) {
         const target = resolved(file, spec);
         expect(
-          /^src\/(?:planner-web\/.+|(?:core|config|planner)\/index)\.js$/.test(target) ||
-            ["node:http", "node:crypto", ...(MORE_IMPORTS[file] ?? [])].includes(target),
+          /^src\/(?:planner-web\/.+|(?:core|config|planner|investments)\/index)\.js$/.test(
+            target,
+          ) || ["node:http", "node:crypto", ...(MORE_IMPORTS[file] ?? [])].includes(target),
           `${file} imports "${spec}"`,
         ).toBe(true);
       }

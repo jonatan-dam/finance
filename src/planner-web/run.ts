@@ -276,6 +276,7 @@ async function serve(io: RunIo, closers: Closer[]): Promise<0 | 1> {
   const option = config.planner_web?.stored_baseline;
   const web = createPlannerWeb({
     scenarios: store.scenarios,
+    investmentEntries: store.investmentEntries,
     baseline: createBaselineSource({ path: baselinePath.value, maxBytes: MAX_BASELINE_BYTES }),
     ...(option === undefined
       ? {}

@@ -29,8 +29,9 @@ describe("W22 logging", () => {
 
   it("the tour covers every route name and every event", async () => {
     const { steps } = await tour();
-    expect(new Set(steps.map((s) => s.expected.route)).size).toBe(16);
-    expect(new Set(steps.map((s) => s.expected.event)).size).toBe(10);
+    // Amended by T214: the two routes and the event of § Investments.
+    expect(new Set(steps.map((s) => s.expected.route)).size).toBe(18);
+    expect(new Set(steps.map((s) => s.expected.event)).size).toBe(11);
   });
 
   it("an entry has the four fields and nothing else", async () => {

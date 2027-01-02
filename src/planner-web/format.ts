@@ -15,7 +15,7 @@ import {
 } from "../core/index.js";
 
 /** U+00A0, the no-break space. */
-const NBSP = " ";
+export const NBSP = " ";
 /** Places between two digits with a multiple of three digits to the right, up to the decimal point or the end. */
 const GROUP_BREAK = /\B(?=(?:\d{3})+(?:\.|$))/g;
 /** U+0020, U+00A0 and U+202F: the spaces people type or paste between digits. */
@@ -57,6 +57,26 @@ export function formatKronerDifference(m: Money): string {
   if (m === ZERO) return NO_CHANGE;
   const text = formatKroner(m);
   return text === formatKroner(ZERO) ? `Under 1${NBSP}kr` : signed(m, text);
+}
+
+/** A gain or a loss with øre, e.g. "+500,00 kr"; "0,00 kr" at zero. */
+export function formatGain(m: Money): string {
+  return m === ZERO ? formatMoney(m) : signed(m, formatMoney(m));
+}
+
+/** The digits of a share in whole hundredths of a per cent: 8553 is "85" and "53". */
+export function shareDigits(basisPoints: number): {
+  readonly whole: string;
+  readonly decimals: string;
+} {
+  const digits = String(basisPoints).padStart(3, "0");
+  return { whole: digits.slice(0, -2), decimals: digits.slice(-2) };
+}
+
+/** Display form of a share in whole hundredths of a per cent, e.g. "85,53 %" (U+00A0 before %). */
+export function formatShare(basisPoints: number): string {
+  const { whole, decimals } = shareDigits(basisPoints);
+  return `${whole},${decimals}${NBSP}%`;
 }
 
 /** Display form of a rate in percent, e.g. "5,25 %" (U+00A0 before %); from core's percent string (T013). */

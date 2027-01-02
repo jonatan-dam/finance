@@ -1466,8 +1466,8 @@ row that holds gives the answer:
   page, and the page shows no figure, mark or bar. The overview then has a list of the funds with their links, and
   the fund page still has its three tables, without the column "How it counts". So the user can find the entry that
   is wrong.
-- **Independent of the planner**: these routes never call `baseline` or `scenarios`, so they work without a
-  baseline that can be read. No other route calls `investmentEntries`, so entries that cannot be read change
+- **Independent of the planner**: these routes never call `baseline`, `stored` (T132) or `scenarios`, so they work
+  without a baseline that can be read. No other route calls `investmentEntries`, so entries that cannot be read change
   no planner page.
 
 #### Texts for figures
@@ -1973,7 +1973,7 @@ No approved test changes. These were looked at, all in `src/planner-web`:
 #### Demo (T132)
 
 The demo keeps showing the baseline file alone. `config/example.json` does not get `stored_baseline`, since the demo
-runs on it and its store is empty. A demo with synthetic stored data is a follow-up task (§ Out of scope).
+runs on it and its store has no imported data (only the invented entries of § Demo with investments). A demo with synthetic stored data is a follow-up task (§ Out of scope).
 
 #### Existing rules and approved tests that change (T132)
 
@@ -2497,8 +2497,9 @@ when it did neither. "Shown" and "ignored" answers are those of § Live updates.
 
 ### Investments (T141)
 
-T141 writes no code. The task that builds § Investments meets W116 to W127. Tests use the handler with an
-in-memory `InvestmentEntryRepository`. In its tests phase that task changes these approved tests, and no other:
+T141 writes no code. T214 builds § Investments and meets W116 to W127. Tests use the handler with an
+in-memory `InvestmentEntryRepository`. In its tests phase T214 changes these approved tests, and no other (compared
+with the tests on 2027-01-02, after T174 and T176: every name and number below still fits):
 
 - `planner-web.exports.test.ts`: "with types included, the exports are exactly the 11 functions and the 15 SPEC
   types" (one type more); "the ports have the same shape as store's, so main.ts can pass store's values on
@@ -2519,9 +2520,9 @@ Criteria:
       and a 401 has no name, amount or day in it.
 - [ ] W118 Independence: over every route, `add` is never called, and `list` is called once for each request that
       reaches the handler of `investments` or `investment-fund`, and for no other. With a `list` that fails, the
-      list page and the compare page are as before. With each baseline error, and with `scenarios` that fail, both
-      investment pages are as before and log no `baseline-error`. A document added between two requests is on the
-      second page.
+      list page and the compare page are as before. With each baseline error, with a `stored` that fails, and with
+      `scenarios` that fail, both investment pages are as before and log no `baseline-error`. Neither page calls
+      `baseline`, `stored` or `scenarios`. A document added between two requests is on the second page.
 - [ ] W119 Overview: J1 and J2 give the stated texts of the total and of each fund, in the stated order, and each
       name is a link to its page.
 - [ ] W120 Not known: for each row of the table of reasons, a fund or total with that reason has exactly the
@@ -3139,9 +3140,9 @@ the port is part of the private instance setup (ADR 0010).
   single records; keeping a built baseline in memory.
 - Comparing several scenarios with each other, export and printing.
 - T141: later pieces of the investment pages, in the order in which they must be built:
-  - Follow-up task: Planner web: the page for the investment overview (§ Investments, W116 to W127). It adds routes to
+  - Planner web: the page for the investment overview (built by T214: § Investments, W116 to W127). It adds routes to
     the server, so it needs the security pass of ADR 0023.
-  - Follow-up task: Planner web: forms for investment entries (spec): a new fund, an opening, a purchase, a sale, a
+  - Planner web: forms for investment entries (T215, spec): a new fund, an opening, a purchase, a sale, a
     payout, a value, a correction, a withdrawal, and a sale in full with its value of 0. They write, so each needs the
     checks for the body and CSRF.
   - Follow-up task: Planner web: the forms for investment entries.

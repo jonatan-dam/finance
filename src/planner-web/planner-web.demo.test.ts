@@ -1,5 +1,5 @@
 // T032 planner-web Startup: the demo (src/planner-web/SPEC.md § Startup, Demo; criterion W45). The demo
-// reads its two source files from `repoDir`. Here that is a temporary directory with copies of the
+// reads its three source files (the third since T214) from `repoDir`. Here that is a temporary directory with copies of the
 // repository's own files, whose only change is a free port. The facts are the repository's `data`.
 import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -31,6 +31,7 @@ installStartupGuards();
 
 const CONFIG = "config/example.json";
 const BASELINE = "fixtures/planner-web/baseline-example.json";
+const INVESTMENTS = "fixtures/planner-web/investments-example.json";
 
 type DemoSetup = {
   readonly port: number;
@@ -40,7 +41,9 @@ type DemoSetup = {
 };
 
 /** `without` names a source file that loses its "_synthetic" marker. */
-async function setUpDemo(without?: typeof CONFIG | typeof BASELINE): Promise<DemoSetup> {
+async function setUpDemo(
+  without?: typeof CONFIG | typeof BASELINE | typeof INVESTMENTS,
+): Promise<DemoSetup> {
   const [repoDir, tempRoot, port] = [tempDir(), tempDir(), await freePort()];
   const config = readJson(CONFIG) as JsonObject;
   (config.planner_web as JsonObject).port = port;
@@ -48,6 +51,7 @@ async function setUpDemo(without?: typeof CONFIG | typeof BASELINE): Promise<Dem
   for (const [file, doc] of [
     [CONFIG, config],
     [BASELINE, baseline],
+    [INVESTMENTS, readJson(INVESTMENTS) as JsonObject],
   ] as const) {
     if (file === without) delete doc._synthetic;
     mkdirSync(join(repoDir, file, ".."), { recursive: true });
@@ -192,7 +196,7 @@ describe("W45 a demo that cannot start", () => {
     }
   });
 
-  it.each([CONFIG, BASELINE] as const)(
+  it.each([CONFIG, BASELINE, INVESTMENTS] as const)(
     'without "_synthetic": true in %s the result is 1, stdout gets nothing, and tempRoot is empty',
     async (file) => {
       const { io } = await setUpDemo(file);

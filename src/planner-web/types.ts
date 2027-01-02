@@ -42,6 +42,14 @@ export type BaselineReadError =
 /** Reads the baseline document (parsed JSON) again on every call; there is no way to write it. */
 export type BaselineSource = () => Promise<MoneyResult<unknown, BaselineReadError>>;
 
+/** The entries about all funds (T141), with the same shape as store's port. Entries are only added. */
+export type InvestmentEntryRepository = {
+  /** Every document, in the order in which they were added. */
+  list(): Promise<MoneyResult<readonly unknown[], RepositoryError>>;
+  /** Adds the documents after all others: all of them or none. Not called by the investment pages. */
+  add(documents: readonly unknown[]): Promise<MoneyResult<null, RepositoryError>>;
+};
+
 // ---- Baseline from stored data (T132; run.ts builds the function, tests use fakes) ----
 // The first types have the shape of those of src/planner-baseline, which only run.ts imports. index.ts exports none.
 
@@ -207,7 +215,9 @@ export type RouteName =
   | "client-script"
   | "evaluation"
   | "preview-edits"
-  | "preview-change";
+  | "preview-change"
+  | "investments"
+  | "investment-fund";
 
 export type LogEvent =
   | "login"
@@ -218,7 +228,8 @@ export type LogEvent =
   | "csrf-refused"
   | "baseline-error"
   | "storage-error"
-  | "internal-error";
+  | "internal-error"
+  | "investments-error";
 
 /** One entry per request. Never holds a path, query, header, body, id, label, amount or token. */
 export type LogEntry = {
@@ -232,6 +243,8 @@ export type LogEntry = {
 /** Everything the handler needs; injected so tests need no disk, socket, clock or global randomness. */
 export type PlannerWebDeps = {
   readonly scenarios: ScenarioRepository;
+  /** Read by the investment pages only (T141). */
+  readonly investmentEntries: InvestmentEntryRepository;
   readonly baseline: BaselineSource;
   /** Absent: the baseline file is the whole baseline. */
   readonly stored?: StoredBaselineSource;

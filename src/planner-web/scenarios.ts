@@ -355,7 +355,15 @@ async function changeMove(visit: Visit): Promise<Reply> {
 
 export type ScenarioRoute = Exclude<
   RouteName,
-  "login" | "logout" | "style" | "client-script" | "evaluation" | "preview-edits" | "preview-change"
+  | "login"
+  | "logout"
+  | "style"
+  | "client-script"
+  | "evaluation"
+  | "preview-edits"
+  | "preview-change"
+  | "investments"
+  | "investment-fund"
 >;
 
 export const SCENARIO_ROUTES: Readonly<Record<ScenarioRoute, (visit: Visit) => Promise<Reply>>> = {

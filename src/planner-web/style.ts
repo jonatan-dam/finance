@@ -62,6 +62,7 @@ html { scroll-padding-bottom: 6rem; }
 svg { display: block; margin-block: 1rem; max-width: 100%; }
 .bar.baseline { fill: var(--baseline); }
 .bar.scenario { fill: var(--scenario); }
+.bar.share { fill: var(--scenario); }
 .limit { stroke: var(--limit); stroke-width: 2; }
 .axis { stroke: var(--line); }
 [data-bar] svg { height: 1rem; margin-block: 0.25rem 0.5rem; overflow: visible; width: 100%; }
