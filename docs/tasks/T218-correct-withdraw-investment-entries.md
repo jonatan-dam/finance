@@ -60,8 +60,9 @@ L1 to L24 are in `src/planner-web/SPEC.md` § Synthetic examples. § Acceptance 
       with corrections and withdrawals, also of funds, among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** tests for W162 to W171. Commit: `T218: hand-off tests`. New files in `src/planner-web/`:
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T218-plan.md`, with 5 steps and no open question. Commit: `T218: hand-off plan`.
+- **Done before, in the tests phase:** tests for W162 to W171. Commit: `T218: hand-off tests`. New files in `src/planner-web/`:
   - `planner-web.corrections-routes.test.ts`: W162 (L1 to L3).
   - `planner-web.corrections-pages.test.ts`: W163 (L4), the pages of W166 (L12, L13), W170.
   - `planner-web.corrections-saving.test.ts`: W164 (L5 to L9), W165 (L10, L11), the saving of W166 (L14), W168 (L17 to L23).
@@ -72,14 +73,20 @@ L1 to L24 are in `src/planner-web/SPEC.md` § Synthetic examples. § Acceptance 
   - "`index.ts` exports nothing new" is checked by the unchanged `planner-web.exports.test.ts`.
 - Proof: 435 tests in 12 files pass with the throwaway implementation. Shown to fail: 221 on the stubs, 9 on 7 deliberate faults, 0 by the type check only. Not checked (names that existed before): 205.
 - **No stub was committed:** the section adds no function to the public API. The four names of `RouteName` are left to the implementation, because `src/planner-web/scenarios.ts` has a table over the route names, so adding them alone breaks the type check.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test` fails on the new and amended tests until the code is there, as intended. Type check, lint, format and fixtures pass.
-- **Files changed:** the test files above, `tests/helpers/planner-web.ts`, `tests/helpers/planner-web-corrections.ts` (new), `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm test src/planner-web` fails on 221 new and amended tests in 10 files until the code is there, as intended. The type check passes.
+- **Files changed in the plan phase:** `docs/tasks/T218-plan.md` (new), `docs/STATUS.md`, this file.
 
 ## Before first use
 - "Manual check for T217" in `src/planner-web/SPEC.md`: correct and withdraw an entry of each kind in a current browser with `pnpm finance:demo`, which has invented entries only.
 
 ## Decisions and assumptions (with labels)
+Decided in the plan phase, in an unattended run:
+- The messages, the reading of a day with an amount, and the making of documents move to functions that both kinds of form use, so that the rules for
+  amounts exist once. What the forms of T216 do does not change. [U]
+- The comparisons for a correction are functions of their own, because those of T216 are wrong for a document with null and for a movement that
+  is stored already. [V] (`src/planner-web/investment-entries.ts`)
+
 Decided in the spec phase, in an unattended run:
 - No criterion, example, invariant, route, status or text of a page changed. All names and numbers in the list of approved tests fit the tests of 2027-01-02, and no other approved test reads the last column or all links of a fund page. [V]
   (read in `src/planner-web/*.test.ts` and `tests/helpers/`)
