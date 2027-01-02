@@ -38,11 +38,14 @@ R1 and R2 are in `src/loan-interest/SPEC.md` § Synthetic examples.
 - [ ] YR6 When an import is saved between any two store calls, the read succeeds, and the records of an account hold every record of the import that saved its `importedTo`. Records are compared by id, because the later import can have changed one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec done; waits for the spec gate.
-- **Done:** YR1 to YR6 compared with the code of `storedImportedTo`, `storedRecords`, `readLoanBalances` and of the store: they fit, and no rule changes. Three places in the SPEC are clearer, the example R2 is new, and the criteria are copied. Commit "T213: hand-off spec".
-- **Next step:** after the gate, the tests phase: tests for YR1 to YR6, the invariants, R1 and R2.
-- **Failing checks:** none known; no code changed, and no checks were run apart from the commit hooks.
-- **Files changed:** `src/loan-interest/SPEC.md`, `src/loan-interest/CLAUDE.md`, `docs/tasks/T213-loan-interest-reading.md`, `docs/STATUS.md`.
+- **Phase and state:** tests in progress: the tests and the stubs are written, but the proof has not given a result yet, so they are not proven.
+- **Done:** the stubs, one shared helper and three test files. Commit "T213: hand-off tests".
+  - `src/loan-interest/loan-interest.exports.test.ts`: YR1 (exported names, types and signature, allowed imports, no clock, randomness, process or console).
+  - `src/loan-interest/loan-interest.reading.test.ts`: YR2 to YR5 with R1 and R2 on a store that notes its calls, and the invariants.
+  - `src/loan-interest/loan-interest.reading-store.test.ts`: YR6, R2, documents that do not open, a closed store, and "nothing is written", on a real store.
+- **Next step:** run `pnpm test:prove` in the foreground with a long time limit (`.scratch/` is ready), correct what it names, and add its `Proof:` line here. Run `pnpm typecheck` and `pnpm fixtures:check`. Small tidying: in the reading test, the type `Dated` stands after its first use.
+- **Failing checks:** none known. `pnpm typecheck`, lint of the new files and `pnpm fixtures:check` passed. `pnpm test:prove` was started and its result was not seen, so the new tests have not been seen to pass.
+- **Files changed:** `src/loan-interest/index.ts`, `src/loan-interest/types.ts`, the three test files above, `tests/helpers/loan-interest.ts`, `docs/tasks/T213-loan-interest-reading.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The signature, the order of the reads, the errors and the criteria come from T210 and are not chosen again here. [U]
@@ -61,3 +64,7 @@ Decided in the spec phase, in an unattended run:
 - R2 is new: R1 shows only the calls, and R2 shows a result. It was worked out by hand. [U]
 - The table of readers in `src/ingest/SPEC.md` § What it means for the readers does not change here: reading applies none of its rules. The follow-up spec task of the interest adds the module there. [U]
 - Six criteria, so no split. No new fact, no ADR and no open question for this task. [U]
+
+Decided in the tests phase, in an unattended run:
+- YR1 is tested as: the module loads exactly `storedImportedTo`, `storedRecords` and `readLoanBalances` from `src/ingest` and `src/loans`, because the SPEC reads with these and their rules are never copied. [U]
+- Anything that a store call throws or rejects with gives `storage`, also an object whose `kind` is `stored-invalid`: only an answer of the three functions can say that. [U]
