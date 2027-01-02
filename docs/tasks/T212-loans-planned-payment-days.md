@@ -37,7 +37,7 @@ PL1 to PL9 and the table of approved tests that change are in `src/loans/SPEC.md
       after that of the first payment. The result for a range is that for its two parts joined. The function changes no argument and accepts frozen ones.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; it waits for the review of the branch.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all three steps of `docs/tasks/T212-plan.md`, without a deviation: `loanPaymentDays` in a file of its own, and the re-export instead of the stub. Commit "T212: give the planned payment days of a loan in a range". No test, helper or SPEC changed.
 - **Approved tests, frozen** (from the tests phase, commit "T212: hand-off tests"):
   - `src/loans/planned-payment-days.exports.test.ts`: DL1, the signature (by the type checker).
