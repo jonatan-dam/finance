@@ -107,7 +107,8 @@
         "from_account": "acc-001"
       },
       "balance_entry": "monthly_manual",
-      "balance_tolerance_ore": 20000
+      "balance_tolerance_ore": 20000,
+      "own_interest_percent": "50"
     }
   ],
   "tax": {
@@ -120,7 +121,13 @@
     "expected_interest_ore": null,
     "holiday_pay_month": 6,
     "half_tax_month": 12,
-    "holiday_pay_rule": "holiday-pay-exempt"
+    "holiday_pay_rule": "holiday-pay-exempt",
+    "projection": {
+      "as_of": "2026-01-15",
+      "monthly_wages_ore": 4000000,
+      "holiday_month_wages_ore": 1000000,
+      "holiday_pay_base_ore": 48000000
+    }
   },
   "ingest": {
     "pending_match_window_days": 5,

@@ -30,6 +30,7 @@ function tableTax(over: Partial<T003TaxFields> = {}): TaxConfig & T003TaxFields 
     holiday_pay_month: 7,
     half_tax_month: 11,
     holiday_pay_rule: "month-pay-exempt",
+    projection: null,
     ...over,
   };
 }
@@ -47,6 +48,7 @@ function percentTax(over: Partial<T003TaxFields> = {}): TaxConfig & T003TaxField
     holiday_pay_month: 5,
     half_tax_month: 12,
     holiday_pay_rule: "holiday-pay-exempt",
+    projection: null,
     ...over,
   };
 }

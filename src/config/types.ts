@@ -326,6 +326,8 @@ export type LoanConfig = {
   readonly payment_holidays: readonly PaymentHolidayConfig[];
   /** Largest difference between an entered balance and the forecast that is not called large; Money ≥ 0; ZERO when absent (T142). */
   readonly balance_tolerance_ore: Money;
+  /** The share of the loan's interest that the user of the app deducts, 0 to 1 as a Rate; null when null or absent: unknown (T207). */
+  readonly own_interest_percent: Rate | null;
 };
 
 /** A planned extra principal payment of `amount_ore` (> 0), paid with the first planned payment on or after `date` (T038). */
@@ -354,6 +356,20 @@ export type TaxConfig = {
   readonly half_tax_month: 11 | 12;
   /** Which holiday-month exemption the payer uses (T003). */
   readonly holiday_pay_rule: "holiday-pay-exempt" | "month-pay-exempt";
+  /** Null when null or absent: no projection is made (T207). */
+  readonly projection: TaxProjectionConfig | null;
+};
+
+/** The amounts for the projection of `tax.income_year` (T207, `src/tax/SPEC.md` § Config options). In the amounts, null means unknown and 0 is known. */
+export type TaxProjectionConfig = {
+  /** The day on which the user of the app last checked these amounts. */
+  readonly as_of: IsoDate;
+  /** Expected wages before tax in an ordinary month; Money ≥ 0. */
+  readonly monthly_wages_ore: Money | null;
+  /** Expected wages before tax in the holiday-pay month, next to the holiday pay; Money ≥ 0. */
+  readonly holiday_month_wages_ore: Money | null;
+  /** The earnings that the holiday pay of the year is computed from; Money ≥ 0. */
+  readonly holiday_pay_base_ore: Money | null;
 };
 
 /** When accounts are fetched (T002; T066 adds the last field). */

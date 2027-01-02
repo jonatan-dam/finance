@@ -1350,6 +1350,86 @@ key, because the object may be absent.
   wrong port sends nothing unencrypted.
 - A `user` so long that it and the password together break the limit of `src/alerts/SPEC.md` § Input. Config does not see the password.
 
+<a id="tax-projection"></a>
+
+### Tax projection
+
+Specified in T207. These are the fields that `src/tax/SPEC.md` § Config options (T157) defines for the projection of a year's tax: the optional
+object `tax.projection` with the amounts that the user of the app expects, and, per loan, the optional `own_interest_percent`. Names, types,
+limits and defaults come from there. Config validates the fields and returns them. It projects no tax and reads no loan interest; `projectTax`
+in `src/tax` and the part that reads the stored interest do that (follow-up tasks there).
+
+```ts
+/** The amounts for the projection of `tax.income_year` (T207, `src/tax/SPEC.md` § Config options). In the amounts, null means unknown and 0 is known. */
+export type TaxProjectionConfig = {
+  /** The day on which the user of the app last checked these amounts. */
+  readonly as_of: IsoDate;
+  /** Expected wages before tax in an ordinary month; Money ≥ 0. */
+  readonly monthly_wages_ore: Money | null;
+  /** Expected wages before tax in the holiday-pay month, next to the holiday pay; Money ≥ 0. */
+  readonly holiday_month_wages_ore: Money | null;
+  /** The earnings that the holiday pay of the year is computed from; Money ≥ 0. */
+  readonly holiday_pay_base_ore: Money | null;
+};
+
+/** (T002, T099; T207 adds `projection`) The tax settings. Fields not shown are unchanged. */
+export type TaxConfig = {
+  // ...every field of TaxConfig above, unchanged...
+  /** Null when null or absent: no projection is made (T207). */
+  readonly projection: TaxProjectionConfig | null;
+};
+
+/** (T002, T033, T038, T142; T207 adds `own_interest_percent`) A configured loan. Fields not shown are unchanged. */
+export type LoanConfig = {
+  // ...every field of LoanConfig above, unchanged...
+  /** The share of the loan's interest that the user of the app deducts, 0 to 1 as a Rate; null when null or absent: unknown (T207). */
+  readonly own_interest_percent: Rate | null;
+};
+```
+
+`src/config/index.ts` exports the new type `TaxProjectionConfig`. No function is added or changed.
+
+#### Validation rules (T207)
+
+All problems are `invalid-schema`, and all are reported together, as everywhere in config. Messages are fixed and contain no value from the
+file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `tax.projection` | optional; `null`, or an object with exactly the four keys below, all required | `tax.projection`; a missing or unknown key at `tax.projection.<key>` |
+| `tax.projection.as_of` | a valid calendar date `YYYY-MM-DD`, like every other date in config; not `null` | `tax.projection.as_of` |
+| `tax.projection.monthly_wages_ore` | `null`, or an amount like `tax.expected_interest_ore`: a JSON integer in øre that is a safe integer ≥ 0 | `tax.projection.monthly_wages_ore` |
+| `tax.projection.holiday_month_wages_ore` | the same | `tax.projection.holiday_month_wages_ore` |
+| `tax.projection.holiday_pay_base_ore` | the same | `tax.projection.holiday_pay_base_ore` |
+| `loans[].own_interest_percent` | optional; `null`, or a decimal string in percent from 0 to 100, both included, by the rule of `planner.savings.percent` | `loans[i].own_interest_percent` |
+
+In the amounts, fractions, strings, negative numbers, `-0`, booleans, lists, objects and unsafe integers are rejected. There is no upper bound
+below the largest safe integer. The share is parsed with core `parsePercent`, so a JSON number, a sign, an exponent, a `%`, white space and more
+than 18 decimals are rejected.
+
+**The two defaults are null.** When `projection` or a loan's `own_interest_percent` is absent, the returned object has the key with the value
+`null`. So every returned `tax` and every returned loan has its key, and absent and `null` mean the same. A missing share is unknown. It is never
+read as 100, because the app cannot see who deducts the interest of a loan. `"0"` is a known share.
+
+**No default inside the object.** An unknown amount is written as `null`. A missing one is an issue at that field, so a forgotten amount is never
+taken for an unknown one. `{}` gives four issues. `null` and `0` are never turned into each other.
+
+A config from before T207 stays valid. Its returned value differs from before in these two keys only.
+
+A misspelled key in `tax.projection` gives two issues: one at the unknown key and one at the missing field. A misspelled `projection` or
+`own_interest_percent` gives one, at the unknown key, because the field itself may be absent.
+
+The limit of 100 is the whole of a share. It is not a rate, limit or tax value in the sense of `data/`, so it is not a fact.
+
+**No other rule.** These combinations load:
+- `as_of` in any year, before or after `tax.income_year`, and in the future. Config has no clock.
+- `holiday_month_wages_ore` above `monthly_wages_ore`, and any relation between two of the amounts.
+- Any of the amounts as `null`, also all three.
+- The object with any value of the other fields of `tax`. Config cannot see whether the amounts belong to the year.
+- Different shares on different loans, a share on one loan only, and a share on any `kind`, `amortisation` or form of loan. Two shares need not
+  add up to anything, because each belongs to another loan.
+- A share with or without `tax.projection` and `tax.expected_interest_ore`.
+
 ## Acceptance criteria
 
 ### Instance config (T002)
@@ -2428,6 +2508,58 @@ issues at some paths means these and no others, all `invalid-schema`.
       (`Object.isFrozen`). Property tests (fast-check) check every T162 invariant below; the generators cover the object absent, valid and
       with one invalid field, integers inside, at and outside both limits of `port`, and strings near the edge of each rule.
 
+### Tax projection (T207)
+
+Every case starts from `fixtures/config/valid.json`, which stays unchanged: its `tax` has no `projection`, and neither of its two loans has
+`own_interest_percent`. `J` is `{"as_of": "2030-01-15", "monthly_wages_ore": 4000000, "holiday_month_wages_ore": 1000000,
+"holiday_pay_base_ore": 48000000}`. A case about a field of the object sets `tax.projection` to `J` with that field changed. "Each amount" is each
+of the three fields of `J` that end in `_ore`. "Rejected at" a path means `ok: false` with exactly one issue, `invalid-schema`, at that path.
+"Exactly" a number of issues at some paths means these and no others, all `invalid-schema`. Shares are compared with core `rateEquals`.
+
+- [ ] TJ1 Approved tests: only four files change, by one line for each of seven objects. In `src/tax/withholding.card.test.ts`, what `tableTax`
+      and `percentTax` return gets `projection: null,`. The loans `LOAN_F` and `LOAN_Q` in `tests/helpers/schedule-from-config.ts`, `LOAN_S` and
+      `LOAN_P` in `tests/helpers/schedule-input.ts`, and the one that `loanOf` returns in `tests/helpers/stored-baseline.ts` get
+      `own_interest_percent: null,`. Nothing else in these files changes, and no other approved test, helper or fixture does. If another
+      approved test fails, the phase stops and reports it.
+- [ ] TJ2 Example: `config/example.json` has `tax.projection` equal to `J` with `as_of` `"2026-01-15"`. Its `loans[1]` has
+      `own_interest_percent` `"50"`, and `loans[0]` does not have the field. It loads with `ok: true`. The returned `projection` deep-equals the
+      one in the file, and the returned shares are `parsePercent("50")` for `loans[1]` and `null` for `loans[0]`.
+- [ ] TJ3 Absent and null: the fixture loads. The returned `tax` has the key `projection`, and each returned loan the key `own_interest_percent`
+      (`in` is true), all with the value `null`. With `null` in the input for all three, the whole returned config deep-equals that one.
+- [ ] TJ4 Present: with `J`, the returned `projection` deep-equals `J`, and the rest of the returned config is the same as without it. With
+      `own_interest_percent` `"50"` on one loan, for each of the two in turn, that loan returns `parsePercent("50")`, and the rest of the
+      returned config, the other loan included, is the same as without the field.
+- [ ] TJ5 `as_of` accepts `"2030-01-15"`, `"2028-02-29"`, `"1999-12-31"` and `"2101-01-01"`, returned unchanged. It rejects `"2030-02-29"`,
+      `"2030-13-01"`, `"2030-1-15"`, `"15.01.2030"`, `"2030-01-15T00:00:00Z"`, `" 2030-01-15"`, `"2030-01-15\n"` (a line break), `""`,
+      `20300115`, `null`, `true`, `[]` and `{}` at `tax.projection.as_of`.
+- [ ] TJ6 Each amount accepts `null`, `0`, `1`, `4000000` and `9007199254740991`, returned unchanged. Each rejects `-1`, `-0`, `0.5`, `2500.5`,
+      `9007199254740992`, `"4000000"`, `""`, `true`, `false`, `[]`, `[4000000]` and `{}` at `tax.projection.<field>`.
+- [ ] TJ7 `own_interest_percent` accepts `"0"`, `"0.01"`, `"33.33"`, `"50"`, `"99.99"`, `"100"` and `"100.00"` on `loans[0]` and on `loans[1]`.
+      The returned value equals `parsePercent` of the string, so `"0"` is returned as a share of zero and not as `null`. On `loans[0]` it rejects
+      `"100.01"`, `"150"`, `"-1"`, `"-0"`, `"+50"`, `"1e1"`, `"50%"`, `"50,5"`, `" 50"`, `".5"`, `"50."`, `""`, `"abc"`, `"0."` followed by 19 times
+      `1`, `50`, `0.5`, `true`, `false`, `[]`, `["50"]` and `{}` at `loans[0].own_interest_percent`. `"100.01"` on `loans[1]` is rejected at
+      `loans[1].own_interest_percent`.
+- [ ] TJ8 Keys and kind: `J` without any one field is rejected at `tax.projection.<field>`, and `{}` gives exactly four issues, one at each field.
+      `[]`, `[J]`, `"2030-01-15"`, `""`, `4000000`, `0`, `true` and `false` are rejected at `tax.projection`. `J` with one more key `note` or
+      `_comment` is rejected at that key's path. `J` with `monthly_wage_ore` in place of `monthly_wages_ore` gives exactly two issues, at these
+      two keys of `tax.projection`. `J` as `tax.projections`, `J` as `projection` at the top level, and `"50"` as `loans[0].own_interest` are
+      rejected at `tax.projections`, `projection` and `loans[0].own_interest`.
+- [ ] TJ9 No cross-field check; each of these loads, with the new fields returned unchanged: `J` with each `tax.income_year` `2000`, `2029` and
+      `2100`; `J` with `holiday_month_wages_ore` `5000000`; `J` with all three amounts `null`; `J` with `tax.expected_interest_ore` `null` and
+      `15000000`; `"100"` on both loans; `"50"` on `loans[0]` only, without and with `J`.
+- [ ] TJ10 Together and without values: a config with `version` `2`, with `tax.projection` `{"as_of": "zz-distinct-day-zz", "monthly_wages_ore":
+      987654.5, "holiday_month_wages_ore": "zz-distinct-wages-zz", "holiday_pay_base_ore": -7654321}`, and with `own_interest_percent`
+      `"zz-distinct-share-zz"` on `loans[0]` and `"765.4321"` on `loans[1]`, gives exactly seven issues: at `version`, at the four fields of the
+      object and at the field of each loan. No issue `message` and no `formatConfigIssues` line contains `zz-distinct`, `987654.5`, `7654321` or
+      `765.4321`.
+- [ ] TJ11 Types and freezing (type-level test, plus `Object.isFrozen`): `TaxProjectionConfig` is exported from `src/config/index.ts` and is exactly
+      the type above, with four required readonly fields. `Pick<TaxConfig, "projection">` is exactly `{ readonly projection: TaxProjectionConfig |
+      null }`, and `Pick<LoanConfig, "own_interest_percent">` is exactly `{ readonly own_interest_percent: Rate | null }`, so neither is optional
+      in the type. In a config loaded with `J` and a share on `loans[0]`, the returned `tax`, its `projection` and both loans are frozen.
+- [ ] TJ12 Property tests (fast-check) check every T207 invariant below. The generators cover the object absent, null, valid and with one invalid
+      field; each amount null, 0, other valid amounts up to the largest safe integer, and invalid values; and, for each of the two loans, the
+      share absent, null, from 0 to 100 with up to 18 decimals, above 100, and other invalid values.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -2727,6 +2859,22 @@ Property-test invariants (T162; generators as in MS12):
 - Validity does not depend on how `from` and `user` relate to `alerts.to`: changing one of these to another value that is valid by its own rule
   adds or removes no issue.
 
+Property-test invariants (T207; generators as in TJ12):
+- In every `ok` config, `tax` has the key `projection`. Its value is `null`, or an object with exactly the four fields, where `as_of` is a valid
+  date and each amount is `null` or a safe integer ≥ 0 and not `-0`.
+- In every `ok` config, each loan has the key `own_interest_percent`, and its value is `null` or a Rate from 0 to 1, both included.
+- The returned object and amounts are those of the input, and each returned share equals `parsePercent` of the input. `null` is returned only for
+  `null` or, for the two optional fields, an absent field.
+- For any JSON value that is neither `null` nor a core `Money` ≥ 0, set as one of the amounts in a valid config with the object, there is exactly
+  one issue, at that field.
+- For any whole number of hundredths `n` from 0 to 20000, written as a percent string with two decimals and set as a loan's share in a valid
+  config, the config is valid exactly when `n ≤ 10000`. When it is not, there is exactly one issue, at that field.
+- For any JSON value that is neither `null` nor a string, set as a loan's share in a valid config, there is exactly one issue, at that field.
+- Removing `projection`, or the share of a loan, from a valid config keeps it valid, and changes nothing in the returned config but that value,
+  which becomes `null`.
+- Validity does not depend on how the new fields relate to each other, to `tax.income_year` or to `tax.expected_interest_ore`: changing one of these
+  to another value that is valid by its own rule adds or removes no issue.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -2900,6 +3048,16 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `loans[0].balance_tolerance_ore: -1` | `invalid-schema` at `loans[0].balance_tolerance_ore` |
 | `loans[0].balance_tolerance_ore: null` | `invalid-schema` at `loans[0].balance_tolerance_ore` |
 | `loans[0].balance_tolerance: 20000` (misspelled) | `invalid-schema` at `loans[0].balance_tolerance` |
+| no `tax.projection` (T207) | `ok: true`, returned as `null` (no projection is made) |
+| `tax.projection: J`, with `J` of § Acceptance criteria, Tax projection (T207) | `ok: true`, returned unchanged |
+| `J` with `monthly_wages_ore: null` | `ok: true`, returned as `null` (unknown) |
+| `J` without `monthly_wages_ore` | `invalid-schema` at `tax.projection.monthly_wages_ore` |
+| `J` with `as_of: "2030-02-29"` | `invalid-schema` at `tax.projection.as_of` |
+| `tax.projection: {}` | four `invalid-schema` issues, one at each field |
+| no `own_interest_percent` on `loans[0]` (T207) | `ok: true`, returned as `null` (unknown, not 100) |
+| `loans[0].own_interest_percent: "50"` | `ok: true`, returned as the Rate of 50 % |
+| `loans[0].own_interest_percent: "100.01"` | `invalid-schema` at `loans[0].own_interest_percent` |
+| `loans[0].own_interest_percent: 50` (number) | `invalid-schema` at `loans[0].own_interest_percent` |
 
 Planner example (synthetic, T014):
 `"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
@@ -2936,6 +3094,10 @@ Tax card interest example (synthetic, T099):
 `"tax": {..., "income_year": 2030, "card_interest_ore": 10000000, "expected_interest_ore": 15000000}`. This loads with
 `ok: true`.
 
+Tax projection example (synthetic, T207): `"tax": {..., "income_year": 2030, "projection": {"as_of": "2030-01-15", "monthly_wages_ore": 4000000,
+"holiday_month_wages_ore": 1000000, "holiday_pay_base_ore": 48000000}}` and a loan `{"id": "loan-x", ..., "own_interest_percent": "50"}`. This
+loads with `ok: true`.
+
 Import age example (synthetic, T106): `"alerts": {..., "consent_warn_days": [14, 3], "import_max_age_days": 5}`. This loads
 with `ok: true`. Without `import_max_age_days` it also loads, and the returned value is `3`. With `0` it is rejected at
 `alerts.import_max_age_days`.
@@ -2970,7 +3132,7 @@ Loan example (synthetic): `{"id": "loan-x", "nickname": "example", "kind": "othe
 "payee_name_contains": "EXAMPLE LENDER"}, "balance_entry": "monthly_manual"}` → valid, `fees_per_payment_ore = 0`,
 `interest_rounding = "half-away-from-zero"`, `max_schedule_rows = 1200` (T033),
 `after_extra_payment = "keep-term"`, `after_payment_holiday = "extend"`, `extra_payments = []`,
-`payment_holidays = []` (T038), `balance_tolerance_ore = 0` (T142).
+`payment_holidays = []` (T038), `balance_tolerance_ore = 0` (T142), `own_interest_percent = null` (T207).
 
 Dated plan example (synthetic, T038), added to that loan:
 `"after_extra_payment": "keep-payment", "after_payment_holiday": "extend",
@@ -3005,11 +3167,17 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `loans[].extra_payments` | list of `{date, amount_ore}`, dates strictly increasing, `amount_ore` > 0 | `[]` | Planned extra principal payments; each is paid with the first planned payment on or after its date; entries on or before the balance date are skipped (T038) | `[{"date": "2030-03-20", "amount_ore": 500000}]` |
 | `loans[].payment_holidays` | list of `{from, to, kind}`, `from ≤ to`, no overlap, in date order; `kind` `"principal"` \| `"full"` | `[]` | Planned payment holidays: every planned payment from `from` to `to` (both included) pays no principal (`principal`) or nothing but the fee, with the interest added to the balance (`full`) (T038). Keep past holidays in the list: under `"extend"` they do not use up the term (T040) | `[{"from": "2030-06-01", "to": "2030-08-31", "kind": "principal"}]` |
 | `loans[].balance_tolerance_ore` | Money ≥ 0 | `0` | The largest difference between an entered balance and the forecast that is not called large; with `0`, every difference is large (T142, `src/loans/SPEC.md` § Config options) | `20000` |
+| `loans[].own_interest_percent` | percent string from 0 to 100, or null | `null` | The share of the loan's interest that the user of the app deducts; `"100"` for a loan of their own. Null means unknown, and is never read as 100 (T207, `src/tax/SPEC.md` § Config options) | `"50"` |
 | `tax.withholding` | `table` \| `percent` | required | Withholding method on the tax card | `"table"` |
 | `tax.finnmark_zone` | boolean | required | Whether the regional tax rules apply | `false` |
 | `tax.holiday_pay_rate` | percent string | required | Holiday-pay rate used for the holiday month | `"10.2"` |
 | `tax.card_interest_ore` | Money or null | `null` | Deductible interest that the tax card for `tax.income_year` counts on, typed in from the card; null if unknown, 0 if the card counts on none. Change it together with `tax.income_year` (T099, `src/tax/SPEC.md` § Config options) | `10000000` |
 | `tax.expected_interest_ore` | Money or null | required | Expected deductible interest for the year, null if unknown | `null` |
+| `tax.projection` | object with exactly the four fields below, or null | `null` | The amounts for the projection of `tax.income_year`; null means that no projection is made. Change them together with `tax.income_year` (T207, `src/tax/SPEC.md` § Config options) | see the fields |
+| `tax.projection.as_of` | `YYYY-MM-DD` | required in the object | The day on which the user of the app last checked these amounts (T207) | `"2026-01-15"` |
+| `tax.projection.monthly_wages_ore` | Money ≥ 0 or null | required in the object | Expected wages before tax in an ordinary month, an average when they change in the year; null if unknown (T207) | `4000000` |
+| `tax.projection.holiday_month_wages_ore` | Money ≥ 0 or null | required in the object | Expected wages before tax in the holiday-pay month, next to the holiday pay and after the pay for the days of holiday is taken out; 0 when nothing is left, null if unknown (T207) | `1000000` |
+| `tax.projection.holiday_pay_base_ore` | Money ≥ 0 or null | required in the object | The earnings that the holiday pay of the year is computed from; 0 when there is no holiday pay, null if unknown (T207) | `48000000` |
 | `tax.holiday_pay_month` | integer 1–12 | `6` | Month the payer pays holiday pay (T003) | `6` |
 | `tax.half_tax_month` | `11` \| `12` | required | Month the payer takes half withholding (T003) | `12` |
 | `tax.holiday_pay_rule` | `holiday-pay-exempt` \| `month-pay-exempt` | required | Holiday-month exemption the payer uses: holiday pay not withheld, or one ordinary month's pay exempt (T003) | `"holiday-pay-exempt"` |
@@ -3270,6 +3438,14 @@ values in `config/example.json`. Owner values live in the private instance confi
   - A check that the host exists, that the port speaks TLS, or that the server accepts the sender. Config uses no network.
   - Comparing the content of the secrets, and a new rule between two references of which neither is `password_ref`.
   - A change to `alerts.channel`, `alerts.to` or the other fields of `alerts`. So `alerts.to` stays less strict than `from`.
+- T207 leaves these out:
+  - Projecting the tax (`projectTax`), reading the stored loan interest and the command that shows the result, each a follow-up task
+    (`src/tax/SPEC.md` § Out of scope).
+  - Using the share in the year-end check or anywhere else in `src/loans`: those amounts stay those of the whole loans.
+  - A check of `as_of` against a clock or the income year, or of one amount against another, and a warning for old amounts.
+  - A share of the debt or of the payments of a loan, a share that changes in the year, and the name of another borrower.
+  - Amounts per month, extra pay, and amounts for more than one income year.
+  - A change to the other fields of `tax` or `loans[]`, and to `data/`.
 
 ## Open questions
 
@@ -3382,3 +3558,7 @@ values in `config/example.json`. Owner values live in the private instance confi
   a mail server by mistake. The same password can still be in two secret files [U: decision] (T162).
 - A `host` whose last label has the form of a hexadecimal number, such as `mail.0x1`, loads. Some systems may read such names as an address [L].
   The certificate must still have that name, so the password is not sent there [U] (T162).
+- How two borrowers divide the interest of one loan for the tax [?] (fact `tax.interest_deduction.joint_loans`). Config does not depend on the
+  answer: the user of the app enters the share, and null when it is unknown (T207).
+- What holiday pay is computed from, and how the days of holiday are taken out of the wages [?] (fact `tax.holiday_pay.base`). Config does not
+  depend on the answer: it takes both amounts as entered (T207).

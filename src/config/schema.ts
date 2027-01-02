@@ -103,6 +103,21 @@ const rate = z
     return parsed.value;
   });
 
+/**
+ * Upper bound of a savings share (T014 D3) and of a loan's own share of interest (T207): 100 %, the
+ * whole. A SPEC range bound on a share, not a fact.
+ */
+const HUNDRED_PERCENT: Rate = (() => {
+  const parsed = parsePercent("100");
+  if (!parsed.ok) throw new Error("internal: the 100 % bound does not parse");
+  return parsed.value;
+})();
+
+const SHARE_MESSAGE = "percent must be a decimal string from 0 to 100";
+const percentShare = rate.refine((r) => compareRates(r, HUNDRED_PERCENT) <= 0, {
+  error: SHARE_MESSAGE,
+});
+
 const secretRef = z
   .string({ error: "must be a secret reference secret:<name>" })
   .regex(SECRET_REF_PATTERN, { error: "must be a secret reference secret:<name>" })
@@ -390,7 +405,23 @@ const loan = z.strictObject({
   detection,
   balance_entry: z.literal("monthly_manual", { error: "balance_entry must be monthly_manual" }),
   balance_tolerance_ore: money.default(ZERO),
+  // Null means unknown (T207): a missing share is never read as 100.
+  own_interest_percent: percentShare.nullable().default(null),
 });
+
+/**
+ * Expected amounts for the tax projection (T207). No default inside: an unknown amount is written as
+ * null, so a forgotten one is an issue.
+ */
+const taxProjection = z.strictObject(
+  {
+    as_of: isoDate,
+    monthly_wages_ore: money.nullable(),
+    holiday_month_wages_ore: money.nullable(),
+    holiday_pay_base_ore: money.nullable(),
+  },
+  { error: "projection must be null or an object with as_of and the three amounts" },
+);
 
 const tax = z.strictObject({
   income_year: int(
@@ -416,6 +447,7 @@ const tax = z.strictObject({
   holiday_pay_rule: z.enum(["holiday-pay-exempt", "month-pay-exempt"], {
     error: "holiday_pay_rule must be holiday-pay-exempt or month-pay-exempt",
   }),
+  projection: taxProjection.nullable().default(null),
 });
 
 /**
@@ -699,18 +731,6 @@ const adapters = z.strictObject({
 
 /** SPEC default for `planner.past_spending_months`. */
 export const DEFAULT_PAST_SPENDING_MONTHS = 6;
-
-/** Upper bound of a savings share: 100 % (SPEC range bound on a share, not a fact; T014 D3). */
-const HUNDRED_PERCENT: Rate = (() => {
-  const parsed = parsePercent("100");
-  if (!parsed.ok) throw new Error("internal: the 100 % bound does not parse");
-  return parsed.value;
-})();
-
-const SHARE_MESSAGE = "percent must be a decimal string from 0 to 100";
-const percentShare = rate.refine((r) => compareRates(r, HUNDRED_PERCENT) <= 0, {
-  error: SHARE_MESSAGE,
-});
 
 const savings = z.discriminatedUnion(
   "kind",
