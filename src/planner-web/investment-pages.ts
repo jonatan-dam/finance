@@ -1,5 +1,5 @@
 // The two investment pages (SPEC § Investments, Overview page and Fund page; T214). They only show, and link to
-// the forms (T215): no form but the logout form, no script, and no figure that is computed here.
+// the forms (T215, T217): no form but the logout form, no script, and no figure that is computed here.
 
 import type {
   FundOverview,
@@ -25,7 +25,16 @@ import {
 } from "./investment-figures.js";
 import { entryLinkText, NEW_FUND_TITLE } from "./investment-form-pages.js";
 import { pageReply, type Reply } from "./pages.js";
-import { ENTRY_KINDS, entryPath, fundPath, INVESTMENTS_PATH, NEW_FUND_PATH } from "./routes.js";
+import {
+  ENTRY_KINDS,
+  type EntryName,
+  entryPath,
+  fundPath,
+  INVESTMENTS_PATH,
+  NEW_FUND_PATH,
+  storedEntryPath,
+  withdrawPath,
+} from "./routes.js";
 
 // ---- Parts of both pages ----
 
@@ -135,6 +144,11 @@ const TYPE_TEXT: Readonly<Record<MovementType, string>> = {
 };
 
 const HOW_IT_COUNTS = "How it counts";
+const CHANGE = "Change";
+
+/** The last cell of each row: the links to the pages that correct and withdraw the entry. */
+const changeCell = (fundId: string, name: EntryName): Html =>
+  html`<td><a href="${storedEntryPath(fundId, name)}">Correct</a> <a href="${withdrawPath(fundId, name)}">Withdraw</a></td>`;
 
 /** One of the tables of entries under its heading, or the text `empty` in its place. */
 const entryTable = (
@@ -145,43 +159,48 @@ const entryTable = (
 ): Html =>
   html`<h3>${heading}</h3>${rows.length === 0 ? html`<p>${empty}</p>` : table(columns, rows)}`;
 
-function openingTable({ opening }: InvestmentFund): Html {
+function openingTable({ fundId, opening }: InvestmentFund): Html {
   const rows: Html[] = [];
   if (opening !== null) {
     const { day, paidIn } = opening;
     const text = paidIn === null ? "Unknown: not entered" : formatMoney(paidIn);
-    rows.push(html`<tr><td>${day}</td><td${amountClass(paidIn !== null)}>${text}</td></tr>`);
+    rows.push(
+      html`<tr><td>${day}</td><td${amountClass(paidIn !== null)}>${text}</td>${changeCell(fundId, { kind: "opening" })}</tr>`,
+    );
   }
-  return entryTable("Opening holding", ["Day", "Paid in"], rows, "No opening holding is entered.");
+  const columns = ["Day", "Paid in", CHANGE];
+  return entryTable("Opening holding", columns, rows, "No opening holding is entered.");
 }
 
 /**
  * How a movement counts follows from its place, without comparing days: the covered ones are the first and the
- * later ones the last. Without `counts` the column is left out.
+ * later ones the last. Without `counts` the column "How it counts" is left out.
  */
-function movementTable({ movements }: InvestmentFund, counts: FundOverview | null): Html {
+function movementTable({ fundId, movements }: InvestmentFund, counts: FundOverview | null): Html {
   const covered = counts?.coveredByOpening ?? 0;
   const later = counts?.value.known === true ? counts.value.later.count : 0;
   const howItCounts = (at: number): string => {
     if (at < covered) return "Part of the opening holding";
     return at >= movements.length - later ? "After the day of the value" : "Counted";
   };
-  const rows = movements.map(({ day, type, amount }, at) => {
-    const last = counts === null ? NOTHING : html`<td>${howItCounts(at)}</td>`;
-    return html`<tr><td>${day}</td><td>${TYPE_TEXT[type]}</td><td class="amount">${formatMoney(amount)}</td>${last}</tr>`;
+  const rows = movements.map(({ movementId, day, type, amount }, at) => {
+    const how = counts === null ? NOTHING : html`<td>${howItCounts(at)}</td>`;
+    const change = changeCell(fundId, { kind: "movement", movementId });
+    return html`<tr><td>${day}</td><td>${TYPE_TEXT[type]}</td><td class="amount">${formatMoney(amount)}</td>${how}${change}</tr>`;
   });
-  const columns = ["Day", "Type", "Amount", ...(counts === null ? [] : [HOW_IT_COUNTS])];
+  const columns = ["Day", "Type", "Amount", ...(counts === null ? [] : [HOW_IT_COUNTS]), CHANGE];
   return entryTable("Movements", columns, rows, "No movements are entered.");
 }
 
-/** The values are ordered by day, so the last one is the newest. Without `counts` the last column is left out. */
-function valueTable({ values }: InvestmentFund, counts: FundOverview | null): Html {
+/** The values are ordered by day, so the last one is the newest. Without `counts` "How it counts" is left out. */
+function valueTable({ fundId, values }: InvestmentFund, counts: FundOverview | null): Html {
   const rows = values.map(({ day, value }, at) => {
     const text = at === values.length - 1 ? "Newest" : "Not used, a newer one is entered";
-    const last = counts === null ? NOTHING : html`<td>${text}</td>`;
-    return html`<tr><td>${day}</td><td class="amount">${formatMoney(value)}</td>${last}</tr>`;
+    const how = counts === null ? NOTHING : html`<td>${text}</td>`;
+    const change = changeCell(fundId, { kind: "value", day });
+    return html`<tr><td>${day}</td><td class="amount">${formatMoney(value)}</td>${how}${change}</tr>`;
   });
-  const columns = ["Day", "Value", ...(counts === null ? [] : [HOW_IT_COUNTS])];
+  const columns = ["Day", "Value", ...(counts === null ? [] : [HOW_IT_COUNTS]), CHANGE];
   return entryTable("Values", columns, rows, "No values are entered.");
 }
 

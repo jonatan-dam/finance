@@ -30,7 +30,7 @@ Read SPEC.md first. Public API: `src/planner-web/index.ts` (nothing else is impo
   that counts. The same form sent twice adds nothing, and an entry that changed since the form was opened gives 409. An amount
   or day that is not clear is refused, never guessed, and a message never holds what was typed. Ids come from `randomBytes`,
   and the current day from `today`, which `run.ts` passes.
-- Correcting and withdrawing entries (T217, SPEC § Correcting and withdrawing investments; not built yet; for funds there is only a draft, and nothing is built from it): always a new
+- Correcting and withdrawing entries (T217, built by T218, SPEC § Correcting and withdrawing investments; for funds there is only a draft, and nothing is built from it): always a new
   document, in one call of `add`, also for a value that is moved (null for the old key first). A POST adds nothing when its entry changed after
   the form was opened, and an old page never brings back what was withdrawn. "Withdrawn already" means that the newest stored document for the key has null, not
   that nothing counts: a movement of a withdrawn fund was not withdrawn itself. A withdrawal is saved only from the page that shows what will no longer count.

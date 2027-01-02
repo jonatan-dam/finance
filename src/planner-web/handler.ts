@@ -2,6 +2,7 @@
 // the first one that fails gives the response.
 
 import { CLIENT_FILES } from "./client-files.js";
+import { correctionReply, isCorrectionRoute } from "./investment-corrections.js";
 import { investmentFormReply, isInvestmentFormRoute } from "./investment-forms.js";
 import { investmentReply, isInvestmentRoute } from "./investments.js";
 import { BIND_ADDRESS, MAX_BODY_BYTES } from "./limits.js";
@@ -152,11 +153,16 @@ export function createPlannerWeb(deps: PlannerWebDeps): PlannerWeb {
     }
     if (name === "evaluation" && !isOwnSite(headers["sec-fetch-site"]))
       return refusedReply(403, "csrf", "csrf-refused");
-    const { id, index, entry, query } = match;
+    const { id, index, entry, stored, query } = match;
     const field = (key: string): string => form.get(key) ?? "";
     if (isInvestmentRoute(name)) return investmentReply(deps.investmentEntries, name, csrf, id);
     if (isInvestmentFormRoute(name))
       return investmentFormReply(deps, name, { csrf, id, entry, field });
+    if (isCorrectionRoute(name)) {
+      // Cannot happen: each of these paths names an entry.
+      if (stored === null) throw new Error("the path of a correction names no entry");
+      return correctionReply(deps, name, { csrf, id, name: stored, field });
+    }
     const visit = {
       deps,
       route: name,

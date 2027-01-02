@@ -1,6 +1,7 @@
 // The route table (SPEC § Routes) and matching (§ Request pipeline, check 2). Paths are compared exactly
 // as sent: no percent-decoding and no trailing slash.
 
+import type { IsoDate } from "../core/index.js";
 import type { RouteName } from "./types.js";
 
 type Method = "GET" | "POST";
@@ -17,11 +18,22 @@ export const ENTRY_KINDS = [
 ] as const;
 export type EntryKind = (typeof ENTRY_KINDS)[number];
 
+/** An entry of a fund as its path names it (SPEC § Correcting and withdrawing investments; T217). */
+export type EntryName =
+  | { readonly kind: "opening" }
+  | { readonly kind: "movement"; readonly movementId: string }
+  /** `day` has the form of a day, but need not exist. */
+  | { readonly kind: "value"; readonly day: IsoDate };
+
 const SCENARIO = String.raw`^/scenarios/(?<id>scn-[0-9a-f]{16})`;
 const CHANGE = String.raw`${SCENARIO}/changes/(?<index>0|[1-9]\d*)`;
-const FUND = String.raw`^/investments/funds/(?<id>[a-z0-9][a-z0-9-]{0,63})`;
+const INVESTMENT_ID = "[a-z0-9][a-z0-9-]{0,63}";
+const FUND = `^/investments/funds/(?<id>${INVESTMENT_ID})`;
 const NEW_FUND = /^\/investments\/new-fund$/;
 const ENTRY = new RegExp(`${FUND}/enter/(?<kind>${ENTRY_KINDS.join("|")})$`);
+const STORED_ENTRY = `${FUND}/(?:(?<opening>opening)|movements/(?<movementId>${INVESTMENT_ID})|values/(?<day>[0-9]{4}-[0-9]{2}-[0-9]{2}))`;
+const CORRECT = new RegExp(`${STORED_ENTRY}$`);
+const WITHDRAW = new RegExp(`${STORED_ENTRY}/withdraw$`);
 
 /** In the SPEC's order: a 405 is logged as the first route of its path. */
 const ROUTES: readonly Route[] = [
@@ -53,6 +65,11 @@ const ROUTES: readonly Route[] = [
   { name: "investment-fund-add", method: "POST", path: NEW_FUND },
   { name: "investment-entry-form", method: "GET", path: ENTRY },
   { name: "investment-entry-add", method: "POST", path: ENTRY },
+  // § Correcting and withdrawing investments (T217)
+  { name: "investment-entry-edit-form", method: "GET", path: CORRECT },
+  { name: "investment-entry-edit", method: "POST", path: CORRECT },
+  { name: "investment-entry-withdraw-form", method: "GET", path: WITHDRAW },
+  { name: "investment-entry-withdraw", method: "POST", path: WITHDRAW },
 ];
 
 export type RouteMatch =
@@ -70,8 +87,18 @@ export type RouteMatch =
       readonly file: string;
       /** The kind of entry in the path of its form; null for every other route. */
       readonly entry: EntryKind | null;
+      /** The entry that the path of a correction or a withdrawal names; null for every other route. */
+      readonly stored: EntryName | null;
       readonly query: URLSearchParams;
     };
+
+/** The entry that the parts of a path name, or null when it names none. */
+function entryNameFrom(parts: Readonly<Record<string, string | undefined>>): EntryName | null {
+  const { opening, movementId, day } = parts;
+  if (opening !== undefined) return { kind: "opening" };
+  if (movementId !== undefined) return { kind: "movement", movementId };
+  return day === undefined ? null : { kind: "value", day };
+}
 
 export function matchRoute(method: string, target: string): RouteMatch {
   const [path = ""] = target.split("?", 1);
@@ -83,10 +110,12 @@ export function matchRoute(method: string, target: string): RouteMatch {
     const allow = samePath.map((r) => r.method).join(", ");
     return { kind: "wrong-method", name: first.name, allow };
   }
-  const { id = "", index = "0", file = "", kind } = route.path.exec(path)?.groups ?? {};
+  const parts = route.path.exec(path)?.groups ?? {};
+  const { id = "", index = "0", file = "", kind } = parts;
   const entry = ENTRY_KINDS.find((known) => known === kind) ?? null;
+  const stored = entryNameFrom(parts);
   const query = new URLSearchParams(target.slice(path.length));
-  return { kind: "route", name: route.name, id, index: Number(index), file, entry, query };
+  return { kind: "route", name: route.name, id, index: Number(index), file, entry, stored, query };
 }
 
 /** The path of a scenario, or of something below it. */
@@ -108,4 +137,22 @@ export const NEW_FUND_PATH = `${INVESTMENTS_PATH}/new-fund`;
 /** The path of the form for a new entry of a fund. */
 export function entryPath(fundId: string, kind: EntryKind): string {
   return `${fundPath(fundId)}/enter/${kind}`;
+}
+
+/** The path of the form that corrects an entry of a fund. */
+export function storedEntryPath(fundId: string, name: EntryName): string {
+  const path = fundPath(fundId);
+  switch (name.kind) {
+    case "opening":
+      return `${path}/opening`;
+    case "movement":
+      return `${path}/movements/${name.movementId}`;
+    case "value":
+      return `${path}/values/${name.day}`;
+  }
+}
+
+/** The path of the page that withdraws an entry of a fund. */
+export function withdrawPath(fundId: string, name: EntryName): string {
+  return `${storedEntryPath(fundId, name)}/withdraw`;
 }

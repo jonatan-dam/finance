@@ -263,7 +263,11 @@ describe("W157 a sale in full", () => {
       "fund.day": "2030-05-10",
       "fund.received": kr(120_000),
     });
-    expect(tableOf(root, "Values").rows.at(-1)).toEqual(["2030-05-10", kr(0), "Newest"]);
+    expect(tableOf(root, "Values").rows.at(-1)?.slice(0, 3)).toEqual([
+      "2030-05-10",
+      kr(0),
+      "Newest",
+    ]);
     expect(tableOf(root, "Movements").rows.at(-1)?.slice(0, 3)).toEqual([
       "2030-05-10",
       "Sale",

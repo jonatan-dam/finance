@@ -26,7 +26,8 @@ const FUND_FIELDS: readonly TypedField[] = [
   { name: "name", label: "Name", attributes: html`type="text"` },
   { name: "group", label: "Group", attributes: html`type="text"` },
 ];
-const ENTRY_FIELDS: readonly TypedField[] = [
+/** The day and the amount, in this order. */
+export const ENTRY_FIELDS: readonly TypedField[] = [
   { name: "day", label: "Day", attributes: html`type="date"` },
   { name: "amount", label: "Amount", attributes: html`type="text" inputmode="decimal"` },
 ];
@@ -81,15 +82,22 @@ export const NEW_FUND_TITLE = FORMS["new-fund"].link;
 
 export const entryLinkText = (kind: EntryKind): string => FORMS[kind].link;
 
+/** The note of the form for a new entry of this kind. */
+export const entryNote = (kind: EntryKind): string => FORMS[kind].note;
+
 export const idFieldOf = (kind: InvestmentForm["kind"]): FormText["idField"] => FORMS[kind].idField;
 
 const OVERVIEW_LINK: Html = html`<p><a href="${INVESTMENTS_PATH}">All investments</a></p>`;
 
-/** To the fund of the form, or to the overview when it has none. */
-const backLink = ({ fund }: InvestmentForm): Html =>
+/** To the fund of a form, or to the overview when it has none. */
+export const backLink = (fund: InvestmentFund | null): Html =>
   fund === null
     ? OVERVIEW_LINK
     : html`<p><a href="${fundPath(fund.fundId)}">Back to the fund</a></p>`;
+
+/** One line with a typed field. */
+export const typedInput = ({ name, label, attributes }: TypedField, text: string): Html =>
+  html`<p><label>${label} <input ${attributes} name="${name}" value="${text}" autocomplete="off"></label></p>`;
 
 /** What a form carries unseen: the number of stored documents when it was opened, and its new id ("" without one). */
 export type HiddenFields = { readonly revision: number; readonly newId: string };
@@ -110,17 +118,14 @@ export function formPage(
   const { link, note, fields, idField } = FORMS[form.kind];
   const hiddenId =
     idField === null ? NOTHING : html`<input type="hidden" name="${idField}" value="${newId}">`;
-  const inputs = fields.map(
-    ({ name, label, attributes }) =>
-      html`<p><label>${label} <input ${attributes} name="${name}" value="${refusal?.typed(name) ?? ""}" autocomplete="off"></label></p>`,
-  );
+  const inputs = fields.map((field) => typedInput(field, refusal?.typed(field.name) ?? ""));
   const isNewFund = form.kind === "new-fund";
   const action = isNewFund ? NEW_FUND_PATH : entryPath(form.fund.fundId, form.kind);
   const fundLine = isNewFund ? NOTHING : html`<p>Fund: ${form.fund.name}</p>`;
   const body = html`${errorList(refusal?.errors ?? null)}${fundLine}
 <p class="note">${note}</p>
 ${postForm(action, csrf, revision, html`${hiddenId}${inputs}<button>Save</button>`)}
-${backLink(form)}`;
+${backLink(form.fund)}`;
   const title = isNewFund ? link : `Add: ${link}`;
   return pageReply(refusal === null ? 200 : 422, title, csrf, body);
 }
@@ -136,13 +141,14 @@ const NOT_SAVED = {
   },
 } as const;
 
+/** `fund` is the fund in the path, or null for a new one. */
 export function notSavedPage(
   csrf: string,
-  form: InvestmentForm,
+  fund: InvestmentFund | null,
   reason: keyof typeof NOT_SAVED,
 ): Reply {
   const { status, text } = NOT_SAVED[reason];
-  return pageReply(status, "Not saved", csrf, html`<p>${text}</p>${backLink(form)}`);
+  return pageReply(status, "Not saved", csrf, html`<p>${text}</p>${backLink(fund)}`);
 }
 
 /** The store did not take the entry. */

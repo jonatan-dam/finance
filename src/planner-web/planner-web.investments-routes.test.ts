@@ -71,6 +71,8 @@ const b: Equal<
   | "client-script" | "evaluation" | "preview-edits" | "preview-change"
   | "investments" | "investment-fund"
   | "investment-fund-form" | "investment-fund-add" | "investment-entry-form" | "investment-entry-add"
+  | "investment-entry-edit-form" | "investment-entry-edit"
+  | "investment-entry-withdraw-form" | "investment-entry-withdraw"
 > = true;
 const c: Equal<
   LogEvent,
@@ -219,21 +221,24 @@ describe("W117 routes (J8)", () => {
 // ---- W118 ----
 
 describe("W118 the entries are read by the two investment pages only", () => {
-  // Amended by T216: a request that reaches a form route calls list once too, and a POST that saves calls add.
+  // Amended by T216 and T218: a request that reaches a form route calls list once too, and a POST that saves calls add.
   it("over every route: add is called only by a form that saves, and list once for each request that reaches an investment page or form", async () => {
     const { steps } = await tour();
     const reached = { pages: 0, forms: 0, saved: 0 };
     for (const { name, expected, entryCalls } of steps) {
       const { route, status } = expected;
       const isPage = route === "investments" || route === "investment-fund";
-      const isForm = /^investment-(?:fund|entry)-(?:form|add)$/.test(route);
+      const isForm =
+        /^investment-(?:(?:fund|entry)-(?:form|add)|entry-(?:edit|withdraw)(?:-form)?)$/.test(
+          route,
+        );
       const reaches = (isPage || isForm) && ![401, 405].includes(status);
-      const saves = name === "new fund" || name === "entry";
+      const saves = ["new fund", "entry", "edit", "withdraw"].includes(name);
       if (reaches) reached[isPage ? "pages" : "forms"] += 1;
       if (saves) reached.saved += 1;
       expect(entryCalls, name).toEqual([...(reaches ? ["list"] : []), ...(saves ? ["add"] : [])]);
     }
-    expect(reached).toEqual({ pages: 8, forms: 7, saved: 2 });
+    expect(reached).toEqual({ pages: 8, forms: 15, saved: 4 });
 
     // The routes that the tour leaves out.
     const { h: other, s } = await signedIn({ investments: J1 });
