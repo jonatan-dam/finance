@@ -37,8 +37,8 @@ PL1 to PL9 and the table of approved tests that change are in `src/loans/SPEC.md
       after that of the first payment. The result for a range is that for its two parts joined. The function changes no argument and accepts frozen ones.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; it waits for the plan gate.
-- **Done:** the plan, `docs/tasks/T212-plan.md`: three steps, one new file and a re-export instead of the stub, no open question. Commit "T212: hand-off plan".
+- **Phase and state:** implement, done; it waits for the review of the branch.
+- **Done:** all three steps of `docs/tasks/T212-plan.md`, without a deviation: `loanPaymentDays` in a file of its own, and the re-export instead of the stub. Commit "T212: give the planned payment days of a loan in a range". No test, helper or SPEC changed.
 - **Approved tests, frozen** (from the tests phase, commit "T212: hand-off tests"):
   - `src/loans/planned-payment-days.exports.test.ts`: DL1, the signature (by the type checker).
   - `src/loans/amortisation.exports.test.ts` and `src/loans/monthly-balances.exports.test.ts` (approved, changed only as the table of DL1 says): DL1, the exported names.
@@ -46,9 +46,9 @@ PL1 to PL9 and the table of approved tests that change are in `src/loans/SPEC.md
   - `src/loans/planned-payment-days.agreement.test.ts`: DL3 (each day until the schedule ends for the loans of PL1 to PL6, PL9 and six more starts, generated loans) and DL4 (examples and generated cases).
   - `src/loans/planned-payment-days.properties.test.ts`: DL6, five properties.
   - `tests/helpers/planned-payment-days.ts`: Loan T, a reference that lists the days month by month, and the generator.
-- **Next step:** the implement phase, from step 1 of `docs/tasks/T212-plan.md`.
-- **Failing checks:** `pnpm test src/loans`: 66 of 1500 tests fail, all in three of the new test files, because the stub throws until the function is built. `typecheck`, `lint` and `format:check` pass.
-- **Files changed:** `docs/tasks/T212-plan.md`, `docs/tasks/T212-loans-planned-payment-days.md`, `docs/STATUS.md`.
+- **Next step:** the review of the branch against the SPEC and the plan.
+- **Failing checks:** `pnpm test`: 9 of 20557 tests fail, all in B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md` § Known limits). `pnpm check` would stop there, so its parts were run one by one: `typecheck`, `lint`, `format:check`, `test:tools` (474), `test:golden` (11), `fixtures:check`, `secrets:scan` and `public:check` pass. `pnpm test src/loans`: all 1500 pass.
+- **Files changed:** `src/loans/planned-payment-days.ts`, `src/loans/index.ts`, `docs/tasks/T212-loans-planned-payment-days.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The signature, the rules and the criteria come from T210 and are not chosen again here. The move changes no meaning; if a rule turns out to be wrong, the spec phase names the change. [U]
