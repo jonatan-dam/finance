@@ -1,23 +1,47 @@
-// Compares the documents that a form would save with what is stored (SPEC § Investment forms, Saving, steps 7 to 9;
-// T216). It computes no figure.
+// Makes the documents that a form would save, and compares them with what is stored (SPEC § Investment forms, Saving,
+// steps 6 to 9; T216). It computes no figure.
 
-import type { InvestmentDocument, InvestmentFund, Investments } from "../investments/index.js";
+import type { IsoDate, MoneyResult } from "../core/index.js";
+import {
+  createInvestmentDocument,
+  type InvestmentDocument,
+  type InvestmentDraft,
+  type InvestmentFund,
+  type Investments,
+} from "../investments/index.js";
+import { refusedEntry } from "./investment-messages.js";
+import { fail, type FieldError, ok } from "./rules.js";
 
-/** The key of a document as one text: the kind and the id, for a value also the day. */
-function keyOf(document: InvestmentDocument): string {
-  switch (document.kind) {
+/** The key of an entry as one text: the kind and the id, for a value also the day. */
+function keyOf(entry: InvestmentDraft): string {
+  switch (entry.kind) {
     case "fund":
     case "opening":
-      return JSON.stringify([document.kind, document.fundId]);
+      return JSON.stringify([entry.kind, entry.fundId]);
     case "movement":
-      return JSON.stringify([document.kind, document.movementId]);
+      return JSON.stringify([entry.kind, entry.movementId]);
     case "value":
-      return JSON.stringify([document.kind, document.fundId, document.day]);
+      return JSON.stringify([entry.kind, entry.fundId, entry.day]);
   }
 }
 
 const fundOf = ({ funds }: Investments, id: string): InvestmentFund | undefined =>
   funds.find(({ fundId }) => fundId === id);
+
+/** The documents, each checked with the same day and the same entries, or the message for the first one refused. */
+export function documentsFrom(
+  drafts: readonly InvestmentDraft[],
+  investments: Investments,
+  today: IsoDate,
+): MoneyResult<readonly InvestmentDocument[], FieldError> {
+  const documents: InvestmentDocument[] = [];
+  for (const draft of drafts) {
+    const created = createInvestmentDocument(draft, investments, today);
+    if (!created.ok) return fail(refusedEntry(created.error, draft.kind));
+    documents.push(created.value);
+  }
+  return ok(documents);
+}
 
 /** True when what counts for the key of `document` is equal to it in every field. */
 export function countsAlready(document: InvestmentDocument, investments: Investments): boolean {
