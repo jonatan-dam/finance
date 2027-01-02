@@ -74,8 +74,9 @@ server, a stand-in). E13 to E20 are in its § Synthetic examples. WT2 to WT12 st
       `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** "T208: hand-off tests": 88 new tests in 6 files for TE1 to TE12 and E13 to E20, their helper and their fixture, and one change to an approved test.
+- **Phase and state:** plan phase done; `docs/tasks/T208-plan.md` is ready for the plan gate.
+- **Done, plan phase:** "T208: hand-off plan": the plan, with 5 steps and no open question. At plan time 88 of the 273 tests of the module fail, all because `main.ts` does not exist.
+- **Done, tests phase:** "T208: hand-off tests": 88 new tests in 6 files for TE1 to TE12 and E13 to E20, their helper and their fixture, and one change to an approved test.
   - `src/tables-command/entry.imports.test.ts`: TE1 (exports nothing, exactly the allowed imports, no call of `fetch`, no timer or clock, imported by no file).
   - `src/tables-command/entry.start.test.ts`: TE2, TE3, TE4, and TE11 for a missing file or package.
   - `src/tables-command/entry.server.test.ts`: TE5, TE6, TE7, and TE11 for closed outputs.
@@ -89,9 +90,12 @@ server, a stand-in). E13 to E20 are in its § Synthetic examples. WT2 to WT12 st
   and the slow reader of TE12 (1.5 s); all have a time limit of their own.
 - How to read the proof: `main.ts` cannot be a stub, so before it exists every new test fails with "not implemented". Each of the 19 faults is also noticed by at least one test. For two of them the failing tests were read: without the
   check of certificates all three cases of TE6 fail because the file is downloaded, and with a final name that comes too early only TE9 fails, because the file of the year is not valid.
-- **Next step:** after the gate, the plan phase, then the code: `src/tables-command/main.ts` and the one script in `package.json`.
-- **Failing checks:** the new tests fail until `main.ts` exists, as intended. `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check` and `pnpm public:check` pass; `pnpm check` as a whole was not run.
-- **Files changed:** the seven test files above, `tests/helpers/tables-entry.ts`, `fixtures/tables-command/entry-examples.json`, `docs/STATUS.md`, this file.
+- **Next step:** after the plan gate, the implement phase: step 1 of the plan, `src/tables-command/main.ts`, then the one script in `package.json`. Run the module's tests with `pnpm test src/tables-command`, without `--`:
+  with it, every test of the repository runs.
+- **Failing checks:** `pnpm test`: the 88 new tests fail until `main.ts` exists, as intended, and 9 tests of B11 and B14 fail in the AI sandbox only. `pnpm typecheck`, `pnpm lint` and `pnpm format:check` pass; `pnpm check` as a
+  whole was not run.
+- **Files changed, plan phase:** `docs/tasks/T208-plan.md`, `docs/STATUS.md`, this file.
+- **Files changed, tests phase:** the seven test files above, `tests/helpers/tables-entry.ts`, `fixtures/tables-command/entry-examples.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the script is `finance:tables`, because the messages of the function start with `finance tables: `. [U]
@@ -127,6 +131,10 @@ Decided in the tests phase:
 - Every start of a file with the repository's own facts goes through one helper function that always replaces `fetch`, so no test can leave that out by mistake. [U]
 - The `user-agent` of `src/store` is read from a call of its public function with an invented answer, because its SPEC gives no fixed text. [U]
 - TE7 starts with a file of the year that is not valid in the tables directory, so that "unchanged" also covers a stored file. The empty directory is covered by TE6, TE8 and TE11. [U]
+
+Decided in the plan phase:
+- The entry file follows `src/alert-command/main.ts`, the newest one without a signal handler, and not the import command. [U]
+- The script is added after `finance:loans`, and it is never started in the implement phase, because it would contact the publisher. [U]
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. Only `ok` or the failure word is reported, never a path, address or other real value.
