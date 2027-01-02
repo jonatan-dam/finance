@@ -285,6 +285,7 @@ async function serve(io: RunIo, closers: Closer[]): Promise<0 | 1> {
     options: page.options,
     settings: page.settings,
     now: io.now,
+    today: () => dayIn(io.now(), config.sync.timezone),
     randomBytes: io.randomBytes,
     announce: (link) => {
       links.announce(link);

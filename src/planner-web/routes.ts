@@ -6,8 +6,22 @@ import type { RouteName } from "./types.js";
 type Method = "GET" | "POST";
 type Route = { readonly name: RouteName; readonly method: Method; readonly path: RegExp };
 
+/** The kinds of entry that have a form, as they stand in its path (SPEC § Investment forms; T215). */
+export const ENTRY_KINDS = [
+  "opening",
+  "purchase",
+  "sale",
+  "sale-in-full",
+  "payout",
+  "value",
+] as const;
+export type EntryKind = (typeof ENTRY_KINDS)[number];
+
 const SCENARIO = String.raw`^/scenarios/(?<id>scn-[0-9a-f]{16})`;
 const CHANGE = String.raw`${SCENARIO}/changes/(?<index>0|[1-9]\d*)`;
+const FUND = String.raw`^/investments/funds/(?<id>[a-z0-9][a-z0-9-]{0,63})`;
+const NEW_FUND = /^\/investments\/new-fund$/;
+const ENTRY = new RegExp(`${FUND}/enter/(?<kind>${ENTRY_KINDS.join("|")})$`);
 
 /** In the SPEC's order: a 405 is logged as the first route of its path. */
 const ROUTES: readonly Route[] = [
@@ -33,11 +47,12 @@ const ROUTES: readonly Route[] = [
   { name: "preview-change", method: "POST", path: new RegExp(`${SCENARIO}/preview/changes$`) },
   // § Investments (T141)
   { name: "investments", method: "GET", path: /^\/investments$/ },
-  {
-    name: "investment-fund",
-    method: "GET",
-    path: /^\/investments\/funds\/(?<id>[a-z0-9][a-z0-9-]{0,63})$/,
-  },
+  { name: "investment-fund", method: "GET", path: new RegExp(`${FUND}$`) },
+  // § Investment forms (T215)
+  { name: "investment-fund-form", method: "GET", path: NEW_FUND },
+  { name: "investment-fund-add", method: "POST", path: NEW_FUND },
+  { name: "investment-entry-form", method: "GET", path: ENTRY },
+  { name: "investment-entry-add", method: "POST", path: ENTRY },
 ];
 
 export type RouteMatch =
@@ -53,6 +68,8 @@ export type RouteMatch =
       readonly index: number;
       /** The file name without `.js` of a client script; "" for every other route. */
       readonly file: string;
+      /** The kind of entry in the path of its form; null for every other route. */
+      readonly entry: EntryKind | null;
       readonly query: URLSearchParams;
     };
 
@@ -66,9 +83,10 @@ export function matchRoute(method: string, target: string): RouteMatch {
     const allow = samePath.map((r) => r.method).join(", ");
     return { kind: "wrong-method", name: first.name, allow };
   }
-  const { id = "", index = "0", file = "" } = route.path.exec(path)?.groups ?? {};
+  const { id = "", index = "0", file = "", kind } = route.path.exec(path)?.groups ?? {};
+  const entry = ENTRY_KINDS.find((known) => known === kind) ?? null;
   const query = new URLSearchParams(target.slice(path.length));
-  return { kind: "route", name: route.name, id, index: Number(index), file, query };
+  return { kind: "route", name: route.name, id, index: Number(index), file, entry, query };
 }
 
 /** The path of a scenario, or of something below it. */
@@ -82,4 +100,12 @@ export const INVESTMENTS_PATH = "/investments";
 /** The path of the page of one fund. */
 export function fundPath(fundId: string): string {
   return `${INVESTMENTS_PATH}/funds/${fundId}`;
+}
+
+/** The path of the form for a new fund. */
+export const NEW_FUND_PATH = `${INVESTMENTS_PATH}/new-fund`;
+
+/** The path of the form for a new entry of a fund. */
+export function entryPath(fundId: string, kind: EntryKind): string {
+  return `${fundPath(fundId)}/enter/${kind}`;
 }

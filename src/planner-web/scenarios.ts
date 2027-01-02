@@ -364,6 +364,10 @@ export type ScenarioRoute = Exclude<
   | "preview-change"
   | "investments"
   | "investment-fund"
+  | "investment-fund-form"
+  | "investment-fund-add"
+  | "investment-entry-form"
+  | "investment-entry-add"
 >;
 
 export const SCENARIO_ROUTES: Readonly<Record<ScenarioRoute, (visit: Visit) => Promise<Reply>>> = {
