@@ -38,7 +38,7 @@ R1 and R2 are in `src/loan-interest/SPEC.md` § Synthetic examples.
 - [ ] YR6 When an import is saved between any two store calls, the read succeeds, and the records of an account hold every record of the import that saved its `importedTo`. Records are compared by id, because the later import can have changed one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement done: the three steps of `docs/tasks/T213-plan.md` are finished, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** `readLoanInterestData` in its own file, and its export in place of the stub. Commit "T213: read the accounts and balances of the loans".
 - **Proof: 67 tests in 3 files pass with the throwaway implementation. Shown to fail: 60 on the stubs, 5 on 20 deliberate faults, 2 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.**
 - **Done in the plan phase:** the plan. Commit "T213: hand-off plan".
