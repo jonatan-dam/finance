@@ -67,7 +67,7 @@ has no criteria here: it is a draft in that file, for a follow-up spec task (see
       with corrections and withdrawals among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the task is split after the runner's check of its size. § Investment forms of `src/planner-web/SPEC.md` now specifies only entering: 11 criteria (W151 to W161), K1 to K23, invariants, out of scope and open
   questions. Correcting and withdrawing is a draft at the end of that file, marked as not approved and without criteria. `src/investments/SPEC.md` and `src/planner-web/CLAUDE.md` agree with that. Commits: two with the
   subject "T215: hand-off spec".
