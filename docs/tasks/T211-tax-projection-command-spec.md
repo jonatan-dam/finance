@@ -55,7 +55,7 @@ Not in this task:
 - [ ] TX12 E1 to E8 give the stated lines and codes, and property tests (fast-check) check every invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done on 2027-01-02.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** § Tax command with TX1 to TX12 and E1 to E8, the rules file of the module, and the matching lines in three other modules. No code and no new fact. Commit "T211: hand-off spec".
 - **Repair after round 1 (S8):** "Decisions and assumptions" now names SR1 of `src/secret-refs/SPEC.md` as loosened, with the reason. No SPEC changed in this session. Second commit "T211: hand-off spec".
 - **Next step:** the spec gate, round 2. Then the follow-up tasks of `src/tax-command/SPEC.md` § Out of scope; the first waits for `projectTax` and for the loan interest of a year.
