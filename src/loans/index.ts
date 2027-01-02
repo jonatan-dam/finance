@@ -3,9 +3,6 @@
 // changes within a schedule (T035), Extra payments and payment holidays (T037), Dated plan in the
 // schedule from config (T040), Monthly balances (T143), Payment detection (T147), Year-end check (T165)
 // and Planned payment days (T212).
-import type { LoanConfig } from "../config/index.js";
-import type { IsoDate } from "../core/index.js";
-import type { LoanDays } from "./types.js";
 
 export type {
   AfterExtra,
@@ -89,7 +86,4 @@ export { divideLoanPayments } from "./payment-division.js";
 
 export { checkLoanYear } from "./year-end-check.js";
 
-/** The planned payment days of `loan` that lie in `days`, both ends included; ascending. */
-export const loanPaymentDays: (loan: LoanConfig, days: LoanDays) => readonly IsoDate[] = () => {
-  throw new Error("not implemented");
-};
+export { loanPaymentDays } from "./planned-payment-days.js";
