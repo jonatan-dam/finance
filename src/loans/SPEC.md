@@ -1548,9 +1548,9 @@ Interest by day at the lender [L] gives a small difference of either sign (§ Kn
 
 #### A shared loan
 
-The config has no field for a share, and this version adds none: how the tax return divides a shared loan is not known [?], so a computed part would claim a rule. The app's
-amounts are always those of the whole loans as they were entered and paid from the account. Every result says this with `amountsOf`, and the caller always shows it, also
-when the difference is 0.
+The year-end check uses no share: how the tax return divides a shared loan is not known [?], so a computed part would claim a rule. The config field `loans[].own_interest_percent`
+(T207, `src/config/SPEC.md` § Tax projection) is for the tax projection only, and the check does not read it. The app's amounts are always those of the whole loans as they were
+entered and paid from the account. Every result says this with `amountsOf`, and the caller always shows it, also when the difference is 0.
 
 #### Thrown errors of the year-end check
 
@@ -2902,7 +2902,8 @@ Year-end check (T153). Later pieces, in the order in which they must be built:
 
 Not planned:
 - Storing the figures or the result, and reading the tax return from a file or from Skatteetaten. Filing or correcting a tax return.
-- A config field for the lender or for a share of a loan. A share can come once the fact `tax.return.joint_loans` is known and the user of the app needs it.
+- A config field for the lender, and the use of a share of a loan in this check. The field `loans[].own_interest_percent` (T207) is for the tax projection only. The check can use a share
+  once the fact `tax.return.joint_loans` is known and the user of the app needs it.
 - A limit above which a difference is called large, and saying which side is right or why they differ.
 - Interest by period instead of by day of payment, as long as the fact `tax.return.loan_interest_basis` is unknown.
 - A forecast of the debt on 31 December, and a balance from January for the year before.

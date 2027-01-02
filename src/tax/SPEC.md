@@ -1096,7 +1096,7 @@ Tax-card gap (T097). All four options exist; T099 added the first one (`src/conf
 - The app does not compute the card's amount from the factor of the facts `tax.card.interest_factor.<year>`. The
   card itself is the better source, and the factor for a new year is not needed.
 
-Projection (T157). None of these fields exists yet; a follow-up task adds them to `src/config` and writes their rules in `src/config/SPEC.md`:
+Projection (T157). T207 adds these fields to `src/config`; their rules are in `src/config/SPEC.md` § Tax projection:
 
 | Option | Type | Default | Description | Synthetic example |
 |---|---|---|---|---|
@@ -1169,8 +1169,7 @@ Not planned here for the tax-card gap:
 
 Projection. Later work, in the order in which it must be built:
 
-- Follow-up task: Config: the amounts for the tax projection and the own share of a loan's interest (by § Config options, which also
-  lists the four approved test files that get a line, and the two places in `src/loans/SPEC.md` to correct)
+- T207: Config: the amounts for the tax projection and the own share of a loan's interest (`src/config/SPEC.md` § Tax projection, TJ1 to TJ12).
 - Follow-up task: Tax: project the tax and the withholding of a year (TP1 to TP12). It needs the config fields, and the first four facts of
   § Rules that are not in data yet, checked.
 - Follow-up task: Read the loan interest of a year for the tax projection (spec, then code). By § Loan interest of the year. The spec decides which module it belongs
