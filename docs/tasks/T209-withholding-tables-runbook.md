@@ -51,11 +51,11 @@ Not in this task:
       the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done. The plan is ready for the plan gate.
-- **Done:** `docs/tasks/T209-plan.md`, 7 steps, no open questions.
-- **Next step:** the plan gate, then step 1 of the plan: the first half of `docs/runbooks/withholding-tables.md`.
-- **Failing checks:** none. `pnpm public:check` passes; the tests were not run, because only documents changed.
-- **Files changed:** `docs/tasks/T209-plan.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** implement phase done. All seven steps of the plan are written.
+- **Done:** commit "T209: runbook for downloading the withholding tables" (the five files of `paths:`).
+- **Next step:** the review and the merge gate.
+- **Failing checks:** `pnpm check` stops at 9 tests of B11 and B14 (`src/actual-sync`), which fail in the AI sandbox only. Its other parts pass.
+- **Files changed:** `docs/runbooks/withholding-tables.md`, `docs/runbooks/install-linux.md`, `docs/runbooks/tax-card-check.md`, `docs/runbooks/README.md`, `src/tables-command/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the file is `withholding-tables.md`. [U]
@@ -72,6 +72,10 @@ Decided in the plan phase:
 - The SPEC gives no next step for `http-status`, `invalid-source`, `invalid-dir`, `write-failed` and `unexpected error`. The plan derives one from the cause of each. [L]
 - The task says not to start again after the four kinds, and the SPEC that it seldom helps. The runbook gives the advice of the task with the reason of the SPEC. [U]
 - The command is never started in the implement phase, because it would contact the publisher. [U]
+
+Decided in the implement phase:
+- The plan's steps went into one commit, not one each. [U]
+- Of the plan's searches C1 to C10, only C4 (29 of 29) and C5 were run in full; a guard or a permission rule refused the script with the others. The texts were compared by reading, and the links were not followed by a tool. [U]
 
 ## Before first use
 - The steps of `src/tables-command/SPEC.md` § Check by hand, by the user of the app, never by an AI session. The results go in the table of the task file of T208.
