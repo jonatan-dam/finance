@@ -60,7 +60,13 @@ K1 to K23 and the tables "Amounts in a form" and "Days in a form" are examples i
       with corrections and withdrawals among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done. The spec phase was done before.
+- **Phase and state:** plan, done. The spec and tests phases were done before.
+- **Done (plan), commit `T216: hand-off plan`:** `docs/tasks/T216-plan.md`, 5 steps, without open questions. It is ready for the plan gate.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** in `src/planner-web` 257 tests in 9 files fail until the forms are built, as many as the proof below says. `pnpm typecheck` passes.
+- **Files changed in the plan phase:** `docs/tasks/T216-plan.md`, `docs/STATUS.md`, this file.
+
+Tests phase:
 - **Done (tests), commit `T216: hand-off tests`:**
   - `planner-web.forms-routes.test.ts`: W151 (the constants, and when `today` is called) and W152 (K1).
   - `planner-web.forms-pages.test.ts`: W153 and W160.
@@ -71,9 +77,7 @@ K1 to K23 and the tables "Amounts in a form" and "Days in a form" are examples i
   - `tests/helpers/planner-web-forms.ts` (new): paths, texts and checks of the forms. `tests/helpers/planner-web.ts`: `today`, the four routes in `tour`, and `addFailure` and `added` of `MemoryInvestments`.
   - Approved tests changed as the SPEC names them: `planner-web.logging.test.ts`, `planner-web.investments-routes.test.ts` (the types of W151 are there) and `planner-web.investments-errors.test.ts`.
 - **Proof:** 329 tests in 9 files pass with the throwaway implementation. Shown to fail: 257 on the stubs, 9 on 1 deliberate fault. Not checked (names that existed before): 63.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** the new and changed tests fail until the forms are built. `pnpm typecheck` and `pnpm fixtures:check` pass.
-- **Files changed:** the test files and helpers above, `docs/STATUS.md`, this file.
+- **Files changed in the tests phase:** the test files and helpers above, `docs/STATUS.md`, this file.
 
 Spec phase:
 - **Done:** § Investment forms compared with the code and the tests after T214; it fits, with the few additions named under Decisions. W151 to W161 are copied here unchanged. The lines that called the forms not built or a
@@ -81,6 +85,12 @@ Spec phase:
 - **Files changed in the spec phase:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/investments/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
+Decided in the plan phase, in an unattended run:
+- The day check is a strict pattern, a text comparison with `EARLIEST_ENTRY_DAY`, and `Date.UTC` of the day below that of the first day of the next month. It equals a full leap-year rule for each day from 1890 to 9999,
+  also for days and months that do not exist. [V] (local run, 2027-01-02)
+- The forms get four files of their own, and share with the two pages only the reading of the entries in `investments.ts`. [U]
+- The links on the fund page stand in a list under a heading of the same level as "Entries". The SPEC gives no level. [U]
+
 Decided in the tests phase, in an unattended run:
 - `types.ts` has no stub for `today` and the four route names: with them `run.ts` and `scenarios.ts` no longer compile, and this phase may not change those. A type check inside a test requires both, so the implementation adds them. [U]
 - The W118 test over every route has a new name, because `tour` now saves two entries and "add is never called" was no longer true. It requires `add` for exactly those two requests. [U]
