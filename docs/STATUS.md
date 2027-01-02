@@ -48,7 +48,6 @@ T208 (tables command: entry file, script and check by hand): merged; `pnpm finan
 - Trekktabell 2027 was published on 2026-12-07 [V]; further rate updates after the budget vote are possible.
 - Reuse terms of Skatteetaten's text withholding tables are unknown [?] (checked 2026-12-29, re-check from 2027-03-29); never committed.
 - `@actual-app/api` amounts are integers, value times 100 [V] (fact `actual.api.amount_integer_minor_unit`, 2026-12-09); plain numbers, not bigint [L].
-
 ## Upcoming fact triggers
 
 | Date | Trigger | Facts |
