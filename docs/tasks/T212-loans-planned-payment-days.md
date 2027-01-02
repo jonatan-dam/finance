@@ -37,18 +37,18 @@ PL1 to PL9 and the table of approved tests that change are in `src/loans/SPEC.md
       after that of the first payment. The result for a range is that for its two parts joined. The function changes no argument and accepts frozen ones.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done; it waits for the tests gate.
-- **Done:** the stub of `loanPaymentDays` and the tests for DL1 to DL6. Commit "T212: hand-off tests". PL1 to PL9 give the days and the row that the SPEC states.
+- **Phase and state:** plan, done; it waits for the plan gate.
+- **Done:** the plan, `docs/tasks/T212-plan.md`: three steps, one new file and a re-export instead of the stub, no open question. Commit "T212: hand-off plan".
+- **Approved tests, frozen** (from the tests phase, commit "T212: hand-off tests"):
   - `src/loans/planned-payment-days.exports.test.ts`: DL1, the signature (by the type checker).
   - `src/loans/amortisation.exports.test.ts` and `src/loans/monthly-balances.exports.test.ts` (approved, changed only as the table of DL1 says): DL1, the exported names.
   - `src/loans/planned-payment-days.test.ts`: DL2 (PL1 to PL8, and more cases of the same rules: short months, both ends of the range, the first payment, both forms of a loan, holidays and extras, the end of the calendar) and DL5.
   - `src/loans/planned-payment-days.agreement.test.ts`: DL3 (each day until the schedule ends for the loans of PL1 to PL6, PL9 and six more starts, generated loans) and DL4 (examples and generated cases).
   - `src/loans/planned-payment-days.properties.test.ts`: DL6, five properties.
   - `tests/helpers/planned-payment-days.ts`: Loan T, a reference that lists the days month by month, and the generator.
-- Proof: 86 tests in 6 files pass with the throwaway implementation. Shown to fail: 66 on the stubs, 2 on 5 deliberate faults, 1 by the type check only. Not checked (names that existed before): 17. Slow (over 1 s): none.
-- **Next step:** the plan phase, from `src/loans/SPEC.md` § Planned payment days and these tests.
-- **Failing checks:** `pnpm test` fails in the new tests until the function is built, because the stub throws. `typecheck`, `lint`, `fixtures:check` and `public:check` pass.
-- **Files changed:** `src/loans/index.ts`, the six test files and the helper above, `docs/tasks/T212-loans-planned-payment-days.md`, `docs/STATUS.md`.
+- **Next step:** the implement phase, from step 1 of `docs/tasks/T212-plan.md`.
+- **Failing checks:** `pnpm test src/loans`: 66 of 1500 tests fail, all in three of the new test files, because the stub throws until the function is built. `typecheck`, `lint` and `format:check` pass.
+- **Files changed:** `docs/tasks/T212-plan.md`, `docs/tasks/T212-loans-planned-payment-days.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The signature, the rules and the criteria come from T210 and are not chosen again here. The move changes no meaning; if a rule turns out to be wrong, the spec phase names the change. [U]
@@ -74,3 +74,6 @@ Decided in the tests phase, in an unattended run:
 - The tests use the days from 0001-01-01 to 9999-12-31. The SPEC does not say whether the year 0000 is a calendar date, and no loan needs it, so no test depends on it. [U]
 - `days` are checked before everything else, also for a loan without a payment day (DL5), as § Thrown errors of payment detection says. [V] (read in `src/loans/SPEC.md`)
 - For generated loans DL3 also compares after the end of the schedule: there `rows` stays at the number of rows of the schedule (§ Comparison rules). [V] (read in `src/loans/SPEC.md`)
+
+Decided in the plan phase, in an unattended run:
+- The function gets a file of its own, `src/loans/planned-payment-days.ts`, which only uses the internal helpers that exist. `missingLoanPayments` keeps its own loop, so no approved code changes. [U]
