@@ -757,10 +757,11 @@ Later pieces, in the order in which they must be built:
 - Planner web: forms for investment entries (T215, spec only: `src/planner-web/SPEC.md` § Investment forms). It settles how each entry is made, among them the way to enter a sale in full with its
   value of 0.
 - Planner web: enter investments by hand (built by T216: W151 to W161 there).
-- Planner web: correct and withdraw investments (T217, spec only: `src/planner-web/SPEC.md` § Correcting and withdrawing investments). It settles how entries and funds are corrected and
-  withdrawn, and how a withdrawn fund is brought back.
+- Planner web: correct and withdraw investments (T217, spec only: `src/planner-web/SPEC.md` § Correcting and withdrawing investments). It settles how entries are corrected and
+  withdrawn. How a fund is renamed, withdrawn and brought back is only a draft there.
 - Follow-up task: Planner web: correct and withdraw investment entries (W162 to W171 there).
-- Follow-up task: Planner web: rename, withdraw and bring back funds (W172 to W178 there).
+- Follow-up task: Planner web: rename, withdraw and bring back funds (spec). It completes that draft and writes its criteria.
+- Follow-up task: Planner web: rename, withdraw and bring back funds (code).
 - Follow-up task: Planner web: bring in a file with investment entries. It settles how the file reaches the server, because a request body may have 65 536 bytes today, and shows the result
   before anything is saved. It also settles what the user sees when the result has changed between showing and saving (§ File › Result), and the text for each rule of a row.
 - Follow-up task: Runbook: enter investments by hand and from a file. For a file: how a spreadsheet writes the days, the amounts and the `;` that § File asks for.
