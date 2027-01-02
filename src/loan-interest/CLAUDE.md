@@ -1,8 +1,8 @@
 # src/loan-interest
 
 Purpose: Gives the tax projection the interest on each configured loan in one income year: what was paid by the stored records, and a forecast for the rest.
-Read SPEC.md first. Public API: `src/loan-interest/index.ts` (nothing else is imported from outside). No code yet.
-T210 specified the reading (`readLoanInterestData`). The interest itself (`loanInterestOfYear`) is a draft in the SPEC without criteria: build nothing from it before its follow-up spec task is done.
+Read SPEC.md first. Public API: `src/loan-interest/index.ts` (nothing else is imported from outside).
+The reading (`readLoanInterestData`, YR1 to YR6) is specified by T210 and built by T213. The interest itself (`loanInterestOfYear`) is a draft in the SPEC without criteria: build nothing from it before its follow-up spec task is done.
 
 ## Invariants
 - `readLoanInterestData` is the only function that reads the store. It never writes and never rejects, and reads one thing at a time, the imported day before the records. A failure affects only its own account or loan.

@@ -2,7 +2,7 @@
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
-Specified by T210; no code yet. T210 specifies the first part: what is read from the store (YR1 to YR6). It also specified an addition to `src/loans` that gives the planned payment days of a loan, which T212 moved to `src/loans/SPEC.md` (DL1 to DL6). Each is a code task of its own (§ Out of scope).
+The first part is what is read from the store (YR1 to YR6): specified by T210, built by T213. T210 also specified an addition to `src/loans` that gives the planned payment days of a loan, which T212 moved to `src/loans/SPEC.md` (DL1 to DL6) and built.
 The second part, the interest itself, is only a draft at the end of this file (§ Draft: the interest of an income year). It has no acceptance criteria, and nothing is built from it before a follow-up spec task has completed it.
 
 ## Purpose
@@ -78,6 +78,8 @@ The reads are one at a time, in this order:
 - **Without an imported day** the records are not read, because nobody can say which days they cover. `records` is then `[]`.
 - **A failure does not end the read.** It makes that account or that loan `not-read`, and every other read is still made. The error is `stored-invalid` when `storedImportedTo`,
   `storedRecords` or `readLoanBalances` says so, and `storage` for every other error and for anything that throws or rejects. No message, cause or day is kept.
+  So a document that the store itself cannot open gives `storage`, and one that opens but does not have the form that its module stores gives `stored-invalid`.
+- **Nothing is changed on the way.** A record is given as `storedRecords` gave it, also with the fields that `LoanPaymentRecord` does not name, and in the same order. So are the balances.
 - Only `imports.state`, `imports.records` and `loanBalances.list` of the store are called. Nothing is written. Without a loan no call is made.
 - The whole is not one transaction. A balance can be entered after the records were read; it then counts from the next read, or is newer than the records.
 - All stored records of an account and all balances of a loan are given, whatever their date. Which of them count is for the function that computes.
@@ -98,7 +100,7 @@ The function logs nothing and stores nothing. `LoanInterestData` is financial da
 
 ## Acceptance criteria
 
-R1 is in § Synthetic examples. The criteria of the planned payment days (DL1 to DL6) are in `src/loans/SPEC.md`.
+R1 and R2 are in § Synthetic examples. The criteria of the planned payment days (DL1 to DL6) are in `src/loans/SPEC.md`.
 
 ### Reading
 
@@ -108,8 +110,9 @@ R1 is in § Synthetic examples. The criteria of the planned payment days (DL1 to
 - [ ] YR3 `importedTo`, `records` and `balances` are what `storedImportedTo`, `storedRecords` and `readLoanBalances` give. For an account without an imported day (never imported, or only incomplete answers) `records` is `[]` and `imports.records` is not
       called. A loan without entries has `balances` `[]`.
 - [ ] YR4 For each store call, each of these makes only that account or loan `not-read` with `storage`: the call gives an error, throws, or rejects. All later reads are made, and the promise never rejects.
-- [ ] YR5 A stored state, record or loan document that is not valid gives `stored-invalid` for its account or loan only. A `not-read` element has exactly its three keys, and no marker placed in the store's errors and documents is in the result.
-- [ ] YR6 When an import is saved between any two store calls, the read succeeds, and the records of an account hold every record of the import that saved its `importedTo`.
+- [ ] YR5 A stored state, record or loan document that opens but is not valid gives `stored-invalid` for its account or loan only, as in R2. A `not-read` element has exactly its three keys, and no marker placed in the store's errors, or in the documents
+      that are not valid, is in the result.
+- [ ] YR6 When an import is saved between any two store calls, the read succeeds, and the records of an account hold every record of the import that saved its `importedTo`. Records are compared by id, because the later import can have changed one.
 
 ## Invariants
 
@@ -134,6 +137,32 @@ The examples of the planned payment days are in `src/loans/SPEC.md` § Synthetic
 **R1.** The loans are `loan-a` (`acc-001`), `loan-e` (`acc-002`) and `loan-b` (`acc-001`). The calls are `state` and `records` of `acc-001`, `state` and `records` of `acc-002`, and then `list` of `loan-a`, `loan-e` and `loan-b`. When `state` of `acc-001` fails,
 `records` of `acc-001` is not called, and all others are.
 
+**R2.** The loans of R1. `acc-001` is imported to 2030-01-20 and has one valid booked record `P`, of 2030-01-15. `acc-002` was never imported. `loan-a` has two entries, added in this order: 1 200 000 on 2029-12-31 and 1 100 000 on 2029-11-30. `loan-e` has
+none, and `loan-b` has one document, whose `version` is 2. The result:
+
+```ts
+{
+  accounts: [
+    { kind: "read", accountId: "acc-001", importedTo: "2030-01-20", records: [P] },
+    { kind: "read", accountId: "acc-002", importedTo: null, records: [] }, // `imports.records` is not called
+  ],
+  loans: [
+    {
+      kind: "read",
+      loanId: "loan-a",
+      balances: [
+        { loanId: "loan-a", day: "2029-11-30", balance: 1100000 }, // ascending by day, as readLoanBalances gives them
+        { loanId: "loan-a", day: "2029-12-31", balance: 1200000 },
+      ],
+    },
+    { kind: "read", loanId: "loan-e", balances: [] },
+    { kind: "not-read", loanId: "loan-b", error: "stored-invalid" },
+  ],
+}
+```
+
+When `state` of `acc-001` gives an error, throws or rejects, the first element is `{ kind: "not-read", accountId: "acc-001", error: "storage" }`, and the rest of the result is the same.
+
 ## Config options
 
 No new field. These exist and are read here, most of them through `src/loans`:
@@ -148,10 +177,10 @@ No new field. These exist and are read here, most of them through `src/loans`:
 
 Later work, in the order in which it must be built:
 
-- T212: Loans: the planned payment days in a range (`loanPaymentDays`, `src/loans/SPEC.md` § Planned payment days, DL1 to DL6). Its module is `loans`. It waits for nothing.
-- Follow-up task: Loan interest: read the accounts and balances of the loans (`readLoanInterestData`, YR1 to YR6). It waits for nothing.
+- Built by T212: Loans: the planned payment days in a range (`loanPaymentDays`, `src/loans/SPEC.md` § Planned payment days, DL1 to DL6). Its module is `loans`.
+- Built by T213: Loan interest: read the accounts and balances of the loans (`readLoanInterestData`, YR1 to YR6). It waits for nothing.
 - Follow-up task: Loan interest: the interest of an income year (`loanInterestOfYear`, spec). It completes § Draft: the interest of an income year and writes its criteria, at most 12. It waits for the facts
-  `tax.interest_deduction.timing` and `tax.interest_deduction.loan_fees`, checked.
+  `tax.interest_deduction.timing` and `tax.interest_deduction.loan_fees`, checked. It also adds this module to the table in `src/ingest/SPEC.md` § What it means for the readers, because the days that count as covered are first used there.
 - Follow-up task: Loan interest: the interest of an income year (`loanInterestOfYear`, code). It waits for the three tasks above, and for the task that builds `projectTax`, because the type `LoanYearInterest` of `src/tax` comes from there.
 
 The command that shows the projection is specified by T211 (`src/tax-command/SPEC.md`). It relies on `LoanYearInterest` of `src/tax/SPEC.md` and on `readLoanInterestData`. What it takes from the draft, the signature of `loanInterestOfYear` and the kinds of `LoanInterestReason`, can still change:

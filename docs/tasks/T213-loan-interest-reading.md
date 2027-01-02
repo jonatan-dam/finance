@@ -25,10 +25,24 @@ Not in this task:
 - Any write to the store, a new stored document, or a new config field.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+R1 and R2 are in `src/loan-interest/SPEC.md` § Synthetic examples.
+
+- [ ] YR1 `src/loan-interest/index.ts` exports the function `readLoanInterestData` and the types `LoanInterestReadError`, `LoanAccountData`, `LoanBalanceData` and `LoanInterestData`, and nothing else. The module imports only what
+      `src/loan-interest/CLAUDE.md` allows, and uses no clock, no randomness, no process and no console.
+- [ ] YR2 The store calls of R1 are exactly the stated ones, in that order, and none starts before the one before it has answered. An account that two loans name is read once. No other function of the store is called, and without a loan none is.
+- [ ] YR3 `importedTo`, `records` and `balances` are what `storedImportedTo`, `storedRecords` and `readLoanBalances` give. For an account without an imported day (never imported, or only incomplete answers) `records` is `[]` and `imports.records` is not
+      called. A loan without entries has `balances` `[]`.
+- [ ] YR4 For each store call, each of these makes only that account or loan `not-read` with `storage`: the call gives an error, throws, or rejects. All later reads are made, and the promise never rejects.
+- [ ] YR5 A stored state, record or loan document that opens but is not valid gives `stored-invalid` for its account or loan only, as in R2. A `not-read` element has exactly its three keys, and no marker placed in the store's errors, or in the documents
+      that are not valid, is in the result.
+- [ ] YR6 When an import is saved between any two store calls, the read succeeds, and the records of an account hold every record of the import that saved its `importedTo`. Records are compared by id, because the later import can have changed one.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec done; waits for the spec gate.
+- **Done:** YR1 to YR6 compared with the code of `storedImportedTo`, `storedRecords`, `readLoanBalances` and of the store: they fit, and no rule changes. Three places in the SPEC are clearer, the example R2 is new, and the criteria are copied. Commit "T213: hand-off spec".
+- **Next step:** after the gate, the tests phase: tests for YR1 to YR6, the invariants, R1 and R2.
+- **Failing checks:** none known; no code changed, and no checks were run apart from the commit hooks.
+- **Files changed:** `src/loan-interest/SPEC.md`, `src/loan-interest/CLAUDE.md`, `docs/tasks/T213-loan-interest-reading.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The signature, the order of the reads, the errors and the criteria come from T210 and are not chosen again here. [U]
@@ -38,3 +52,12 @@ Not started.
 - The imports are those that `src/loan-interest/CLAUDE.md` allows. "No code yet" in that file and in the SPEC is corrected by this task. [U]
 - The risk is money: a payment that is not read would make the interest of a year too low. [U]
 - No new dependency, outside host or port, and no new way to store a secret: the caller opens the store. [U]
+
+Decided in the spec phase, in an unattended run:
+- YR1 to YR6 fit the code: an import writes its records and its state in one commit and no call deletes a record (YR6), a stored record can be passed as a `LoanPaymentRecord`, and the three functions give `stored-invalid` as the SPEC says. [V] (read in `src/store/import-data.ts`, `src/ingest` and `src/loans`; not run)
+- YR5 is clearer, not different: a document that the store cannot open gives `storage`, as the store reports it, and one that opens but is not valid gives `stored-invalid`. The markers are those in the store's errors and in the documents that are not valid, because the texts of valid records belong in the result. [U]
+- YR6 is clearer, not different: records are compared by id, because a later import can change a record, for example from pending to booked. [U]
+- Records are passed on with all their fields, also those that `LoanPaymentRecord` does not name. YR3 already says so; copying only some fields would be a second rule. [U]
+- R2 is new: R1 shows only the calls, and R2 shows a result. It was worked out by hand. [U]
+- The table of readers in `src/ingest/SPEC.md` § What it means for the readers does not change here: reading applies none of its rules. The follow-up spec task of the interest adds the module there. [U]
+- Six criteria, so no split. No new fact, no ADR and no open question for this task. [U]
