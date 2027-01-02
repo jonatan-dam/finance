@@ -16,3 +16,4 @@ involve any of those happen on the production machine only.
 | [monthly-loan-balances.md](monthly-loan-balances.md) | Once a month, for each loan; after the end of a year, to compare it with the pre-filled tax return |
 | [tax-golden-runs.md](tax-golden-runs.md) | Adding golden tests from Skatteetaten's tax calculator |
 | [tax-card-check.md](tax-card-check.md) | A new tax card is published |
+| [withholding-tables.md](withholding-tables.md) | After a change of the income year, when the withholding tables are used |

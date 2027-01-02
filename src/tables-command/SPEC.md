@@ -538,8 +538,8 @@ The parts of the command, in the order in which they are built:
 
 - The function and `pinnedTables` (WT1 to WT12): built by T159.
 - The entry file, the script and the check by hand (TE1 to TE12): specified and built by T208.
-- Follow-up task: Runbook: download the withholding tables of a new income year. It has no task file yet. It tells when to start the command, as which user of the
-  system, and what to do after each error. `docs/runbooks/install-linux.md` names the command from then on.
+- The runbook `docs/runbooks/withholding-tables.md`, which tells when to start the command, as which user of the system, and what to do after each error, and
+  the command in `docs/runbooks/install-linux.md`: written by T209.
 
 Not part of the tables command:
 
