@@ -1177,8 +1177,8 @@ Projection. Later work, in the order in which it must be built:
 - The loan interest of a year for the tax projection, by § Loan interest of the year. It is a module of its own, `src/loan-interest`, because neither `src/tax` nor `src/loans` may import what it needs.
   T210 specified its first part, the reading and the planned payment days. The follow-up tasks are in `src/loan-interest/SPEC.md` § Out of scope: two for the code of that part, then a spec and the code for the interest itself. That spec needs the
   facts about the timing and the fees, and that code also needs `projectTax`.
-- T211: Command that shows the tax projection (spec, then code). A command of its own, because the exit code of the check command is about the
-  import and the balances. The spec decides its name and what it prints without amounts.
+- The command that shows the tax projection, `src/tax-command`. T211 specified its function (`src/tax-command/SPEC.md`, TX1 to TX12), and the follow-up tasks for the code, the
+  entry file and the runbook are in § Out of scope there. The code needs `projectTax` and the loan interest.
 - Follow-up task: Golden tests for the tax projection. By `docs/runbooks/tax-golden-runs.md`, with synthetic profiles; needs the fact about the
   rounding, and also uses `tests/golden/illustrative-2026.json`, which has the label [L].
 

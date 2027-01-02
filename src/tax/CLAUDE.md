@@ -19,7 +19,7 @@ Read SPEC.md first. Public API: `src/tax/index.ts` (nothing else is imported fro
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts`.
-- Must not import: `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `loans`, `loan-interest`, `actual-sync`, `alerts`, `store`; never another module's internal files.
+- Must not import: `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `loans`, `loan-interest`, `tax-command`, `actual-sync`, `alerts`, `store`; never another module's internal files.
 - No I/O. Rules come from facts; test tables are fetched by `pnpm golden:fetch` to `.cache/`.
 
 Test only this module: `pnpm test -- src/tax`
