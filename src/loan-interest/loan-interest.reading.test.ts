@@ -185,6 +185,8 @@ describe("YR2 the store calls are exactly those of R1, one at a time and in orde
 });
 
 describe("YR3 the result holds what the three functions give", () => {
+  type Dated = { readonly transactionDate: string };
+
   it("records of every status and date, whole and in the order of the store, and the balance that counts for each day", async () => {
     const { result } = await read(DATA);
     expect(result).toStrictEqual(WHOLE);
@@ -192,8 +194,6 @@ describe("YR3 the result holds what the three functions give", () => {
     const dates = RECORDS_1.map(({ document }) => (document as Dated).transactionDate);
     expect(dates).not.toEqual(dates.toSorted());
   });
-
-  type Dated = { readonly transactionDate: string };
 
   it("the same as storedImportedTo, storedRecords and readLoanBalances on the same store", async () => {
     const { result } = await read(DATA);
