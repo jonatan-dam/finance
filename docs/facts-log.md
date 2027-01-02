@@ -1674,3 +1674,69 @@ quotes and summaries.
   https://psd2.soa.sparebank1.no/developer/docs/documentation/ gives limits for licensed third parties, which seems to
   be another API.
 - sb1.personal_client.api.request_limits: not changed, not checked again.
+
+## 2027-01-02 — reverify tax.yearly_tax.{standard_deduction_rule,ordinary_income_rule,national_insurance_rule,bracket_tax_rule} tax.interest_deduction.{timing,loan_fees}
+Checked 2027-01-02 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries, so statements that something is absent rest on its summary. For a law, the source date is that of
+the latest amending act listed at the section. All six: "unknown"/? -> text/V (see the entries), status current,
+next_check 2027-12-20 (no trigger). "Prop." is Prop. 1 LS (2026–2027),
+https://www.regjeringen.no/no/dokumenter/prop.-1-ls-20262027/id3176120/?ch=1 (Finansdepartementet, "2. oktober 2026"),
+and "ABC R-12" is
+https://oppslag.rettskilder.skatteetaten.no/rettskilder2/type/handboker/skatte-abc/gjeldende/skatteabc-R-12/skatteabc-R-12.037/skatteabc-R-12.038
+(Skatteetaten, "Publisert 07.01.2026").
+- tax.yearly_tax.standard_deduction_rule: "unknown"/? -> text/V, status current.
+  Source: https://lovdata.no/dokument/NL/lov/1999-03-26-14/KAPITTEL_6-3 (Lovdata, § 6-32 last amended "18 des 2026 nr. 87
+  (i kraft 1 jan 2027"). Quote: "Minstefradrag i lønnsinntekt, jf. skatteloven § 6-31 første ledd bokstav a, c, d og annet
+  ledd," (46 percent of that income; letter c: the Storting sets upper limits). Holiday pay:
+  https://lovdata.no/dokument/NL/lov/1999-03-26-14/§5-10 (Lovdata, last amended 2018-12-20): "lønn, honorar, feriepenger og
+  annen godtgjørelse vunnet ved arbeid i og utenfor tjenesteforhold, men ikke i virksomhet." No lower limit:
+  https://www.skatteetaten.no/en/rettskilder/type/skattedirektoratets-meldinger/forskuddsmeldingen-2023/ (Skatteetaten,
+  2022-12-21): "Nedre grense for minstefradrag fjernes for å forenkle fradraget."
+- tax.yearly_tax.ordinary_income_rule: "unknown"/? -> text/V, status current.
+  Source: https://lovdata.no/dokument/NL/lov/1999-03-26-14/KAPITTEL_15 (Lovdata, § 15-4 last amended by the act of
+  2026-12-18, § 15-5 by "22 des 2025 nr. 119"). Quotes: § 15-4 "Personlig skattyter skal ha personfradrag i alminnelig
+  inntekt."; § 15-5 "skal ha et særskilt fradrag i alminnelig inntekt."; "Fradraget skal ikke påvirke alminnelig inntekt
+  fastsatt etter skattelovgivningens øvrige bestemmelser."; "Ved beregningen av skatter får reglene om personfradrag
+  tilsvarende anvendelse for fradrag etter denne paragraf,". Source: Skatte-ABC P-10-1,
+  https://oppslag.rettskilder.skatteetaten.no/rettskilder2/type/handboker/skatte-abc/gjeldende/skatteabc-P-10/skatteabc-P-10.003/skatteabc-P-10.012
+  (Skatteetaten, "Publisert 04.06.2026"): "Personfradraget kan ikke føre til negativ inntekt, og kan dermed heller ikke gi
+  fremførbart underskudd." The check of 2026-12-29 gave L because no text names a special deduction larger than the
+  income. Still no page says it in those words; V rests on § 15-5 (3) and (4) together with P-10-1. The reservation in (4)
+  for skattebetalingsloven § 8-2 (2) could not be read; the heading of § 8-2 is on the distribution of tax.
+- tax.yearly_tax.national_insurance_rule: "unknown"/? -> text/V, status current.
+  Source: https://lovdata.no/dokument/NL/lov/1997-02-28-19/§23-3 (Lovdata, last amended "23 juni 2026 nr. 65"). Quotes:
+  "Trygdeavgift fastsettes i prosent av personinntekt etter skatteloven § 12-2."; "Det skal ikke betales avgift når
+  inntekten er inntil 99 650 kroner."; "Avgiften må ikke utgjøre mer enn 25 prosent av den del av inntekten som overstiger
+  99 650 kroner." Source: Prop., section 2.3.1: "For det andre betales trygdeavgift og trinnskatt av personinntekt, som er
+  brutto arbeids-, trygde- og pensjonsinntekt, uten fradrag." Table 2.1, row "Trygdeavgift (7,6 pst.)": 15 200, 49 400 and
+  76 000 for wages of 200 000, 650 000 and 1 000 000. Personal income from work is "fordel vunnet ved arbeid etter § 5-10"
+  (skatteloven § 12-2 a, https://lovdata.no/dokument/NL/lov/1999-03-26-14/KAPITTEL_12), which names holiday pay (above).
+- tax.yearly_tax.bracket_tax_rule: "unknown"/? -> text/V, status current.
+  Source: Prop., section 2.3.1 (quote above) and table 2.1, rules of 2026, wage of 1 000 000: "Trinn 1 (1,7 pst. over
+  226 100)" 1 567, "Trinn 2 (4 pst. over 318 300)" 16 270, "Trinn 3 (13,7 pst. over 725 050)" 34 942, "Trinn 4 (16,8 pst.
+  over 980 100)" 3 343, "Samlet trinnskatt" 56 122. These amounts fit only when each rate stops at the next threshold,
+  which was the open point on 2026-12-29. Source: https://lovdata.no/dokument/STV/forskrift/2026-12-14-2922 § 3-1
+  (Lovdata, 2026-12-14): "Personlig skattyter i klasse 0 og 1 skal av personinntekt fastsatt etter skatteloven kapittel
+  12,"; "svare trinnskatt til staten med"; "1,7 pst. for den delen av inntekten som overstiger 235 150 kroner,". Also read:
+  https://www.skatteetaten.no/satser/trinnskatt/ (Skatteetaten, undated), with an interval for each rate.
+- tax.interest_deduction.timing: "unknown"/? -> text/V, status current.
+  Source: ABC R-12, 3.2.2: "forfaller til betaling etter utløpet av inntektsåret (etterskuddsrenter)"; "kan fradras etter
+  hovedregelen i det året det oppstår en ubetinget plikt til å betale rentene"; "Dette er normalt det året rentene
+  påløper." 3.2.3: "men som ikke er betalt ved inntektsårets utgang, kan ikke fradragsføres dette året."; "Rentene kommer
+  først til fradrag det året de betales." 3.3: "Gjeldsrenter til Lånekassen føres til fradrag det året de betales
+  (kontantprinsippet)". The law agrees: https://lovdata.no/dokument/NL/lov/1999-03-26-14/KAPITTEL_14 (Lovdata, § 14-20 last
+  amended 2004-11-19): "Renter som er forfalt og ikke betalt i det år rentene er påløpt kommer til fradrag i det år
+  betaling skjer." What a lender reports is in the notes only, as L: Skatteetaten's guidance to lenders (undated),
+  https://www.skatteetaten.no/en/business-and-organisation/reporting-and-industries/third-part-data/bank-finans-og-forsikring/innskudd-utlan-og-renter-mv/rettledning/
+  3.1.16: "Renter som har påløpt i løpet av året". Not found: interest that is added to the debt.
+- tax.interest_deduction.loan_fees: "unknown"/? -> text/V, status current.
+  Source: ABC R-12, 6.10: "Gebyr mv. som har en nær og direkte tilknytning til låneforholdet anses som rentekostnader";
+  "Dette gjelder for eksempel termingebyr." 6.23.1: "Kostnader som beregnes og kreves av långiver ved etablering,
+  opprettholdelse og avvikling av låneforhold"; "likestilles med renter." (examples: etableringsgebyr, behandlingsgebyr).
+  6.23.2: "Kostnader som betales til andre enn långiver er som utgangspunkt ikke å anse som renter." What a lender reports
+  is in the notes only, as L: the guidance above, 3.1.18: "Renter og fradragsberettigede kostnader som likestilles med
+  renter rapporteres samlet."
+- Seen on the way, data/tax/2027.json not changed: the trigger of that file seems to be met. The acts of 2026-12-18 (nr. 87)
+  and 2026-12-21 (nr. 95, https://lovdata.no/dokument/LTI/lov/2026-12-21-95) are on Lovdata. By the summaries of the fetch
+  tool, neither changes the amounts in skatteloven §§ 6-32, 6-44, 6-47 and 15-5, and nr. 95 changes § 6-20: "Fradrag kan
+  samlet gis med inntil 8 950 kroner", with effect from income year 2027. union_fees_max is still "unknown" there.

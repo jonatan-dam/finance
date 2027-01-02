@@ -2678,59 +2678,79 @@
     },
     {
       "id": "tax.yearly_tax.standard_deduction_rule",
-      "value": "unknown",
+      "value": "The rate times the sum of the wage income of the year, holiday pay included, up to the maximum for the year; there is no lower limit",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-29",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Lovdata: skatteloven §§ 6-30 to 6-32 (and § 5-10 on holiday pay)",
+        "url": "https://lovdata.no/dokument/NL/lov/1999-03-26-14/KAPITTEL_6-3",
+        "publisher": "Lovdata",
+        "published": "2026-12-18"
+      },
+      "checked_on": "2027-01-02",
+      "next_check": "2027-12-20",
       "trigger": null,
-      "notes": "Placeholder (T157). Question: from which income the minimum deduction for wages (minstefradrag) is computed, whether holiday pay is part of it, whether it is the rate times that income up to the maximum, and whether there is a lower limit. Likely primary source: skatteloven §§ 6-30 to 6-32."
+      "notes": "Minimum deduction for wages (minstefradrag) (T157). § 6-32 (1) a gives the rate and c lets the Storting set upper limits only; § 6-31 (1) a refers to § 5-10, which names holiday pay (feriepenger). The lower limit was removed from income year 2023 (Skattedirektoratet, Forskuddsmeldingen 2023, 2022-12-21). published = the latest amending act listed at § 6-32, in force 2027-01-01. Not in the value: larger actual costs can be deducted instead (§ 6-30), and the maximum is reduced for a part-year resident (§ 6-32 (4)). The rate and the maximum are in data/tax."
     },
     {
       "id": "tax.yearly_tax.ordinary_income_rule",
-      "value": "unknown",
+      "value": "The personal allowance and, in Finnmark and Nord-Troms, the special deduction are both subtracted from ordinary income before the rate on ordinary income is applied; a part that is larger than the income is lost and gives no negative income and no loss to carry forward",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-29",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Lovdata: skatteloven §§ 15-4 and 15-5; Skatte-ABC P-10-1",
+        "url": "https://lovdata.no/dokument/NL/lov/1999-03-26-14/KAPITTEL_15",
+        "publisher": "Lovdata",
+        "published": "2026-12-18"
+      },
+      "checked_on": "2027-01-02",
+      "next_check": "2027-12-20",
       "trigger": null,
-      "notes": "Placeholder (T157). Question: whether the personal allowance and the special deduction for Finnmark and Nord-Troms are both subtracted from ordinary income before the rate on ordinary income, and whether a part that is larger than the income is lost for a wage earner. Likely primary source: skatteloven chapter 15 and Stortingets skattevedtak."
+      "notes": "Personal allowance (personfradrag) and special deduction (særskilt fradrag, § 15-5) (T157). Skatte-ABC P-10-1 (Skatteetaten, 2026-06-04) says outright that the personal allowance cannot give negative income or a loss to carry forward. For the special deduction no page says it in those words: it follows from § 15-5 (4), which applies the rules on the personal allowance to it when the tax is computed, and § 15-5 (3), by which it does not change ordinary income under the other rules. The special deduction does not count for national insurance and bracket tax (§ 15-5 (2)). published = the latest amending act listed at § 15-4, in force 2027-01-01; § 15-5 was last amended 2025-12-22. Not covered: part-year residence and the year in which a spouse dies. The amounts are in data/tax."
     },
     {
       "id": "tax.yearly_tax.national_insurance_rule",
-      "value": "unknown",
+      "value": "Computed from the gross wage income of the year, holiday pay included, without deductions; nothing is paid when the income is at or below the floor; when it is above the floor, the rate applies to the whole income, but the contribution is at most the set share of the part of the income above the floor",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-29",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Lovdata: folketrygdloven § 23-3 (with skatteloven §§ 12-2 and 5-10)",
+        "url": "https://lovdata.no/dokument/NL/lov/1997-02-28-19/§23-3",
+        "publisher": "Lovdata",
+        "published": "2026-06-23"
+      },
+      "checked_on": "2027-01-02",
+      "next_check": "2027-12-20",
       "trigger": null,
-      "notes": "Placeholder (T157). Question: how national insurance on wages (trygdeavgift) is computed for a year: which income it applies to (holiday pay included or not), that nothing is paid at or below the floor, that the rate applies to the whole income above it, and that it is at most a share of the income above the floor. Likely primary source: folketrygdloven § 23-3."
+      "notes": "National insurance on wages (trygdeavgift) (T157). The base is personal income (personinntekt, skatteloven § 12-2 a, which refers to § 5-10, where holiday pay is named). Prop. 1 LS (2026–2027) section 2.3.1 (Finansdepartementet, 2026-10-02) says that this is gross income without deductions, and the results in its table 2.1 are the rate times the whole wage. published = the latest amending act listed at § 23-3. Not covered: the low rate for people under 17 or over 69, and self-employed income. The rate, the floor and the share are in data/tax."
     },
     {
       "id": "tax.yearly_tax.bracket_tax_rule",
-      "value": "unknown",
+      "value": "Computed from the gross wage income of the year, holiday pay included, without deductions; each rate applies only to the part of the income between its threshold and the next one, the highest rate to all income above its threshold, and the tax is the sum of these parts",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-29",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Finansdepartementet: Prop. 1 LS (2026–2027) Skatter og avgifter 2027, section 2.3.1 and table 2.1; Stortingets skattevedtak 2027 § 3-1",
+        "url": "https://www.regjeringen.no/no/dokumenter/prop.-1-ls-20262027/id3176120/?ch=1",
+        "publisher": "Finansdepartementet",
+        "published": "2026-10-02"
+      },
+      "checked_on": "2027-01-02",
+      "next_check": "2027-12-20",
       "trigger": null,
-      "notes": "Placeholder (T157). Question: from which income bracket tax (trinnskatt) is computed for a wage earner (before all deductions or not, holiday pay included or not), and whether each rate applies only to the part between its threshold and the next. Likely primary source: Stortingets skattevedtak and skatteloven chapter 12."
+      "notes": "Bracket tax (trinnskatt) (T157). Skattevedtaket for 2027 § 3-1 (FOR-2026-12-14-2922) has the base (personal income, skatteloven chapter 12) and the thresholds, but names no upper end for a rate. Table 2.1 of the proposition settles it: with the rules of 2026, a wage of 1 000 000 gives 16 270 in bracket 2, which is 4 % of 318 300 to 725 050 and not of all income above 318 300. Skatteetaten's rate page (undated) shows the same intervals for 2027. Holiday pay: skatteloven § 12-2 a refers to § 5-10, which names it. Not covered: part-year residence. The thresholds and rates are in data/tax."
     },
     {
       "id": "tax.yearly_tax.rounding",
@@ -2748,31 +2768,41 @@
     },
     {
       "id": "tax.interest_deduction.timing",
-      "value": "unknown",
+      "value": "Interest is deducted for the year in which an unconditional obligation to pay it arises, normally the year in which it accrues, also when it falls due after the end of that year; interest that has fallen due and is not paid by the end of the year is deducted for the year in which it is paid; interest on a loan from Lånekassen is always deducted for the year in which it is paid",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-29",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Skatteetaten: Skatte-ABC R-12-3.2 and R-12-3.3 (with skatteloven §§ 14-2, 14-3 and 14-20)",
+        "url": "https://oppslag.rettskilder.skatteetaten.no/rettskilder2/type/handboker/skatte-abc/gjeldende/skatteabc-R-12/skatteabc-R-12.037/skatteabc-R-12.038",
+        "publisher": "Skatteetaten",
+        "published": "2026-01-07"
+      },
+      "checked_on": "2027-01-02",
+      "next_check": "2027-12-20",
       "trigger": null,
-      "notes": "Placeholder (T157). Question: for which income year a private person deducts interest on a loan: the year in which it is paid, falls due or accrues, and which of these a lender reports for the pre-filled tax return. Likely primary source: skatteloven chapter 14 and Skatteetaten's guidance on interest."
+      "notes": "For a private person without a duty to keep accounts (T157). Not in the value, because its source is undated [L]: a lender reports interest that has accrued in the year, and interest paid in advance for the year in which it accrues (Skatteetaten's guidance to lenders, 3.1.16 and 3.1.17; see tax.return.loan_interest_basis). Not found [?]: how interest that is added to the debt is treated."
     },
     {
       "id": "tax.interest_deduction.loan_fees",
-      "value": "unknown",
+      "value": "Fees that the lender charges for setting up, keeping and ending a loan, such as a fee for each payment and a fee for setting it up, are deducted in the same way as interest; costs paid to others than the lender are as a rule not interest",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-29",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Skatteetaten: Skatte-ABC R-12-6.10 and R-12-6.23",
+        "url": "https://oppslag.rettskilder.skatteetaten.no/rettskilder2/type/handboker/skatte-abc/gjeldende/skatteabc-R-12/skatteabc-R-12.037/skatteabc-R-12.038",
+        "publisher": "Skatteetaten",
+        "published": "2026-01-07"
+      },
+      "checked_on": "2027-01-02",
+      "next_check": "2027-12-20",
       "trigger": null,
-      "notes": "Placeholder (T157). Question: whether fees on a loan (a fee for each payment, a fee when the loan is set up) are deducted in the same way as interest, and whether a lender includes them in the interest that it reports."
+      "notes": "Termingebyr is named in R-12-6.10 and etableringsgebyr in R-12-6.23.1 (T157). Not in the value, because its source is undated [L]: a lender reports these fees together with the interest, but not a reminder fee (purregebyr) (Skatteetaten's guidance to lenders, 3.1.18). Costs of a loan that was never set up are not interest. R-12-6.23.2 has exceptions for costs to others that are tied to the debt, such as a guarantee commission."
     },
     {
       "id": "tax.interest_deduction.joint_loans",
