@@ -6,6 +6,8 @@
 // § Payment detection. Their types and signatures are checked in payment-detection.exports.test.ts.
 // T165 (criterion YC1) amended it again: checkLoanYear and the eight types of § Year-end check, which are
 // checked in year-end-check.exports.test.ts.
+// T212 (criterion DL1) amended it again: loanPaymentDays of § Planned payment days, whose signature is
+// checked in planned-payment-days.exports.test.ts.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -53,8 +55,8 @@ function exportedNames(): string[] {
   return names;
 }
 
-describe("MB1, LP1, YC1 src/loans/index.ts exports the names of B16, § Monthly balances, § Payment detection and § Year-end check, and nothing else", () => {
-  it("exports exactly the 22 runtime names and the 42 types", () => {
+describe("MB1, LP1, YC1, DL1 src/loans/index.ts exports the names of B16, § Monthly balances, § Payment detection, § Year-end check and § Planned payment days, and nothing else", () => {
+  it("exports exactly the 23 runtime names and the 42 types", () => {
     const before = [
       ...["AfterExtra", "AfterHoliday", "Amortisation", "CarriedRate", "ExtraPayment"],
       ...["HolidayKind", "LoanConventions", "LoanRateError", "LoanSchedule", "LoanScheduleError"],
@@ -81,8 +83,9 @@ describe("MB1, LP1, YC1 src/loans/index.ts exports the names of B16, § Monthly 
       ...["LoanYearFigures", "LoanYearPayments", "LoanYearInput", "LoanYearInputError"],
       ...["LoanYearGap", "LoanYearDebt", "LoanYearInterest", "LoanYearCheck", "checkLoanYear"],
     ];
+    const plannedPaymentDays = ["loanPaymentDays"];
     expect(exportedNames().sort()).toEqual(
-      [...before, ...added, ...paymentDetection, ...yearEndCheck].sort(),
+      [...before, ...added, ...paymentDetection, ...yearEndCheck, ...plannedPaymentDays].sort(),
     );
   });
 });

@@ -1,7 +1,8 @@
 // Public API of src/loans (SPEC.md). Only re-exports: the implementation lives in the module's own files.
 // Amortisation (T012, T017), Schedule input from config (T033), Schedule from config (T034), Rate
 // changes within a schedule (T035), Extra payments and payment holidays (T037), Dated plan in the
-// schedule from config (T040), Monthly balances (T143), Payment detection (T147) and Year-end check (T165).
+// schedule from config (T040), Monthly balances (T143), Payment detection (T147), Year-end check (T165)
+// and Planned payment days (T212).
 
 export type {
   AfterExtra,
@@ -84,3 +85,5 @@ export {
 export { divideLoanPayments } from "./payment-division.js";
 
 export { checkLoanYear } from "./year-end-check.js";
+
+export { loanPaymentDays } from "./planned-payment-days.js";

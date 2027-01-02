@@ -2,7 +2,7 @@
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
-Specified by T210; no code yet. T210 specifies the first part: what is read from the store (YR1 to YR6), and an addition to `src/loans` that gives the planned payment days of a loan (DL1 to DL6). Each is a code task of its own (§ Out of scope).
+Specified by T210; no code yet. T210 specifies the first part: what is read from the store (YR1 to YR6). It also specified an addition to `src/loans` that gives the planned payment days of a loan, which T212 moved to `src/loans/SPEC.md` (DL1 to DL6). Each is a code task of its own (§ Out of scope).
 The second part, the interest itself, is only a draft at the end of this file (§ Draft: the interest of an income year). It has no acceptance criteria, and nothing is built from it before a follow-up spec task has completed it.
 
 ## Purpose
@@ -94,47 +94,11 @@ The function logs nothing and stores nothing. `LoanInterestData` is financial da
 
 ## Planned payment days
 
-One addition to `src/loans`. It changes no result of an existing function. The spec phase of its task moves this section to `src/loans/SPEC.md`.
-
-```ts
-/** The planned payment days of `loan` that lie in `days`, both ends included; ascending. */
-export function loanPaymentDays(loan: LoanConfig, days: LoanDays): readonly IsoDate[];
-```
-
-- The days are the *planned payment days* of `src/loans/SPEC.md` § Due day: for a loan that maps to a `term`, one in every month from the first payment on; for one that maps to a `payment`, one in every calendar month. In a shorter month it is
-  the month's last day.
-- They go on after `term_months`. A payment holiday, an extra payment and a balance remove none.
-- A day after 9999-12-31 does not exist. A loan whose first payment would be later has none. Without a day in the range the result is `[]`.
-- `days` that are not valid throw `TypeError`, as in § Thrown errors of payment detection.
-- **Rows of a schedule:** row `k` of `loanScheduleFromConfig(loan, balance, asOf, facts)` has the `k`-th of these days after `asOf`.
-
-**Why an addition.** A schedule row has no day, and the interest of a year needs one for each row. Without this function this module would have to copy the rules for a short month and for the first payment, or misuse another function.
-`missingLoanPayments` leaves out the days in a `full` holiday, and a schedule has a row for each of them. Nothing else of `src/loans` has to change: `checkLoanYear` gives the interest, the gaps and the rates, and `missingLoanPayments` the
-payment days without a payment.
+`loanPaymentDays` of `src/loans` gives the planned payment days of a loan in a range of days. Its signature, rules, criteria (DL1 to DL6) and examples are in `src/loans/SPEC.md` § Planned payment days. Only the draft below uses it; the reading does not.
 
 ## Acceptance criteria
 
-W1 to W9 and R1 are in § Synthetic examples.
-
-### Planned payment days (an addition to `src/loans`)
-
-- [ ] DL1 `src/loans/index.ts` also exports the function `loanPaymentDays` with the signature above, and no other new name. The imports and the source checks of `src/loans` stay as they are. Two approved tests change, only as stated below.
-- [ ] DL2 W1 to W8 give the stated days: a short month and a leap year, both ends of the range, before the first payment, after the term, in a holiday, an empty range and a loan without a payment day.
-- [ ] DL3 Rows: for the loans of W1 to W6 and balances above 0, the number of days after `asOf` and up to a day `d` equals `rows` of `compareLoanBalances` for a balance on `asOf` and one on `d`, as long as the schedule has not ended. For a loan with a
-      rate from a fact series, the first row with a new rate is the one that follows the first of these days on or after the day before the new period (W9).
-- [ ] DL4 Payments: the `dueDay` of every payment that `findLoanPayments` gives for the loan is among the days of a range that holds it. Without payments, balances and `full` holidays, every day that `missingLoanPayments` gives for a range is among them.
-- [ ] DL5 Each `days` that is not valid throws `TypeError` with a message that holds no value: a `from` or `to` that is not a calendar date, and a `from` after `to`.
-- [ ] DL6 Property tests (fast-check) over generated loans and ranges: the days rise strictly, lie in the range and have one in each calendar month that lies wholly in the range and after the month of the first payment. The result for a range is that for its two parts
-      joined. The function changes no argument and accepts frozen ones.
-
-**Approved tests that change (DL1).** The tests phase changes only these two, and only as stated. If any other approved test fails, it stops and reports it.
-
-| Approved test | Change |
-|---|---|
-| `src/loans/amortisation.exports.test.ts`, "the runtime exports are exactly the six functions and DEFAULT_LOAN_CONVENTIONS" | its list `SPEC_FUNCTIONS` also holds `loanPaymentDays` |
-| `src/loans/monthly-balances.exports.test.ts`, "exports exactly the 22 runtime names and the 42 types" | the expected names also hold `loanPaymentDays`: 23 runtime names and 42 types |
-
-The titles of these two tests and of their `describe` blocks, and comments in the two files, may change to match.
+R1 is in § Synthetic examples. The criteria of the planned payment days (DL1 to DL6) are in `src/loans/SPEC.md`.
 
 ### Reading
 
@@ -152,7 +116,6 @@ The titles of these two tests and of their `describe` blocks, and comments in th
 - `readLoanInterestData` never writes to the store and never rejects. It changes no argument.
 - `accounts` has each account that a loan names exactly once, and `loans` has the ids of the given loans, in their order, whatever fails.
 - A failure changes only the element of its own account or loan.
-- `loanPaymentDays` is pure and deterministic, and its days rise strictly and lie in the range (DL6).
 
 ## Synthetic examples
 
@@ -164,19 +127,7 @@ other options have their defaults.
 **Loan B** (`loan-b`) is loan A with `payment_day` 28. **Loan E** (`loan-e`) is loan A with `from_account` `acc-002`. **Loan F** (`loan-f`) is serial, `term_months` 12, `start_date` 2030-01-01, `payment_day` 20, with the rate from the
 series `example.loan_rate` of `fixtures/loans/facts-fx.json`: 4 % to 2030-06-30 [V], then 5 % to 2030-12-31 [L].
 
-### Planned payment days
-
-| # | Loan | `days` | Result |
-|---|---|---|---|
-| W1 | annuity with `monthly_payment_ore`, `payment_day` 31 | 2030-01-15 to 2030-04-30 | 2030-01-31, 2030-02-28, 2030-03-31, 2030-04-30 |
-| W2 | the same with `payment_day` 30 | 2028-02-01 to 2028-02-29 | 2028-02-29 |
-| W3 | A | 2028-12-01 to 2029-02-15 | 2029-01-15, 2029-02-15 |
-| W4 | A | 2030-12-01 to 2031-02-28 | 2030-12-15, 2031-01-15, 2031-02-15: also after the term |
-| W5 | A with a `full` holiday 2030-07-01 to 2030-08-31 | 2030-07-01 to 2030-08-31 | 2030-07-15, 2030-08-15 |
-| W6 | A | 2030-01-15 to 2030-01-15 | 2030-01-15 |
-| W7 | A | 2030-01-16 to 2030-02-14 | `[]` |
-| W8 | A with `start_date` 9999-12-20 | 9999-01-01 to 9999-12-31 | `[]` |
-| W9 | F, schedule from 1 200 000 on 2030-01-01 | 2030-01-02 to 2030-12-31 | the 20th of each month; the step to 5 % is at row 8, the row after 2030-07-20 |
+The examples of the planned payment days are in `src/loans/SPEC.md` § Synthetic examples (PL1 to PL9).
 
 ### Reading
 
@@ -197,7 +148,7 @@ No new field. These exist and are read here, most of them through `src/loans`:
 
 Later work, in the order in which it must be built:
 
-- Follow-up task: Loans: the planned payment days in a range (`loanPaymentDays`, DL1 to DL6). Its module is `loans`. It waits for nothing.
+- T212: Loans: the planned payment days in a range (`loanPaymentDays`, `src/loans/SPEC.md` § Planned payment days, DL1 to DL6). Its module is `loans`. It waits for nothing.
 - Follow-up task: Loan interest: read the accounts and balances of the loans (`readLoanInterestData`, YR1 to YR6). It waits for nothing.
 - Follow-up task: Loan interest: the interest of an income year (`loanInterestOfYear`, spec). It completes § Draft: the interest of an income year and writes its criteria, at most 12. It waits for the facts
   `tax.interest_deduction.timing` and `tax.interest_deduction.loan_fees`, checked.
@@ -213,7 +164,7 @@ Not planned here:
 
 ## Open questions
 
-- None is blocking for DL1 to DL6 and YR1 to YR6. The open questions of the interest itself are at the end of the draft.
+- None is blocking for YR1 to YR6. The open questions of the interest itself are at the end of the draft.
 
 <a id="draft-interest-of-an-income-year"></a>
 
