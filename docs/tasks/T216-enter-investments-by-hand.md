@@ -60,10 +60,16 @@ K1 to K23 and the tables "Amounts in a form" and "Days in a form" are examples i
       with corrections and withdrawals among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. The spec and tests phases were done before.
-- **Done (plan), commit `T216: hand-off plan`:** `docs/tasks/T216-plan.md`, 5 steps, without open questions. It is ready for the plan gate.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** in `src/planner-web` 257 tests in 9 files fail until the forms are built, as many as the proof below says. `pnpm typecheck` passes.
+- **Phase and state:** implement, done. All 5 steps of the plan are built, and W151 to W161 are met by the approved tests.
+- **Done (implement), commit `T216: build the forms for entering investments`:** the seven forms, their four routes, the steps of § Saving, the links on the two pages, and `today` from `run.ts`.
+- **Next step:** the review, the security pass and the merge gate.
+- **Failing checks:** every part of `pnpm check` was run by itself. Typecheck, lint, tools, golden, fixtures, secrets and public check pass, and so do all tests in `src/planner-web`. Two parts fail in the AI sandbox only:
+  `pnpm test` has 9 failures, all in B11 and B14 of `src/actual-sync` (§ Known limits of `docs/STATUS.md`), and `pnpm format:check` cannot read a placeholder that the sandbox puts at `.mcp.json`. `biome ci src tests docs` passes.
+- **Files changed in the implement phase:** in `src/planner-web`: `investment-input.ts`, `investment-entries.ts`, `investment-form-pages.ts` and `investment-forms.ts` (new), `handler.ts`, `investment-pages.ts`, `investments.ts`, `limits.ts`, `routes.ts`, `run.ts`,
+  `scenarios.ts`, `types.ts`; `docs/STATUS.md`, this file.
+
+Plan phase:
+- **Done (plan), commit `T216: hand-off plan`:** `docs/tasks/T216-plan.md`, 5 steps, without open questions.
 - **Files changed in the plan phase:** `docs/tasks/T216-plan.md`, `docs/STATUS.md`, this file.
 
 Tests phase:
@@ -85,6 +91,10 @@ Spec phase:
 - **Files changed in the spec phase:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/investments/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
+Decided in the implement phase, in an unattended run:
+- The form turns a group that is empty after `trim` into null before `createInvestmentDocument`, which refuses an empty group (`src/investments/SPEC.md` § Entry rules, rule 3). Any other group goes on as typed. [V] (read there)
+- Steps 1 to 4 of the plan are one commit, as the plan says. They were written together, so the checks after the separate steps were run once, after step 4. [V]
+
 Decided in the plan phase, in an unattended run:
 - The day check is a strict pattern, a text comparison with `EARLIEST_ENTRY_DAY`, and `Date.UTC` of the day below that of the first day of the next month. It equals a full leap-year rule for each day from 1890 to 9999,
   also for days and months that do not exist. [V] (local run, 2027-01-02)
