@@ -38,15 +38,16 @@ R1 and R2 are in `src/loan-interest/SPEC.md` § Synthetic examples.
 - [ ] YR6 When an import is saved between any two store calls, the read succeeds, and the records of an account hold every record of the import that saved its `importedTo`. Records are compared by id, because the later import can have changed one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests done: the tests and the stubs are written, and the tests are proven.
+- **Phase and state:** plan done: `docs/tasks/T213-plan.md` is ready for the plan gate (3 steps, no open question). The tests phase before it is done and proven.
 - **Proof: 67 tests in 3 files pass with the throwaway implementation. Shown to fail: 60 on the stubs, 5 on 20 deliberate faults, 2 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.**
-- **Done:** the stubs, one shared helper and three test files. Commits "T213: hand-off tests" (two sessions; the second ran the proof and only moved a type in the reading test).
+- **Done in the plan phase:** the plan. Commit "T213: hand-off plan".
+- **Done in the tests phase:** the stubs, one shared helper and three test files. Commits "T213: hand-off tests" (two sessions; the second ran the proof and only moved a type in the reading test).
   - `src/loan-interest/loan-interest.exports.test.ts`: YR1 (exported names, types and signature, allowed imports, no clock, randomness, process or console).
   - `src/loan-interest/loan-interest.reading.test.ts`: YR2 to YR5 with R1 and R2 on a store that notes its calls, and the invariants.
   - `src/loan-interest/loan-interest.reading-store.test.ts`: YR6, R2, documents that do not open, a closed store, and "nothing is written", on a real store.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** none but the expected one: 60 of the new tests fail on the stubs until the function is written. `pnpm typecheck`, `pnpm fixtures:check` and the format check of the new files pass; the proof also ran lint and all other tests.
-- **Files changed:** `src/loan-interest/index.ts`, `src/loan-interest/types.ts`, the three test files above, `tests/helpers/loan-interest.ts`, `docs/tasks/T213-loan-interest-reading.md`, `docs/STATUS.md`.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan: `src/loan-interest/read.ts`.
+- **Failing checks:** none but the expected one: 60 of the 67 tests in `src/loan-interest` fail on the stubs until the function is written. `pnpm typecheck`, `pnpm lint` and `pnpm format:check` pass; the plan phase did not run the other tests.
+- **Files changed:** in the plan phase `docs/tasks/T213-plan.md`, this file and `docs/STATUS.md`; in the tests phase `src/loan-interest/index.ts`, `src/loan-interest/types.ts`, the three test files above, `tests/helpers/loan-interest.ts`, `docs/tasks/T213-loan-interest-reading.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The signature, the order of the reads, the errors and the criteria come from T210 and are not chosen again here. [U]
@@ -69,3 +70,7 @@ Decided in the spec phase, in an unattended run:
 Decided in the tests phase, in an unattended run:
 - YR1 is tested as: the module loads exactly `storedImportedTo`, `storedRecords` and `readLoanBalances` from `src/ingest` and `src/loans`, because the SPEC reads with these and their rules are never copied. [U]
 - Anything that a store call throws or rejects with gives `storage`, also an object whose `kind` is `stored-invalid`: only an answer of the three functions can say that. [U]
+
+Decided in the plan phase, in an unattended run:
+- The function gets its own file, `src/loan-interest/read.ts`, like the reading in `src/planner-baseline`. Its small helper for one read is written again and not shared, because that would change a module outside this task. [U]
+- "No code yet" is in neither the SPEC nor the `CLAUDE.md` of the module any more, so the implement phase changes no text there. [V] (searched on 2027-01-02)
