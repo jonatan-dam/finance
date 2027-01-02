@@ -58,7 +58,7 @@ J1 to J9 are examples in `src/planner-web/SPEC.md`. § Acceptance criteria › I
 - [ ] W127 Property tests (fast-check) check every invariant marked T141 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds, with corrections, withdrawals and groups.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase in progress. W116 to W127 have tests; three faults and a last run of the proof are left.
+- **Phase and state:** tests phase done. W116 to W127 have tests, and the proof of the tests holds.
 - **Done (tests phase, commit `T214: hand-off tests`):**
   - Stubs: `src/planner-web/types.ts` (the port, the event `investments-error`, and `investmentEntries` in `PlannerWebDeps`) and `src/planner-web/index.ts` (the type of the port).
   - `planner-web.investments-routes.test.ts`: W116 (the types), W117, W118, and the invariant that no request calls `add`.
@@ -71,12 +71,10 @@ J1 to J9 are examples in `src/planner-web/SPEC.md`. § Acceptance criteria › I
   - `planner-web.investments-errors.test.ts` (second session): W124 (with J9) and W125.
   - `planner-web.investments-startup.test.ts` (second session): W126. That the demo refuses a third file without its mark is in `planner-web.demo.test.ts`.
   - `planner-web.investments-properties.test.ts` (second session): W127, every invariant marked T141.
-- **Next step:** a fresh session of the tests phase only finishes the proof. No test is left to write. `.scratch/broken.json` has 18 faults; add one for each of these, then run `pnpm test:prove` (it takes some minutes) and put its `Proof:` line here:
-  1. `planner-web.exports.test.ts`, "with types included, the exports are exactly the 11 functions and the 16 SPEC types": a fault in the exports of `index.ts`.
-  2. `planner-web.investments-routes.test.ts`, the two tests "GET ... with an unknown host gives 421 before every other check": a fault in the host check.
-  3. `planner-web.startup-command.test.ts`: any fault that makes one of its tests fail, such as one in the start of the demo.
-- **Failing checks:** `pnpm test:prove` gives `NOT PROVEN` for the four entries above and names nothing else. It got past its type check, its lint and its run of all tests, and each of the 18 faults is noticed. On the committed stubs `pnpm typecheck` and
-  `pnpm fixtures:check` pass, as do lint and format of `src/planner-web`, and the new tests fail, as they should before the implementation.
+- **Proof (third session, which changed no test):** Proof: 206 tests in 10 files pass with the throwaway implementation. Shown to fail: 165 on the stubs, 15 on 21 deliberate faults, 0 by the type check only. Not checked (names that existed before): 26.
+  Slow (over 1 s): `planner-web.investments-errors.test.ts`, W124, the fund pages with 90 072 purchases (1.1 s). That test has a time limit of its own.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** none that should pass now: `pnpm typecheck` and `pnpm fixtures:check` pass on the committed stubs. The new tests fail until the pages are implemented.
 - **Files changed (tests phase):** the files named under Done, `docs/STATUS.md` and this file.
 - **Files changed (spec phase):** `src/planner-web/SPEC.md`, `src/investments/SPEC.md`, `src/config/SPEC.md`, `docs/STATUS.md`, this file.
 
