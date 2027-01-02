@@ -61,7 +61,7 @@ const STORED_PARTS: Readonly<Record<StoredPart, string>> = {
   "card-balance": "card balance",
 };
 
-const TOO_LARGE = "Amounts are too large to calculate";
+export const TOO_LARGE = "Amounts are too large to calculate";
 
 /** One line for a baseline that could not be read or built, or one for each issue in the file. */
 export function describeBaselineProblem(problem: BaselineProblem): readonly string[] {

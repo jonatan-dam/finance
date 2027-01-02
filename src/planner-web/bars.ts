@@ -1,6 +1,7 @@
 // The bars of the compare page, drawn by the server (SPEC § Scenario page, Bars and badges; T045). Every
 // text is an amount of the planner in whole kroner. Numbers from the scale are geometry only: they go into
-// attributes of the `svg` and are never shown as text.
+// attributes of the `svg` and are never shown as text. The shares of the investment overview use the same
+// drawing, with their texts and widths from investment-figures.ts (§ Investments, Shares and bars; T214).
 
 import { type Money, ZERO } from "../core/index.js";
 import type {
@@ -58,11 +59,11 @@ function position(x: Scale, amount: Money): Position {
 
 /**
  * A bar at its position, with a line at `limit` on top if there is one. The client draws the budget bars
- * again with the same markup (client/live.ts).
+ * again with the same markup (client/live.ts). The class `name` gives the bar its colour.
  */
-function drawing(side: Side, { axis, x, width }: Position, limit: string | null): Html {
+function drawing(name: Side | "share", { axis, x, width }: Position, limit: string | null): Html {
   // The bar is lower than the lines, so that a line at its end can be seen.
-  const bar = html`<rect class="bar ${side}" x="${x}" width="${width}" y="15%" height="70%"/>`;
+  const bar = html`<rect class="bar ${name}" x="${x}" width="${width}" y="15%" height="70%"/>`;
   const limitLine = limit === null ? NOTHING : verticalLine("limit", limit);
   return html`<svg aria-hidden="true">${verticalLine("axis", axis)}${bar}${limitLine}</svg>`;
 }
@@ -78,6 +79,12 @@ const sideTexts = (side: Side, path: string, text: string): SideTexts => ({
 /** One side of a row or a check: its text, and its drawing if there is one. */
 const sideBar = ({ path, text }: SideTexts, drawn: Html): Html =>
   html`<div data-bar="${path}">${text}${drawn}</div>`;
+
+/** A share with its text. `width` is the share itself, such as `85.53%`; null, so no bar, when it is not known. */
+export function shareBar(path: string, text: string, width: string | null): Html {
+  const drawn = width === null ? NOTHING : drawing("share", { axis: "0%", x: "0%", width }, null);
+  return sideBar({ path, text }, drawn);
+}
 
 // ---- Lending badges ----
 

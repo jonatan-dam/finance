@@ -215,7 +215,9 @@ export type RouteName =
   | "client-script"
   | "evaluation"
   | "preview-edits"
-  | "preview-change";
+  | "preview-change"
+  | "investments"
+  | "investment-fund";
 
 export type LogEvent =
   | "login"
@@ -241,8 +243,8 @@ export type LogEntry = {
 /** Everything the handler needs; injected so tests need no disk, socket, clock or global randomness. */
 export type PlannerWebDeps = {
   readonly scenarios: ScenarioRepository;
-  /** Optional in the stub of T214 only, because run.ts does not give it yet: the SPEC and its type test require it. */
-  readonly investmentEntries?: InvestmentEntryRepository;
+  /** Read by the investment pages only (T141). */
+  readonly investmentEntries: InvestmentEntryRepository;
   readonly baseline: BaselineSource;
   /** Absent: the baseline file is the whole baseline. */
   readonly stored?: StoredBaselineSource;

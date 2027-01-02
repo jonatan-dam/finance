@@ -31,6 +31,13 @@ const ROUTES: readonly Route[] = [
   { name: "evaluation", method: "GET", path: new RegExp(`${SCENARIO}/evaluation$`) },
   { name: "preview-edits", method: "POST", path: new RegExp(`${SCENARIO}/preview/edits$`) },
   { name: "preview-change", method: "POST", path: new RegExp(`${SCENARIO}/preview/changes$`) },
+  // § Investments (T141)
+  { name: "investments", method: "GET", path: /^\/investments$/ },
+  {
+    name: "investment-fund",
+    method: "GET",
+    path: /^\/investments\/funds\/(?<id>[a-z0-9][a-z0-9-]{0,63})$/,
+  },
 ];
 
 export type RouteMatch =
@@ -40,7 +47,7 @@ export type RouteMatch =
   | {
       readonly kind: "route";
       readonly name: RouteName;
-      /** The scenario id in the path; "" for a route without one. */
+      /** The scenario or fund id in the path; "" for a route without one. */
       readonly id: string;
       /** The change index in the path; 0 for a route without one. */
       readonly index: number;
@@ -67,4 +74,12 @@ export function matchRoute(method: string, target: string): RouteMatch {
 /** The path of a scenario, or of something below it. */
 export function scenarioPath(id: string, rest = ""): string {
   return `/scenarios/${id}${rest}`;
+}
+
+/** The path of the investment overview. */
+export const INVESTMENTS_PATH = "/investments";
+
+/** The path of the page of one fund. */
+export function fundPath(fundId: string): string {
+  return `${INVESTMENTS_PATH}/funds/${fundId}`;
 }

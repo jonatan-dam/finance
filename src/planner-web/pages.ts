@@ -1,10 +1,10 @@
-// Replies and every page but the compare page (SPEC § Pages).
+// Replies and every page but the compare page and the investment pages (SPEC § Pages).
 
 import { CHANGE_FORMS, type ChangeKind, type FieldText } from "./change-fields.js";
 import type { Plan, Scenario } from "../planner/index.js";
 import { describeBaselineProblem } from "./describe.js";
 import { document, type Html, html, NOTHING } from "./html.js";
-import { scenarioPath } from "./routes.js";
+import { INVESTMENTS_PATH, scenarioPath } from "./routes.js";
 import type { FieldError } from "./rules.js";
 import { sourceBlock, SOURCES_HEADING } from "./sources.js";
 import { baselineEvent, type BaselineProblem, type BaselineState } from "./state.js";
@@ -162,7 +162,8 @@ export function listPage(
   const body = html`${errorList(refused?.errors ?? null)}
 ${baselineSections(baseline)}
 <section><h2>Scenarios</h2><ul>${[...readable, ...unreadable]}</ul></section>
-<section><h2>New scenario</h2>${postForm("/scenarios", csrf, null, create)}</section>`;
+<section><h2>New scenario</h2>${postForm("/scenarios", csrf, null, create)}</section>
+<section><h2>Investments</h2><p><a href="${INVESTMENTS_PATH}">Investment overview</a></p></section>`;
   const status = refused === null ? 200 : 422;
   return pageReply(status, "Scenarios", csrf, body, baselineEvent(baseline));
 }
