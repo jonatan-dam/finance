@@ -71,6 +71,9 @@ withdrawing investments there names the approved tests and helpers that the task
 - **Failing checks:** none known. No test was run: only text changed. The examples were worked out by hand and not run.
 - **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/investments/SPEC.md`, `docs/STATUS.md`, this file.
 
+## Before first use
+- "Manual check for T217" in `src/planner-web/SPEC.md`, once the forms are built.
+
 ## Decisions and assumptions (with labels)
 Decided in the spec phase, in an unattended run:
 - This task keeps the entries only (W162 to W171). Entries and funds together had 17 criteria, and the runner accepts at most 12 in one task. So the parts of § Goal about a fund (name, withdrawing, bringing back, the list of withdrawn
