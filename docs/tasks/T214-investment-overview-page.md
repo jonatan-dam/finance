@@ -58,17 +58,35 @@ J1 to J9 are examples in `src/planner-web/SPEC.md`. § Acceptance criteria › I
 - [ ] W127 Property tests (fast-check) check every invariant marked T141 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds, with corrections, withdrawals and groups.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done again after the spec gate said no (round 1, S6); waits for the spec gate.
-- **Repaired (S6):** `src/config/SPEC.md` § Out of scope, T172, gave as a reason that the store of the demo is empty. It now says that the store has no imported data, only the invented entries of this task.
-  All tracked files except the task files were searched again for the demo, its store and who opens the store. No other rule was found that the demo entries make wrong.
-- **Done:** compared § Investments with the code and the tests of today. The list of approved tests that change still fits after T174 and T176 (16 routes, 10 events and 15 types now). One rule and W118 also name
-  `stored`. The lines that called this page a follow-up name T214, and the next one T215. Commit: `T214: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase with W116 to W127.
-- **Failing checks:** a run of all tests in the sandbox, before any file was changed, had 9 failing tests, all in `src/actual-sync` (`create-client.offline-budget.test.ts` and `create-client.download.test.ts`: opening
-  an invented budget gives `failed`). They fail in the same way when only these two files run. The cause was not looked into, and this task does not touch that module. Types and lint were not run: no code changed.
-- **Files changed:** `src/planner-web/SPEC.md`, `src/investments/SPEC.md`, `src/config/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase in progress. W116 to W122 have tests; W123 to W127 and the proof are left.
+- **Done (tests phase, commit `T214: hand-off tests`):**
+  - Stubs: `src/planner-web/types.ts` (the port, the event `investments-error`, and `investmentEntries` in `PlannerWebDeps`) and `src/planner-web/index.ts` (the type of the port).
+  - `planner-web.investments-routes.test.ts`: W116 (the types), W117, W118, and the invariant that no request calls `add`.
+  - `planner-web.investments-overview.test.ts`: W119, W120 (also on the fund page), W121 and W122.
+  - Approved tests, only those that the SPEC names: `planner-web.exports.test.ts` (W116: exports, ports and imports), `planner-web.logging.test.ts` (18 routes, 11 events), `planner-web.demo.test.ts` and
+    `planner-web.startup-command.test.ts` (the third source file).
+  - Helpers: the port, the tour and its steps in `tests/helpers/planner-web.ts`. New: `tests/helpers/planner-web-investments.ts` with J1 to J6, the readers, and the expected texts from an overview, for the files that are left.
+  - `fixtures/planner-web/investments-example.json`: J1 in 2024 and 2025, for the demo.
+- **Next step:** a fresh session of the tests phase, in this order:
+  1. Fund page (W123: J6 and J7, every table and its text without a row, "How it counts", the same figures as the overview).
+  2. Nothing to show, text and markup (W124 and W125: each error kind, J9 with 90 072 purchases and the last accepted number 90 071, a `RangeError` from `list`, names and groups with `<>&"'`, the link on the list page, the log).
+  3. Start and demo (W126, with `vi.mock` of store as in `planner-web.startup-store.test.ts`).
+  4. Invariants marked T141 (W127, with `listArb` of `tests/helpers/investment-lists.ts`).
+  5. `.scratch/broken.json` with faults, also for the two renamed tests in `planner-web.exports.test.ts`, then `pnpm test:prove`, and the `Proof:` line here. `.scratch/` is ready for that; `bash .scratch/try.sh <test file>` runs a test file with it.
+- **Failing checks:** `pnpm test:prove` was not run yet, and neither was the whole of `pnpm test`. `pnpm typecheck`, `pnpm fixtures:check`, and lint and format of the changed folders pass. On the stubs the new tests fail, as they should
+  before the implementation. The spec phase saw 9 failing tests in `src/actual-sync` in the sandbox, which this task does not touch.
+- **Files changed (tests phase):** the files named under Done, `docs/STATUS.md` and this file.
+- **Files changed (spec phase):** `src/planner-web/SPEC.md`, `src/investments/SPEC.md`, `src/config/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
+Decided in the tests phase, in an unattended run:
+- `investmentEntries` is optional in the stub only, because the type check must pass while `run.ts` does not give it yet. The implementation makes it required: the type test of W116 asks for that. [U]
+- `RouteName` does not have the two new names in the stub, because an exhaustive `Record` in `scenarios.ts` would stop type-checking (as in T039). The type test of W116 asks for exactly the names of the SPEC. [V] (read in `scenarios.ts`)
+- The SPEC gives an order for the marks of a fund, but none for the three marks of the total value. The tests only ask that they stand between "Value" and "Gain or loss". [U]
+- The tests ask for no heading level, and a table may have its heading as a caption. [U]
+- Two approved tests in `planner-web.exports.test.ts` have a new name, because the old one states a number and a list of modules that the SPEC changes. [U]
+
+Decided in the spec phase:
 - The section was approved with T141, so the spec phase only checks it against the code of today and chooses nothing again. If a rule turns out to be wrong, it names the change. [U]
 - None of these pages exists in the code yet, and no other task file builds them. [V] (searched in `src/planner-web` and `docs/tasks`, 2027-01-02)
 - All of W116 to W127 stay in one task: they are 12, the most that one task may have. [V] (`src/planner-web/SPEC.md` § Acceptance criteria)

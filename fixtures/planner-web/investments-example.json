@@ -1,0 +1,87 @@
+{
+  "_synthetic": true,
+  "documents": [
+    {
+      "version": 1,
+      "kind": "fund",
+      "fundId": "fund-a",
+      "fund": { "name": "Example fund A", "group": "Stocks" }
+    },
+    {
+      "version": 1,
+      "kind": "opening",
+      "fundId": "fund-a",
+      "opening": { "day": "2024-12-31", "paidIn": 500000 }
+    },
+    {
+      "version": 1,
+      "kind": "movement",
+      "movementId": "a-m1",
+      "movement": {
+        "fundId": "fund-a",
+        "type": "purchase",
+        "day": "2025-01-10",
+        "amount": 100000
+      }
+    },
+    {
+      "version": 1,
+      "kind": "value",
+      "fundId": "fund-a",
+      "day": "2025-02-28",
+      "value": 650000
+    },
+    {
+      "version": 1,
+      "kind": "fund",
+      "fundId": "fund-b",
+      "fund": { "name": "Example fund B", "group": "Stocks" }
+    },
+    {
+      "version": 1,
+      "kind": "movement",
+      "movementId": "b-m1",
+      "movement": {
+        "fundId": "fund-b",
+        "type": "purchase",
+        "day": "2025-01-10",
+        "amount": 100000
+      }
+    },
+    {
+      "version": 1,
+      "kind": "value",
+      "fundId": "fund-b",
+      "day": "2025-01-31",
+      "value": 110000
+    },
+    {
+      "version": 1,
+      "kind": "movement",
+      "movementId": "b-m2",
+      "movement": {
+        "fundId": "fund-b",
+        "type": "purchase",
+        "day": "2025-02-10",
+        "amount": 50000
+      }
+    },
+    {
+      "version": 1,
+      "kind": "fund",
+      "fundId": "fund-c",
+      "fund": { "name": "Example fund C", "group": null }
+    },
+    {
+      "version": 1,
+      "kind": "movement",
+      "movementId": "c-m1",
+      "movement": {
+        "fundId": "fund-c",
+        "type": "purchase",
+        "day": "2025-01-10",
+        "amount": 100000
+      }
+    }
+  ]
+}

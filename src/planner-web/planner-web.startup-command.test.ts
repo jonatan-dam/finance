@@ -78,8 +78,9 @@ describe("W45 finance:demo as a child process", { timeout: PATIENCE_MS }, () => 
     });
     for (const name of ["data", "config/example.json", "package.json"])
       cpSync(repoPath(name), join(copy, name), { recursive: true });
-    const baseline = "fixtures/planner-web/baseline-example.json";
-    cpSync(repoPath(baseline), join(copy, baseline));
+    // The third source file, with the investment entries, since T214.
+    for (const name of ["baseline-example.json", "investments-example.json"])
+      cpSync(repoPath(`fixtures/planner-web/${name}`), join(copy, `fixtures/planner-web/${name}`));
     symlinkSync(repoPath("node_modules"), join(copy, "node_modules"));
     const config = readJson("config/example.json") as JsonObject;
     (config.planner_web as JsonObject).port = await freePort();
