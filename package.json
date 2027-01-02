@@ -22,6 +22,7 @@
     "finance:backup": "node --disable-sigusr1 src/backup-command/main.ts",
     "finance:restore": "node --disable-sigusr1 src/backup-command/restore-main.ts",
     "finance:loans": "node --disable-sigusr1 src/loan-command/main.ts",
+    "finance:tables": "node --disable-sigusr1 src/tables-command/main.ts",
     "build:client": "node src/planner-web/build-client.ts",
     "format": "biome format --write .",
     "format:check": "biome ci .",

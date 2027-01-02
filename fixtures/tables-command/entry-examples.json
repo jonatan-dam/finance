@@ -1,0 +1,133 @@
+{
+  "_synthetic": true,
+  "_comment": "Examples E13 to E20 of src/tables-command/SPEC.md (Synthetic examples, of the entry file). Every value is invented. Each is a start of the entry file as a process. `program` is `own` (the repository's own main.ts, with a fetch that only records the address) or `copy` (a copy with synthetic facts and the real fetch). `flag` tells whether Node.js gets --disable-sigusr1, and `env` holds the variables besides FINANCE_CONFIG. `year` is tax.income_year. `server` is the test server of a copy: `whole` sends the whole zip, `unknown-authority` too but the copy does not know its authority, and `half` sends only a part. `commands` is how many commands run, one after the other on the same machine; the outcome is that of the last one, and `requests` counts the requests, or the recorded addresses, of all of them. `stored` tells whether the file of the year is there afterwards; otherwise the tables directory is empty. `exit` is the exit code, or null when `signal` ended the process. `<N>` is the size of the zip in bytes. `err` is shown without its prefix.",
+  "source": "src/tables-command/SPEC.md, Synthetic examples (T208)",
+  "examples": [
+    {
+      "name": "E13 no flag",
+      "program": "own",
+      "flag": false,
+      "env": {},
+      "year": 2030,
+      "server": null,
+      "commands": 1,
+      "signal": null,
+      "out": [],
+      "err": ["start Node.js with --disable-sigusr1"],
+      "requests": 0,
+      "stored": false,
+      "exit": 1
+    },
+    {
+      "name": "E14 a variable",
+      "program": "own",
+      "flag": true,
+      "env": { "NODE_TLS_REJECT_UNAUTHORIZED": "0" },
+      "year": 2030,
+      "server": null,
+      "commands": 1,
+      "signal": null,
+      "out": [],
+      "err": ["unset NODE_TLS_REJECT_UNAUTHORIZED and NODE_DEBUG"],
+      "requests": 0,
+      "stored": false,
+      "exit": 1
+    },
+    {
+      "name": "E15 a download",
+      "program": "copy",
+      "flag": true,
+      "env": {},
+      "year": 2030,
+      "server": "whole",
+      "commands": 1,
+      "signal": null,
+      "out": ["withholding tables for 2030: downloaded, <N> bytes"],
+      "err": [],
+      "requests": 1,
+      "stored": true,
+      "exit": 0
+    },
+    {
+      "name": "E16 once more",
+      "program": "copy",
+      "flag": true,
+      "env": {},
+      "year": 2030,
+      "server": "whole",
+      "commands": 2,
+      "signal": null,
+      "out": ["withholding tables for 2030: already present and valid, <N> bytes"],
+      "err": [],
+      "requests": 1,
+      "stored": true,
+      "exit": 0
+    },
+    {
+      "name": "E17 an unknown certificate",
+      "program": "copy",
+      "flag": true,
+      "env": {},
+      "year": 2030,
+      "server": "unknown-authority",
+      "commands": 1,
+      "signal": null,
+      "out": [],
+      "err": [
+        "no withholding tables for 2030: network, the server cannot be reached, or the connection was lost"
+      ],
+      "requests": 0,
+      "stored": false,
+      "exit": 2
+    },
+    {
+      "name": "E18 a stop signal",
+      "program": "copy",
+      "flag": true,
+      "env": {},
+      "year": 2030,
+      "server": "half",
+      "commands": 1,
+      "signal": "SIGTERM",
+      "out": [],
+      "err": [],
+      "requests": 1,
+      "stored": false,
+      "exit": null
+    },
+    {
+      "name": "E19 a year without facts",
+      "program": "own",
+      "flag": true,
+      "env": {},
+      "year": 2100,
+      "server": null,
+      "commands": 1,
+      "signal": null,
+      "out": [],
+      "err": [
+        "no pinned values for 2100: the fact tax.text_tables.2100.url is missing, unknown or malformed"
+      ],
+      "requests": 0,
+      "stored": false,
+      "exit": 1
+    },
+    {
+      "name": "E20 the repository's own facts",
+      "program": "own",
+      "flag": true,
+      "env": {},
+      "year": 2026,
+      "server": null,
+      "commands": 1,
+      "signal": null,
+      "out": [],
+      "err": [
+        "no withholding tables for 2026: network, the server cannot be reached, or the connection was lost"
+      ],
+      "requests": 1,
+      "stored": false,
+      "exit": 2
+    }
+  ]
+}

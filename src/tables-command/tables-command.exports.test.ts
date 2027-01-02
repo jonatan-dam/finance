@@ -1,5 +1,6 @@
 // T159 tables command: exports and imports (src/tables-command/SPEC.md § Public API, § Imports and disk; criterion WT1).
-// Checked over the module's source files, tests excluded. "No new dependency" is not a test here: no change in src/ could
+// Checked over the module's source files, tests and the entry file main.ts excluded: what main.ts may import and use is in
+// entry.imports.test.ts (T208, criterion TE1). "No new dependency" is not a test here: no change in src/ could
 // make it fail. The dependencies are pinned by B15 (src/actual-sync/create-client.dependency.test.ts). That the global
 // `fetch` is not passed on either is in run.wiring.test.ts.
 import ts from "typescript";
@@ -15,7 +16,9 @@ import type { FetchLike } from "../store/index.js";
 import * as tablesCommand from "./index.js";
 import type { TablesCommandIo } from "./index.js";
 
-const sources = moduleSources("tables-command");
+const sources = moduleSources("tables-command").filter(
+  ({ file }) => file !== "src/tables-command/main.ts",
+);
 const files = sources.map(({ file }) => file);
 const parse = (text: string) => ts.createSourceFile("x.ts", text, ts.ScriptTarget.Latest, true);
 

@@ -1,8 +1,8 @@
 # src/tables-command
 
 Purpose: Composition root of one download of the published withholding tables: config, facts, one call of `fetchWithholdingTables`, one line and an exit code.
-Read SPEC.md first. Public API: `src/tables-command/index.ts` (nothing else is imported from outside). T158 is the spec, T159 builds the function; a
-follow-up task specifies and builds the entry file, and until then nothing starts the function.
+Read SPEC.md first. Public API: `src/tables-command/index.ts` (nothing else is imported from outside). T158 is the spec, T159 builds the function;
+T208 specifies and builds the entry file behind `pnpm finance:tables`.
 
 ## Invariants
 - `runTablesCommand` never rejects. Exit codes: 0 the file of the year is there and valid, downloaded now or before; 1 refused before
@@ -24,7 +24,20 @@ follow-up task specifies and builds the entry file, and until then nothing start
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts` (only `loadFacts`, `pinnedTables` and types), `src/store/index.ts` (only
   `fetchWithholdingTables` and types).
 - Must not import: `src/secret-refs`, `src/tax` (tests may), `src/planner-web`, `src/backup-command`; never another module's internal files.
-- No package, no `node:` built-in, no global `process` or `fetch`, no timer, no clock. Only the later entry file is an exception.
-- Nothing imports this module but its entry file and its tests.
+- No package, no `node:` built-in, no global `process` or `fetch`, no timer, no clock. Only the entry file `main.ts` may import `node:module` and `node:path` and use the
+  global `process`, `import.meta` and `fetch`; of the app it imports only this module's index file, after the start checks. It uses no timer and no clock.
+- Nothing imports this module but its entry file and its tests. Nothing imports `main.ts`.
+
+## Entry file `main.ts` (SPEC § Entry file, T208)
+- It refuses to start without `--disable-sigusr1` in `process.execArgv`, before anything else (ADR 0017).
+- Right after that it refuses to start when `NODE_TLS_REJECT_UNAUTHORIZED` or `NODE_DEBUG` is set, whatever the value: one fixed line, before any other file of the
+  app is loaded.
+- It passes the global `fetch` itself, never a wrapper, and never sets an option of the connection.
+- No signal handler: a signal ends the process at once, and leaves at most a temporary file, never an incomplete file under the final name.
+- A closed stdout or stderr never ends the process or changes the exit code. It ends with `process.exit`, but only after both outputs have taken every line.
+- `repoDir` and `factsPath` come from the location of `main.ts`, never from the working directory. It holds no logic of the download.
+- The repository's own facts name the publisher. So every test that starts the program loads a start file first, and the repository's own `main.ts` never gets the real
+  `fetch` (SPEC § Acceptance criteria, Entry file). Never add a switch for tests to the program.
+- The one real download is a step of the check by hand (SPEC § Check by hand), done by the user of the app, never by an AI session.
 
 Test only this module: `pnpm test -- src/tables-command`
