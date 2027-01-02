@@ -58,13 +58,15 @@ J1 to J9 are examples in `src/planner-web/SPEC.md`. § Acceptance criteria › I
 - [ ] W127 Property tests (fast-check) check every invariant marked T141 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds, with corrections, withdrawals and groups.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** spec phase done again after the spec gate said no (round 1, S6); waits for the spec gate.
+- **Repaired (S6):** `src/config/SPEC.md` § Out of scope, T172, gave as a reason that the store of the demo is empty. It now says that the store has no imported data, only the invented entries of this task.
+  All tracked files except the task files were searched again for the demo, its store and who opens the store. No other rule was found that the demo entries make wrong.
 - **Done:** compared § Investments with the code and the tests of today. The list of approved tests that change still fits after T174 and T176 (16 routes, 10 events and 15 types now). One rule and W118 also name
   `stored`. The lines that called this page a follow-up name T214, and the next one T215. Commit: `T214: hand-off spec`.
 - **Next step:** the spec gate, then the tests phase with W116 to W127.
 - **Failing checks:** a run of all tests in the sandbox, before any file was changed, had 9 failing tests, all in `src/actual-sync` (`create-client.offline-budget.test.ts` and `create-client.download.test.ts`: opening
   an invented budget gives `failed`). They fail in the same way when only these two files run. The cause was not looked into, and this task does not touch that module. Types and lint were not run: no code changed.
-- **Files changed:** `src/planner-web/SPEC.md`, `src/investments/SPEC.md`, `docs/STATUS.md`, this file.
+- **Files changed:** `src/planner-web/SPEC.md`, `src/investments/SPEC.md`, `src/config/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The section was approved with T141, so the spec phase only checks it against the code of today and chooses nothing again. If a rule turns out to be wrong, it names the change. [U]
@@ -78,7 +80,8 @@ Decided in the spec phase, without an interview:
 - The approved tests in the list of the SPEC have the same names and numbers today, and no other approved test was found that the pages would break. [V] (searched in `src` and `tests`, 2027-01-02)
 - J1, J2, J3 and J5 have the figures of IT1 to IT4 in `src/investments/SPEC.md`, and J6 and J7 those of IO1, IO5, IO9 to IO11, IO15 and IO16. The tests of that module pass with them. [V] (`overview.total.test.ts`, `overview.fund.test.ts`)
 - J4, J9 and the row of J6 with two later movements were worked out again by hand from `src/investments/overview.ts`, and no program checked them. [L]
-- The sentence on the demo of T132 said that its store is empty. This task makes that untrue, so the sentence now says that it has no imported data. [U]
+- The sentence on the demo of T132 said that its store is empty. This task makes that untrue, so the sentence now says that it has no imported data. `src/config/SPEC.md` § Out of scope, T172, gave the same reason and is corrected in the same way. The decision there stays: the example
+  config does not get `stored_baseline`. The task files of T132 and T172 say it too, and stay as the record of what was decided then. [U]
 
 ## Before first use
 - "Manual check for T141" in `src/planner-web/SPEC.md`: both pages in a current browser with `pnpm finance:demo`, at 360 CSS pixels and at full width, in light and dark mode.

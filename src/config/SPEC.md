@@ -3426,7 +3426,8 @@ values in `config/example.json`. Owner values live in the private instance confi
 - T172 leaves these out:
   - Reading the option, building the baseline and marking what is old (`src/planner-web/SPEC.md` § Baseline from stored data, T132, and
     its code task).
-  - The option in `config/example.json`: the demo runs on that file and its store is empty. The demo task of T132 adds it.
+  - The option in `config/example.json`: the demo runs on that file and its store has no imported data, only the invented investment entries that
+    T214 adds (`src/planner-web/SPEC.md` § Demo with investments). The demo task of T132 adds the option.
   - A value that turns the option off, and an age per loan, per account or for months apart from loan balances.
   - Checking that the store holds anything, or that the baseline file exists.
   - A change to `planner_baseline` and its fields, or to `planner_web.baseline_path_ref`, which stays required.
