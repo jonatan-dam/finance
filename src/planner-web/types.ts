@@ -46,7 +46,7 @@ export type BaselineSource = () => Promise<MoneyResult<unknown, BaselineReadErro
 export type InvestmentEntryRepository = {
   /** Every document, in the order in which they were added. */
   list(): Promise<MoneyResult<readonly unknown[], RepositoryError>>;
-  /** Adds the documents after all others: all of them or none. Called only when an investment form is sent (T215). */
+  /** Adds the documents after all others: all of them or none. Called only when an investment form is sent (T215, T217). */
   add(documents: readonly unknown[]): Promise<MoneyResult<null, RepositoryError>>;
 };
 
@@ -221,7 +221,11 @@ export type RouteName =
   | "investment-fund-form"
   | "investment-fund-add"
   | "investment-entry-form"
-  | "investment-entry-add";
+  | "investment-entry-add"
+  | "investment-entry-edit-form"
+  | "investment-entry-edit"
+  | "investment-entry-withdraw-form"
+  | "investment-entry-withdraw";
 
 export type LogEvent =
   | "login"
@@ -247,7 +251,7 @@ export type LogEntry = {
 /** Everything the handler needs; injected so tests need no disk, socket, clock or global randomness. */
 export type PlannerWebDeps = {
   readonly scenarios: ScenarioRepository;
-  /** Read by the investment pages (T141) and by the investment forms, which also add to it (T215). */
+  /** Read by the investment pages (T141) and by the investment forms, which also add to it (T215, T217). */
   readonly investmentEntries: InvestmentEntryRepository;
   readonly baseline: BaselineSource;
   /** Absent: the baseline file is the whole baseline. */
