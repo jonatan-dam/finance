@@ -13,7 +13,8 @@ amounts that say where a baseline from stored data comes from are given by `src/
 It reads the baseline read-only and saves scenarios through `src/store`. It never writes to Actual
 Budget or to real transactions. Results are estimates for planning, not financial advice.
 
-Two more pages show the investment overview of `src/investments` (§ Investments, ADR 0023).
+Two more pages show the investment overview of `src/investments` (§ Investments, ADR 0023). The forms to enter
+its entries are in § Investment forms (T215, not built yet). Correcting and withdrawing them is only a draft at the end of this file.
 
 ## Public API (TypeScript signatures)
 
@@ -24,7 +25,7 @@ All exports go through `src/planner-web/index.ts`.
 ### Local server
 
 ```ts
-import type { Money, MoneyParseError, MoneyResult, Rate, RateParseError } from "../core/index.js";
+import type { IsoDate, Money, MoneyParseError, MoneyResult, Rate, RateParseError } from "../core/index.js";
 import type { InstanceConfig } from "../config/index.js";
 import type { Plan, PlannerContext, PlannerOptions } from "../planner/index.js";
 
@@ -84,7 +85,9 @@ export type RouteName =
   // T039 (§ Interactive pages)
   | "client-script" | "evaluation" | "preview-edits" | "preview-change"
   // T141 (§ Investments)
-  | "investments" | "investment-fund";
+  | "investments" | "investment-fund"
+  // T215 (§ Investment forms)
+  | "investment-fund-form" | "investment-fund-add" | "investment-entry-form" | "investment-entry-add";
 
 export type LogEvent =
   | "login" | "login-refused" | "logout" | "session-expired" | "host-refused" | "csrf-refused"
@@ -111,6 +114,8 @@ export type PlannerWebDeps = {
   readonly settings: PlannerWebSettings;
   /** Milliseconds since the epoch. */
   readonly now: () => number;
+  /** T215 (§ Investment forms): the current calendar day in `sync.timezone`. */
+  readonly today: () => IsoDate;
   /** Cryptographically strong random bytes (`node:crypto` `randomBytes` in production). */
   readonly randomBytes: (n: number) => Uint8Array;
   /** Shows the access link to the operator (§ Startup, Access link). Never routed through `log`. */
@@ -1445,8 +1450,9 @@ is: `run.ts` is still the only file that imports `facts`, `tax` and `secret-refs
 - **Links**: the list page ends with the section "Investments" with one link to `/investments`, "Investment
   overview". It reads no entry for that. The overview links to each fund and to `/` ("All scenarios"). The fund
   page links to `/investments` ("All investments").
-- **Later forms** will stand on these two pages or on pages that they link to, with their own paths below
-  `/investments`. Until then the pages have no empty place for them and no text about them.
+- **Forms** for the entries stand on pages of their own that these two link to, with their own paths below
+  `/investments` (§ Investment forms, T215). Until they are built the pages have no empty place for them and no
+  text about them.
 
 **Handler**, for both routes. The entries are read again on each request, with one call of `list`. The first
 row that holds gives the answer:
@@ -1595,6 +1601,184 @@ After step 2 the demo opens the new store in its own directory with the key and 
 of `openStore` or `add` gives the message `store: <kind>` and the result 1, and the directory is deleted. The key
 array is overwritten with zeros as soon as `openStore` has settled. The file is not copied into the directory.
 `runPlannerWeb` never adds an entry.
+
+<a id="investment-forms"></a>
+
+### Investment forms (T215)
+
+With these forms the user of the app enters funds and entries by hand (ADR 0023). T215 writes no code; a follow-up task builds this
+section (W151 to W161). Correcting and withdrawing an entry is the second part, and only a draft so far (§ Draft: correcting and
+withdrawing investment entries). Until that part is built, no page has a form, a link or a text about it, and a wrong entry cannot be
+corrected on a page.
+
+Each entry is checked by `createInvestmentDocument` (`src/investments/SPEC.md` § Entry rules) and saved with `add` of
+`investmentEntries`. Nothing stored is deleted or changed. The forms are plain HTML and need no script. Each form has a page of its own, so the two pages of § Investments still have no form but the logout
+form: they get links. ADR 0010, ADR 0013 and ADR 0023 hold unchanged, and there is no new port, host, secret, dependency or
+config option.
+
+```ts
+/** T215: `PlannerWebDeps` also has this required field. Fields not shown are unchanged. */
+export type PlannerWebDeps = {
+  // ...
+  /** The current calendar day in `sync.timezone`, worked out again at each call. */
+  readonly today: () => IsoDate;
+};
+```
+
+- **The current day**: `run.ts` passes `() => dayIn(io.now(), config.sync.timezone)`, with the `dayIn` of `day.ts`. The handler
+  calls `today` once in each POST that reaches step 6 of § Saving, and in no other request. A test of the handler passes a
+  function with a fixed day, and a test of `runPlannerWeb` sets `io.now`. When `dayIn` throws (a clock outside 1970 to 9999), the
+  answer is 500 with `internal-error`, and nothing is saved.
+- `index.ts` exports nothing new. `RouteName` gets the names of § Form routes, and `LogEvent` gets nothing.
+- Two constants in `limits.ts`, technical limits and no facts: `INVESTMENT_ID_BYTES` = 16 and `EARLIEST_ENTRY_DAY` = `"1900-01-01"`.
+
+#### Form routes
+
+Each path has a GET for the form and a POST for saving:
+
+| Routes (GET, POST) | Path | Form |
+|---|---|---|
+| `investment-fund-form`, `investment-fund-add` | `/investments/new-fund` | A new fund |
+| `investment-entry-form`, `investment-entry-add` | `/investments/funds/<fund id>/enter/<kind>` | A new entry. `<kind>` is `opening`, `purchase`, `sale`, `sale-in-full`, `payout` or `value` |
+
+- `<fund id>` has the form of § Investment routes. Any other shape or kind is an unknown path: 404, `unmatched`.
+- Another method gives 405 with `Allow: GET, POST` and the GET route.
+- No fund id can equal a part of these paths: an id stands only right after `/funds/`, and every form of a fund is a level below it.
+- The query string has no meaning. A log entry has the route name only, so neither the kind nor the day is in it.
+
+**Links**:
+- Overview page: "Add a fund" to `/investments/new-fund`, right before "All scenarios", also when no fund counts or amounts are too
+  large.
+- Fund page: after the three tables the heading "Add an entry" with the links "Opening holding" (only when no opening counts),
+  "Purchase", "Sale", "Sale in full", "Payout" and "Value", right before "All investments", also when amounts are too large.
+
+#### Form fields
+
+| Form | Fields that the user fills in | Hidden fields |
+|---|---|---|
+| new fund | `name`, `group` | `fund_id`, `revision` |
+| opening, value | `day`, `amount` | `revision` |
+| purchase, sale, sale in full, payout | `day`, `amount` | `movement_id`, `revision` |
+
+Each form also has `csrf`. Every field that is typed has a label and `autocomplete="off"`. In a new form these fields are empty: no
+day and no amount is suggested.
+
+- **New ids**: the GET of a form with `fund_id` or `movement_id` makes the id, the lower-case hex of
+  `randomBytes(INVESTMENT_ID_BYTES)`, so 32 characters. The user never sees or types an id. A refused form keeps its id.
+- **`revision`** is the number of stored documents when the form was opened, as digits. Entries are only added, so the documents
+  after that number are exactly those that were saved since. A refused form keeps the `revision` that was posted, never a newer one.
+- **`day`** is an `input type="date"`, which sends `YYYY-MM-DD`; in a browser without it the user types that form. The server removes
+  white space at both ends and accepts only a valid calendar date `YYYY-MM-DD` that is not before `EARLIEST_ENTRY_DAY`. A browser can
+  send the year `0030` when only two digits are typed [L], and that must not be saved unseen. This is a rule of the forms, not of the
+  entries.
+- **`amount`** is in kroner, in an `input type="text"` with `inputmode="decimal"`. The server removes white space at both ends, and the
+  rest must match `^(?:[0-9]{1,12}|[0-9]{1,3}(?:[ \u00A0\u202F][0-9]{3}){1,3})(?:[.,][0-9]{1,2})?$`. Then `parseMoneyInput`, which is
+  unchanged, reads it. So a comma and a point both stand before decimals, and a space stands only between groups of three digits. What
+  can be read in two ways is refused and never guessed: `1.000`, `1,000`, `1.000,00` and `12 34`. There is no sign and no currency.
+- **An empty amount** of an opening means that what was paid in is not known. In every other form it is refused, and never read as 0.
+- **`name`** and **`group`** go to `createInvestmentDocument` as typed. A group that is empty after `trim` means no group.
+
+Each form has one note with exactly this text:
+
+| Form | Note |
+|---|---|
+| new fund | "Funds with the same group are added up together. The group can be empty." |
+| opening | "What was paid in for the holding as it was at the end of the day. Leave the amount empty if it is not known." |
+| purchase | "What was paid, with the fee. Use the day from which the provider shows it in the holding." |
+| sale | "What was received, after the fee. Use the day from which the provider shows it in the holding." |
+| sale in full | "Use this when nothing is left of the fund. It saves the sale and a value of 0 on the same day." |
+| payout | "Money that was paid out from the fund. What stayed in the fund is no payout." |
+| value | "The value of the whole holding at the end of the day." |
+
+- **Titles**: "Add a fund"; "Add: <link text of the kind>", with the texts of **Links** above.
+- The form of an entry has a line `Fund: <name>` and ends with the link "Back to the fund". That of a new fund ends with "All investments".
+- **Button**: "Save".
+
+**GET of a form** calls `list` once and never `add`. An error of `list` and `stored-invalid` are answered as in § Investment routes.
+It is 404, as for an unknown path and with the logout form, when the fund in the path does not count. Otherwise it is 200 with the
+form, for an opening also when one counts already. The event is null for both.
+
+#### What each form saves
+
+| Form | Documents, added with one call of `add` |
+|---|---|
+| new fund | the `fund` with the name and the group |
+| opening | the `opening` |
+| purchase, sale, payout | the `movement` with that type and the `movement_id` |
+| sale in full | the `movement` of type `sale`, then the `value` 0 of the same fund and day |
+| value | the `value` |
+
+The **keys** of a form are those of its documents (`src/investments/SPEC.md` § Stored documents).
+
+**A sale in full** is a sale after which nothing is left. The app does not check whether a later value or purchase is there; the fund
+page shows which value is the newest. When another value than 0 counts for that day, the form is refused, because entering never
+replaces an entry. The sale can then be entered as a sale, and the value waits for the forms of the second part.
+
+#### Saving
+
+After the checks of § Request pipeline (host, route, session, body, CSRF), a POST goes through these steps. The first one that holds
+gives the answer. `list` is called once, and `add` only when none of steps 1 to 9 holds.
+
+| Step | Case | Status | Event | Answer |
+|---|---|---|---|---|
+| 1 | `list` gives an error | 500 | `storage-error` | as in § Investment routes |
+| 2 | `readInvestments` gives `stored-invalid` | 500 | `investments-error` | as in § Investment routes |
+| 3 | The path has a fund that does not count | 404 | null | as for an unknown path, with the logout form |
+| 4 | `revision` does not match `^(?:0\|[1-9][0-9]{0,8})$`, or `fund_id` or `movement_id` does not match `^[0-9a-f]{32}$` | 422 | null | Page "Not saved": "The form was not complete, so nothing was saved. Open it again." |
+| 5 | A day or an amount cannot be read | 422 | null | The form again, with a message for each such field |
+| 6 | `createInvestmentDocument` refuses a document, checked in their order | 422 | null | The form again, with the message for the first failure |
+| 7 | What the form would save counts already (below) | 303 | null | as after saving |
+| 8 | The entry was changed since the form was opened (below) | 409 | null | Page "Not saved": "This entry was changed after the form was opened, so nothing was saved. Look at what counts now, and open the form again." |
+| 9 | Another entry counts where the form enters one (below) | 422 | null | The form again, with its message |
+| 10 | `add` gives an error | 500 | `storage-error` | Page "Error": "The entry could not be saved. Nothing was stored. Go back and send the form again." |
+| 11 | `add` is `ok` | 303 | null | `location` below |
+
+- **Step 6** uses the same `current` for both documents of a form: the rules use only its funds, and neither document changes one.
+- **Step 7** compares the documents of step 6 with what counts. A document counts already when what counts for its key is equal in
+  every field. The step holds when this is so for every document of the form. It is the answer when the same form is sent twice.
+- **Step 8** holds when one of these is true: `revision` is above the number of stored documents; a document after the first
+  `revision` ones has one of the keys of the form; any stored document has the new `fund_id` or `movement_id`. So sending an old page
+  again never brings back a withdrawn entry or an older content.
+- **Step 9** is for an opening, a value and a sale in full. It holds when something else than the form would save counts for the key of
+  the `opening` or of the `value`.
+- **Two requests at the same moment** can both read before either adds. Both are then saved: the later one counts for an equal key,
+  and two funds can have one name (`src/investments/SPEC.md` § Entry rules). Nothing stored is lost. The same
+  form sent twice at the same moment gives the same documents twice, which count once.
+- The pages "Not saved" and "Error" have no form but the logout form. "Not saved" has the link "Back to the fund" when the fund in the
+  path counts, else "All investments". "Error" of step 10 has "All investments".
+
+**`location`** is the page of the fund, also for a new one.
+
+**Messages.** A refused form has "Nothing was saved." and one `li` per message, in the box that the other forms use (`errorList` in
+`pages.ts`). The typed text stands in the fields again, escaped. A message names the field and the rule, never what was typed:
+
+| Case | Message |
+|---|---|
+| an amount that cannot be read, or is empty where it may not be | `Amount: use kroner with at most two decimals, like 1234,50, and only spaces between thousands` |
+| `invalid-input` `amount` of a movement | `Amount: it must be above 0 and at most 1 000 000 000,00 kr` |
+| `invalid-input` `amount` of an opening or a value | `Amount: it must be at most 1 000 000 000,00 kr` |
+| a day that cannot be read or is before `EARLIEST_ENTRY_DAY`; `invalid-input` `day` | `Day: use a day that exists, as YYYY-MM-DD, from 1900-01-01` |
+| `day-in-future` | `Day: it must not be after today` |
+| `invalid-input` `name` | `Name: use 1 to 100 characters, without line breaks or invisible characters` |
+| `name-taken` | `Name: another fund has this name` |
+| `invalid-input` `group` | `Group: use at most 100 characters, without line breaks or invisible characters` |
+| step 9, an opening | `Opening holding: one is entered already` |
+| step 9, a value or a sale in full | `Day: another value is entered for this day` |
+
+`unknown-fund`, and `invalid-input` with the field `id` or `type`, cannot occur in these forms: step 3 has checked the fund, step 4 the
+new id, and the path gives the type. The largest amount is `formatMoney(MAX_AMOUNT_ORE)`, so with U+00A0, and is no number of its own in
+the code.
+
+**Reading the stored documents**: the page looks at the documents themselves only after `readInvestments` was `ok`, when each one is an
+`InvestmentDocument`. It uses only their number and their keys. What counts always comes from `readInvestments`.
+
+#### Existing rules that change
+
+- In § Investments, "The pages only show" still holds for its two pages, which get links. "No other route calls
+  `investmentEntries`" now means no route outside § Investments and this section. "`runPlannerWeb` never adds an entry" means not by
+  itself: a form does.
+- W10 and "GET requests never call `create`, `update` or `remove`" hold for `add` too. W118 and the T141 invariant about `add`
+  hold for every request but a POST to a route of § Form routes.
 
 <a id="baseline-from-stored-data"></a>
 
@@ -2549,6 +2733,48 @@ Criteria:
 - [ ] W127 Property tests (fast-check) check every invariant marked T141 in § Invariants, over lists of 0 to 40
       documents for 1 to 5 funds, with corrections, withdrawals and groups.
 
+### Investment forms (T215)
+
+T215 writes no code. A follow-up task builds § Investment forms and meets W151 to W161. Tests use the handler with an in-memory
+`InvestmentEntryRepository` and a fixed `today`. Correcting and withdrawing has no criteria yet (§ Draft at the end of this file).
+
+The building task changes these approved tests and helpers in its tests phase, and no other:
+- `tests/helpers/planner-web.ts`: the harness gets `today`, and `tour` the four new routes. So in `planner-web.logging.test.ts` "the
+  tour covers every route name and every event" has 22 route names in place of 18, and still 11 events.
+- `planner-web.investments-routes.test.ts`: "PlannerWebDeps requires investmentEntries, and RouteName and LogEvent have exactly the names
+  of the SPEC" (`today` and four names); "over every route: add is never called, and list once for each request that reaches one of the
+  two handlers" (the new routes of `tour`); "nothing is kept: a document added between two requests is on the second page" (the link
+  "Add a fund").
+- `planner-web.investments-errors.test.ts`: "90 072 purchases: the overview has the text and a list of the funds with their links, and no
+  figure, mark or bar" (the link "Add a fund").
+- The two tests "whatever its method, path, query and body, with and without a session", in `planner-web.investments-routes.test.ts` and
+  `planner-web.investments-properties.test.ts`, stay as they are: none of their paths is a form route. Only their `describe` may say so.
+
+Criteria:
+- [ ] W151 `PlannerWebDeps` requires `today`, `RouteName` has the four names, and `index.ts` exports nothing new. The handler calls `today`
+      once for each POST that reaches step 6, and never otherwise. With `runPlannerWeb` and `io.now` at 2030-06-30T21:59:59.999Z and
+      `sync.timezone` `Europe/Oslo`, an entry for 2030-07-01 is refused, and 1 ms later it is saved and is there after a new start. With
+      a `today` that throws, the answer is 500 `internal-error` and `add` is not called.
+- [ ] W152 Routes: each case of K1 gives the stated status, route and event, with the security headers. For none of them is `add` called, and a
+      401 has no name, amount or day in it.
+- [ ] W153 Forms: the GET of each of the seven forms has exactly the stated fields, empty, with the note, title, button and link, and
+      `revision` is the number of stored documents. Two GETs give two different ids of 32 hex characters, from `randomBytes(16)`. No GET
+      calls `add`.
+- [ ] W154 Saving: K2 to K9 give one call of `add` with exactly the stated documents, 303 and the stated `location`.
+- [ ] W155 Reading: each text of the tables "Amounts in a form" and "Days in a form" is saved as stated or gives 422 with the stated message.
+- [ ] W156 Refusals: K10 to K17 give 422 with exactly the stated messages. The form comes back with the typed text, and `revision` and the id
+      as posted. `add` is not called, and no message holds what was typed.
+- [ ] W157 A sale in full: K9 saves both documents with one call of `add`, and the fund page then has the value `0,00 kr` of that day. With
+      another value than 0 for the day nothing is saved (K16), and with 0 for the day both documents are saved.
+- [ ] W158 Twice and changed: K18 to K22 give the stated status, and the stated documents are added.
+- [ ] W159 Order and errors: a POST for which several steps hold gets the answer of the first one (K23). Each kind of `RepositoryError` from
+      `list` and from `add`, and `stored-invalid`, gives the stated status, event and text. A POST calls `list` at most once.
+- [ ] W160 Links and markup: the overview and the fund page have exactly the stated links in the stated places, also without a fund and with
+      amounts that are too large, and "Opening holding" only when no opening counts. W16 holds for every new page, and none has a `script`.
+      A name, a group, a day and an amount with `<>&"'` appear only as entities. No log entry holds an id, a kind, a name, an amount or a day.
+- [ ] W161 Property tests (fast-check) check every invariant marked T215 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds,
+      with corrections and withdrawals among the stored documents.
+
 ### Baseline from stored data (T132)
 
 Page tests pass a fake `stored`. Startup tests use a synthetic store that the test fills. "View V" is that of
@@ -2675,7 +2901,17 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
 - (T141) The width of each bar, read as hundredths of a per cent, is the share of the overview. When the total value
   is above 0, the widths by fund add up to 100 %. When at least one fund also has a group, the widths by group add
   up to 100 % too; without one there is no bar by group.
-- (T141) No request, whatever its method, path, query and body, causes a call of `add`.
+- (T141) No request, whatever its method, path, query and body, causes a call of `add`. Amended by T215: apart from a POST to a route
+  of § Investment forms.
+- (T215) For any stored list that `readInvestments` accepts, and any POST to a form route: `add` is called at most once. When the
+  answer is not 303, the stored documents are as before. After a 303 the stored list begins with the older documents, unchanged, and
+  `readInvestments` accepts it.
+- (T215) Any POST that gives 303, sent again right after, gives 303 with the same `location` and adds nothing.
+- (T215) Entering never changes what counted: every fund, opening, movement and value that counted before still counts, with the same
+  content.
+- (T215) A saved amount is what `parseMoney` gives for the typed text without its spaces and with a point in place of a comma. For any
+  Money from 0 to `MAX_AMOUNT_ORE`, the text of `formatAmount` is read as that amount.
+- (T215) No message and no log entry holds a text that was typed, apart from what the fixed texts hold.
 - (T039) Whatever order the answers arrive in, the panel shows the answer to the latest request.
 - (T039) The client requests only same-origin paths from the page's `data-preview-source` and
   `data-preview`. Every text it shows comes from a response or from its fixed texts. It sets no
@@ -2968,6 +3204,62 @@ Requests, with the funds of J1 unless stated:
 | J8 | GET `/investments/funds/fund-d`; GET `/investments/funds/fund-a` after fund A was withdrawn | 404, `investment-fund`, event null |
 | J9 | Only A, with 90 072 purchases of `MAX_AMOUNT_ORE` each; both pages | 200, event null, "Amounts are too large to calculate", no `data-figure`, `data-mark` or `data-bar`. The overview has the link to A, and the fund page has the movements without "How it counts" |
 
+Investment forms (T215). `today` is 2030-06-30. Stored are A as IO1 in "Stocks" and B as IO8 without a group, unless the table says
+otherwise. `<new>` is the id that the form got. A day without a year is in 2030, and an amount in "Expected" is in øre. "Saved" means 303, one
+call of `add`, and the page of the fund as `location`.
+
+| # | Request or form, and what is typed | Expected |
+|---|---|---|
+| K1 | GET of `/investments/new-fund` and of `/investments/funds/fund-a/enter/<kind>` for the six kinds; the same with `?x=1` | 200, `investment-fund-form` or `investment-entry-form`, event null |
+| K1 | GET and POST to each of them without a session; with an unknown host | 401, the route of the method; 421, `unmatched`, `host-refused` |
+| K1 | PUT, HEAD and DELETE to each of them | 405, `Allow: GET, POST`, the GET route |
+| K1 | POST with another content type; with `MAX_BODY_BYTES` + 1 bytes; without `csrf`, with a wrong one, with `origin` `null`, with `sec-fetch-site` `cross-site` | 415; 413; 403 with `csrf-refused` |
+| K1 | `/investments/funds/fund-a/enter`, `.../enter/`, `.../enter/fee`, `.../enter/Sale`, `.../enter/sale/`, `/investments/new-fund/`, `/investments/funds/Fund-A/enter/sale` | 404, `unmatched` |
+| K1 | GET and POST of `/investments/funds/fund-d/enter/sale`; the same for A after it was withdrawn | 404, the route of the method, event null |
+| K2 | new fund: `"  Example fund C "`, group `" Bonds "` | Saved: fund `<new>`, "Example fund C", "Bonds" |
+| K3 | new fund: "Example fund C", group of two spaces | Saved: fund `<new>`, "Example fund C", group null |
+| K4 | opening of A: `2029-12-31`, `5 000` | Saved: opening of A, 2029-12-31, 500 000 |
+| K5 | opening of A: `2029-12-31`, no amount; the same with `0` | Saved: `paidIn` null; `paidIn` 0 |
+| K6 | purchase of A: `2030-06-30`, `500,50` | Saved: movement `<new>`, purchase, A, 06-30, 50 050 |
+| K7 | payout of A: `2030-04-10`, `30.00` | Saved: movement `<new>`, payout, A, 04-10, 3 000 |
+| K8 | value of A: `2030-04-30`, `1200`; a sale of A: `2030-04-30`, `200` | Saved: value of A, 04-30, 120 000; movement `<new>`, sale, A, 04-30, 20 000 |
+| K9 | sale in full of A: `2030-05-10`, `1 200` | Saved: movement `<new>`, sale, A, 05-10, 120 000, then value of A, 05-10, 0 |
+| K10 | purchase of A: no day, no amount | 422, the message for a day that cannot be read, then that for the amount |
+| K11 | purchase, sale, sale in full and payout of A: 06-01, `0`; `1000000000,01` | 422, `Amount: it must be above 0 and at most 1 000 000 000,00 kr` |
+| K12 | value of A: 06-01, `1000000000,01` | 422, `Amount: it must be at most 1 000 000 000,00 kr` |
+| K13 | each form with a day: `2030-07-01` | 422, `Day: it must not be after today` |
+| K14 | new fund: name of two spaces; 101 letters `a`; "Example fund B" | 422, the message for `name`; the same; `Name: another fund has this name` |
+| K15 | opening of B, which has one: another day or another amount | 422, `Opening holding: one is entered already` |
+| K16 | value of A on 01-31: `950`; sale in full of A on 01-31 | 422, `Day: another value is entered for this day` |
+| K17 | new fund: "Example fund C", group of 101 letters `a` | 422, the message for `group` |
+| K18 | each form sent twice; K6 twice, with K7 saved between | The second time 303 to the same `location`, and nothing is added |
+| K19 | K6 sent, then the same form with the amount `600` | 409, nothing is added |
+| K20 | K6 sent; the movement is then withdrawn in the store; K6 sent again | 409, nothing is added |
+| K21 | the form of K8 for the value is opened; a value of A on 04-30 with 130 000 is added; the form is sent | 409. With 120 000 added: 303, nothing is added |
+| K22 | the form of K6 is opened; fund B gets a value, and A another name; the form is sent | Saved as in K6 |
+| K23 | purchase of A: no `revision`, no day; `movement_id` `fund-a`; `revision` `01`; `revision` above the number of stored documents | 422 "The form was not complete"; the same; the same; 409 |
+
+Amounts in a form, for a purchase and a value:
+
+| Typed | Expected |
+|---|---|
+| `500`; ` 500 `; `500,00`; `500.0`; `0500` | 50 000 |
+| `1 000`; `1000`; `1` U+00A0 `000,00`; `1` U+202F `000.00` | 100 000 |
+| `12 345 678,90` | 1 234 567 890 |
+| `0,01`; `1 000 000 000` | 1; 100 000 000 000 |
+| `1.000`; `1,000`; `1.000,00`; `1,000.00`; `12 34`; `1 0000`; `1  000`; `5,`; `,5`; `-500`; `+500`; `500 kr`; `5e2`; `x`; nothing; 13 digits `0` | the message for an amount that cannot be read |
+| `0` | a purchase: the message of K11; a value: 0 |
+
+Days in a form, for a purchase:
+
+| Typed | Expected |
+|---|---|
+| `2030-06-30`; ` 2028-02-29 `; `1900-01-01` | saved with that day |
+| `2030-02-30`; `30.06.2030`; `2030-6-30`; `0030-06-30`; `1899-12-31`; nothing | the message for a day that cannot be read |
+
+Manual check for T215 (not a test): with `pnpm finance:demo` in a current browser, at 360 CSS pixels and at full width, with and without scripts: add a fund
+and each kind of entry, and send one form twice with the back button. The day field is easy to use, a year of two digits is refused, and the browser suggests no earlier amounts.
+
 Manual check for T141 (not a test): with `pnpm finance:demo` in a current browser, at 360 CSS pixels and at full
 width, in light and dark mode: the figures, marks and bars of both pages are easy to read, the table of funds scrolls
 in its own box, and the page does not scroll sideways.
@@ -3114,6 +3406,7 @@ T039 adds no config option. The preview is always on, and the forms work the sam
 T043 adds none either: the rounding and the sign rules are fixed. T044 adds none: the sections always
 start closed, the colours are fixed, and light or dark mode follows the browser. T045 adds none. T046 adds
 none: live updates are always on where scripts run. T063 adds none: the check of the start cannot be turned off.
+T215 adds none: the forms use `sync.timezone`, which exists.
 T110 adds none: the warning is always on where the live updates run. T141 adds none: the funds are private and are kept
 in the store, and the pages are there for everyone who uses the planner page.
 
@@ -3142,12 +3435,18 @@ the port is part of the private instance setup (ADR 0010).
 - T141: later pieces of the investment pages, in the order in which they must be built:
   - Planner web: the page for the investment overview (built by T214: § Investments, W116 to W127). It adds routes to
     the server, so it needs the security pass of ADR 0023.
-  - Planner web: forms for investment entries (T215, spec): a new fund, an opening, a purchase, a sale, a
-    payout, a value, a correction, a withdrawal, and a sale in full with its value of 0. They write, so each needs the
-    checks for the body and CSRF.
-  - Follow-up task: Planner web: the forms for investment entries.
+  - Planner web: forms for investment entries (T215, spec only: § Investment forms). It settles how each entry is made. How
+    entries are corrected and withdrawn is only a draft at the end of this file.
+  - Follow-up task: Planner web: enter investments by hand. W151 to W161. The forms write, so it needs the security
+    pass of ADR 0023.
+  - Follow-up task: Planner web: correct and withdraw investments (spec). It completes § Draft: correcting and withdrawing
+    investment entries, and writes its criteria, at most 12.
+  - Follow-up task: Planner web: correct and withdraw investments (code). It waits for the two tasks above, and needs a
+    security pass too.
   - Follow-up task: Planner web: bring in a file with investment entries.
   - Follow-up task: Runbook: enter investments by hand and from a file.
+- T215, not planned: a list of corrected or withdrawn entries; suggestions for a group, a day or an amount; a warning for two equal entries on one day, which can both be right; a
+  check that nothing comes after a sale in full.
 - T141, not planned: prices from outside, charts over time, a target for how the value is divided, tax, sorting the
   funds, showing corrected or withdrawn entries, and figures about investments on the list page.
 - T039: charts over time (the planner gives one month, not a series); charts drawn by the server for
@@ -3249,6 +3548,10 @@ the port is part of the private instance setup (ADR 0010).
   screen [U]; it scrolls in its own box, the fund page has the same figures below each other, and the manual check
   covers it. Whether the wording of the reasons and marks is clear to the user of the app [U]. How long a page with
   some thousands of entries takes, since each request opens every entry [U] (`src/store/SPEC.md` § Open questions).
+- T215, none blocks the task that builds entering: whether a browser sends the year `0030` when two digits are typed in a day
+  field [L]; the server refuses it in any case. Whether 1900 is early enough as the first year [U: decision]. Whether the
+  notes and messages are clear to the user of the app [U]; the manual check covers it. The page of a 409 does not show the
+  typed text again [U: decision]: a form that can be sent at once would hide that something changed.
 - T044: whether every current browser lets the keyboard scroll a `.table-scroll` box with nothing to focus
   in it [U]. The manual check covers this, so it does not block the task.
 - T132: how long it takes to read all stored records for each page and each live update [U]. The store's SPEC expects
@@ -3264,3 +3567,155 @@ the port is part of the private instance setup (ADR 0010).
 - T039: whether a module script on a page under this CSP also needs a `nonce` or hash [L: no;
   `script-src 'self'` allows same-origin module scripts and their static imports]. The manual check
   covers this.
+
+<a id="draft-correcting-investments"></a>
+
+## Draft: correcting and withdrawing investment entries
+
+**Not approved with T215.** This is the design so far of the forms that correct and withdraw entries, kept for the follow-up spec task
+(§ Out of scope). Nothing is built from it: it has no acceptance criteria, and its rules, texts and examples can still change. The
+follow-up spec task completes it and writes at most 12 criteria. It builds on § Investment forms, whose rules hold here too unless this
+draft says otherwise. A correction or a withdrawal is a new document; nothing stored is deleted or changed (ADR 0023).
+
+### Routes and links (draft)
+
+| Routes (GET, POST) | Path | Form |
+|---|---|---|
+| `investment-fund-edit-form`, `investment-fund-edit` | `/investments/funds/<fund id>/edit` | The name and the group of a fund; also brings back a withdrawn fund |
+| `investment-fund-withdraw-form`, `investment-fund-withdraw` | `/investments/funds/<fund id>/withdraw` | Withdraw a fund |
+| `investment-entry-edit-form`, `investment-entry-edit` | `<entry path>` | Correct an entry |
+| `investment-entry-withdraw-form`, `investment-entry-withdraw` | `<entry path>/withdraw` | Withdraw an entry |
+
+- `<entry path>` is `/investments/funds/<fund id>/` and then `opening`, `movements/<movement id>` or `values/<day>`. Both ids have
+  the form of § Investment routes, and `<day>` matches `^[0-9]{4}-[0-9]{2}-[0-9]{2}$`. Any other shape is an unknown path: 404,
+  `unmatched`.
+- Fund page: the links "Change name or group" and "Withdraw fund" right after the line with the group. Each of the three tables gets the
+  last column "Change", with the links "Correct" and "Withdraw" of the entry, also when amounts are too large.
+- Overview page: when at least one fund is withdrawn, the heading "Withdrawn funds" stands right before "Add a fund", with the note
+  "These funds do not count. Open one to bring it back with its entries." and one link per fund to its `edit` page. The text of the
+  link is the name in the newest `fund` document of the fund that has content. The funds stand in the order in which their ids were
+  first added. Withdrawn entries are still not shown.
+
+### Form fields (draft)
+
+| Form | Fields that the user fills in | Hidden fields |
+|---|---|---|
+| edit a fund | `name`, `group` | `revision` |
+| correct an opening | `day`, `amount` | `revision` |
+| correct a movement | `fund`, `type`, `day`, `amount` | `revision` |
+| correct a value | `fund`, `day`, `amount` | `revision` |
+| each withdrawal | none | `revision` |
+
+- The fields of a correction hold what counts now, an amount as `formatAmount` gives it.
+- **`fund`** is a `select` with the funds that count, in their order; the value is the id and the text the name. **`type`** is a
+  `select` with `purchase`, `sale` and `payout`, shown as `Purchase`, `Sale` and `Payout`. When the posted fund or type is not one of
+  these, the form that comes back has a first option with an empty value, "Choose a fund" or "Choose a type", and it is selected. So
+  no other fund is chosen unseen.
+- A correction has the note of its kind, for a movement that of the type that counts now. Editing a fund has the note of a new fund.
+- **Titles**: "Change name or group"; "Withdraw fund"; "Correct: <kind>" and "Withdraw: <kind>", where `<kind>` is `Opening holding`,
+  `Purchase`, `Sale`, `Payout` or `Value`.
+- **Button**: "Save"; "Withdraw" on a withdrawal; "Bring back" for a withdrawn fund. The form of a withdrawn fund ends with the link
+  "All investments".
+- **GET**: for a correction or a withdrawal of an entry, that entry must count for the fund in the path, else it is 404. Only `edit` of a
+  fund is also there for a withdrawn fund.
+
+### What each form saves (draft)
+
+| Form | Documents, added with one call of `add` |
+|---|---|
+| edit a fund | the `fund` with the name and the group |
+| correct an opening | the `opening` |
+| correct a movement | the `movement` with the same `movementId` |
+| correct a value | the `value`. With another fund or day: first null for the fund and day in the path, then the `value` where it belongs |
+| each withdrawal | the key of the path with null |
+
+### Saving (draft)
+
+The steps are those of § Saving, with these additions:
+- **Step 3**, what must be there. `edit` and `withdraw` of a fund: a stored document of that fund, so a withdrawn one too. Correcting or
+  withdrawing an entry: a fund that counts, and a stored document with the key of the path. So a form that is sent twice is not
+  answered with 404.
+- **Between steps 4 and 5**: the form is a withdrawal, and nothing counts for its key any more: 303, event null, as after saving.
+- **Step 7**: a document with null counts already when nothing counts for its key. So a correction that changes nothing gives 303 too.
+- **Step 8** also holds when the form corrects or withdraws an entry that does not count for the fund in the path. So sending an old page
+  again never brings back a withdrawn entry or an older content.
+- **Step 9** is also for a value that is corrected to another fund or day.
+- **`location`** for a corrected movement or value is the page of the fund it now belongs to. After a fund was withdrawn it is
+  `/investments`.
+
+Two more messages are needed:
+
+| Case | Message |
+|---|---|
+| `unknown-fund`, and `invalid-input` `id` | `Fund: choose a fund from the list` |
+| `invalid-input` `type` | `Type: choose a type from the list` |
+
+### Withdrawing and bringing back (draft)
+
+A withdrawal is saved only from a page of its own, which shows what will no longer count:
+- **An entry**: its fund, kind, day and amount as on the fund page, and the note "It will no longer count, and the figures change. It
+  stays stored and is not deleted. To undo this, enter it again."
+- **A fund**: its name, and the line `<n entries> will no longer count with it.`, where `<n entries>` is `1 entry` or for example
+  `2 entries` and counts its opening, movements and values that count. With none the line is "It has no entries." Then the note "The
+  fund and its entries stay stored and are not deleted. To undo this, open it under Withdrawn funds on the overview."
+- **A sale with a value of 0 on the same day**: the pages that correct and that withdraw the sale also have the note "A value of 0 is
+  entered for the same day. If the fund was not sold in full, correct or withdraw that value too." The app does not do it by itself.
+
+**Bringing back a fund**: the `edit` page of a withdrawn fund has the name and group of its newest `fund` document with content, and the
+line "This fund is withdrawn. Saving brings it back with its entries." When another fund has the name by now, the form is refused with
+`name-taken`, and the user chooses another name. Every entry of the fund that was not itself withdrawn counts again.
+
+**An entry that was withdrawn itself** is not brought back but entered again. A movement then gets a new id. Correcting several entries at
+once is not planned.
+
+The page also uses, for a withdrawn fund, the newest `fund` document with content. What counts always comes from `readInvestments`.
+
+### Existing rules and approved tests that change (draft)
+
+- The tables of § Fund page get the column "Change". The note "Corrected and withdrawn entries are not shown." stays.
+- `tour`, with "the tour covers every route name and every event" (30 route names), and the two tests "PlannerWebDeps requires ..." and
+  "over every route: ..." that § Acceptance criteria, Investment forms names, for the eight new routes.
+- `planner-web.investments-fund.test.ts`: the tests of `describe` "W123 the figures, marks and entries of a fund (J6 and J7)" and "W123
+  how each entry counts" that read the columns or the cells of the three tables (the column "Change").
+- `planner-web.investments-errors.test.ts`: "90 072 purchases: the page of each fund has the text in place of its figures, and its tables
+  without How it counts" (the same column).
+- The tests of W151 and W160 that the entering task writes, for the eight route names and the new links.
+
+### Invariants of the draft
+
+- A correction or a withdrawal changes nothing of a key that is not one of its own. Withdrawing a fund and bringing it back with
+  the same name and group gives the same funds, openings, movements and values as before.
+
+### Examples of the draft
+
+As for the examples K1 to K23, with A's purchase `m1`, B's purchase `m2`, and fund C "Example fund C", withdrawn, with a purchase `m3`,
+and a purchase `m4` that was itself withdrawn before.
+
+| # | Request or form, and what is changed or typed | Expected |
+|---|---|---|
+| L1 | GET of `edit` and `withdraw` of A, of `movements/m1`, `values/2030-01-31` and their `/withdraw`, and of `opening` and `opening/withdraw` of B | 200, the stated route, event null. The cases of K1 for host, session, method, content type, size and CSRF hold too |
+| L1 | GET of `opening` of A, `movements/m2` under A, `movements/m9` and `values/2030-01-30` of A; each with `/withdraw`; `withdraw` and `movements/m3` of C; `edit` of `fund-d` | 404, the stated route, event null |
+| L1 | `values/2030-1-31`, `movements/`, `movements/M1`, `opening/` and `edit/` of A | 404, `unmatched` |
+| L2 | GET of the forms of A's name, B's opening, `m1` and A's value on 01-31 | "Example fund A" and `Stocks`; `2029-12-31` and `5 000,00`; "Example fund A", `Purchase`, `2030-01-10` and `1 000,00`; "Example fund A", `2030-01-31` and `900,00` |
+| L3 | A's name: "Example fund D", no group | Saved: fund A, "Example fund D", null |
+| L4 | B's opening: `2029-11-30`, no amount | Saved: opening of B, 2029-11-30, null |
+| L5 | `m1`: type `sale`, day `2030-01-11`, `900` | Saved: movement `m1`, sale, A, 01-11, 90 000 |
+| L6 | `m1`: fund B | Saved: movement `m1` with fund B and the rest as before; `location` is the page of B |
+| L7 | A's value on 01-31: `950` | Saved: value of A, 01-31, 95 000 |
+| L8 | A's value on 01-31: day `2030-02-01`; fund B | Saved: value of A, 01-31, null, then value of A, 02-01, 90 000. Saved: the same null, then value of B, 01-31, 90 000; `location` is the page of B |
+| L9 | A's value on 01-31: day `2030-02-28` | 422, `Day: another value is entered for this day`. With `1100` as the amount too: saved, null for 01-31 and the value of 02-28 again |
+| L10 | GET `withdraw` of `m1`, of A's value on 01-31 and of B's opening | The fund, `Purchase`, `2030-01-10`, `1 000,00 kr`; and so on. The note for an entry |
+| L11 | GET `withdraw` of A; of a fund with one entry; of a fund without one | `3 entries will no longer count with it.`; `1 entry will no longer count with it.`; "It has no entries." |
+| L12 | A has a sale on 05-10 and a value of 0 on that day: GET of both pages of the sale; the same with a value of 1 øre, or of 0 on another day | The note about the value of 0; no such note |
+| L13 | Withdraw `m1`; A's value on 01-31; B's opening; fund A | Saved: the key with null. `location` is the page of the fund, and `/investments` for fund A |
+| L14 | The overview; GET `edit` of C | "Withdrawn funds" with the link "Example fund C". The name, no group, the line for a withdrawn fund and the button "Bring back" |
+| L15 | `edit` of C is sent unchanged | Saved: fund C. Its page has `m3`, and not `m4` |
+| L16 | `edit` of C, when A was renamed to "Example fund C" | 422, `Name: another fund has this name`. With "Example fund E": saved |
+| L17 | `m1`: fund `fund-c`; no fund; type `fee` | 422: `Fund: choose a fund from the list`; the same; `Type: choose a type from the list` |
+| L18 | Each form of L3 to L8 and L13 sent twice; `m1` saved without a change | The second time 303 to the same `location`, and nothing is added; 303, nothing is added |
+| L19 | The form of `m1` is opened; `m1` gets the amount 110 000; the form or the withdrawal is sent | 409, nothing is added |
+| L20 | The form of `m1` is opened; `m1` is withdrawn; the form is sent | 409, nothing is added |
+| L21 | The form of L8 for 02-01 is opened; a value of A on 02-01 with 80 000 is added; the form is sent | 409, nothing is added |
+| L22 | `edit` of A is opened; A is withdrawn; the form is sent | 409, nothing is added |
+
+Manual check of the draft: correct and withdraw an entry, and withdraw a fund and bring it back.
