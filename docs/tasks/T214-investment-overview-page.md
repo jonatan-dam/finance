@@ -58,7 +58,8 @@ J1 to J9 are examples in `src/planner-web/SPEC.md`. § Acceptance criteria › I
 - [ ] W127 Property tests (fast-check) check every invariant marked T141 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds, with corrections, withdrawals and groups.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done. W116 to W127 have tests, and the proof of the tests holds.
+- **Phase and state:** plan phase done. `docs/tasks/T214-plan.md` is ready for the plan gate: 5 steps, no open questions.
+- **Done (plan phase, commit `T214: hand-off plan`):** the plan. No code, test or SPEC was changed.
 - **Done (tests phase, commit `T214: hand-off tests`):**
   - Stubs: `src/planner-web/types.ts` (the port, the event `investments-error`, and `investmentEntries` in `PlannerWebDeps`) and `src/planner-web/index.ts` (the type of the port).
   - `planner-web.investments-routes.test.ts`: W116 (the types), W117, W118, and the invariant that no request calls `add`.
@@ -73,12 +74,18 @@ J1 to J9 are examples in `src/planner-web/SPEC.md`. § Acceptance criteria › I
   - `planner-web.investments-properties.test.ts` (second session): W127, every invariant marked T141.
 - **Proof (third session, which changed no test):** Proof: 206 tests in 10 files pass with the throwaway implementation. Shown to fail: 165 on the stubs, 15 on 21 deliberate faults, 0 by the type check only. Not checked (names that existed before): 26.
   Slow (over 1 s): `planner-web.investments-errors.test.ts`, W124, the fund pages with 90 072 purchases (1.1 s). That test has a time limit of its own.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** none that should pass now: `pnpm typecheck` and `pnpm fixtures:check` pass on the committed stubs. The new tests fail until the pages are implemented.
+- **Next step:** the plan gate, then the implement phase from step 1 of the plan.
+- **Failing checks:** none that should pass now: `pnpm typecheck` passes on the committed stubs. In `src/planner-web` 165 tests fail until the pages are implemented, as many as the proof says.
+- **Files changed (plan phase):** `docs/tasks/T214-plan.md`, `docs/STATUS.md` and this file.
 - **Files changed (tests phase):** the files named under Done, `docs/STATUS.md` and this file.
 - **Files changed (spec phase):** `src/planner-web/SPEC.md`, `src/investments/SPEC.md`, `src/config/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
+Decided in the plan phase, in an unattended run:
+- The marks of the total value stand in the order of the table in the SPEC: `without`, `days`, `outdated`. The SPEC states no order and the tests accept each one. [U]
+- A comparison with zero uses `ZERO`, because the approved W1 test does not allow `isZero` of `core` in this module. [V] (`planner-web.exports.test.ts`)
+- The handler of the two routes gets only the entries, the CSRF token and the id, so it cannot reach the baseline or the scenarios. [U]
+
 Decided in the tests phase, in an unattended run:
 - `investmentEntries` is optional in the stub only, because the type check must pass while `run.ts` does not give it yet. The implementation makes it required: the type test of W116 asks for that. [U]
 - `RouteName` does not have the two new names in the stub, because an exhaustive `Record` in `scenarios.ts` would stop type-checking (as in T039). The type test of W116 asks for exactly the names of the SPEC. [V] (read in `scenarios.ts`)
