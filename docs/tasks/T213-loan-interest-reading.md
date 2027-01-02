@@ -38,16 +38,17 @@ R1 and R2 are in `src/loan-interest/SPEC.md` § Synthetic examples.
 - [ ] YR6 When an import is saved between any two store calls, the read succeeds, and the records of an account hold every record of the import that saved its `importedTo`. Records are compared by id, because the later import can have changed one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan done: `docs/tasks/T213-plan.md` is ready for the plan gate (3 steps, no open question). The tests phase before it is done and proven.
+- **Phase and state:** implement done: the three steps of `docs/tasks/T213-plan.md` are finished, without a deviation.
+- **Done in the implement phase:** `readLoanInterestData` in its own file, and its export in place of the stub. Commit "T213: read the accounts and balances of the loans".
 - **Proof: 67 tests in 3 files pass with the throwaway implementation. Shown to fail: 60 on the stubs, 5 on 20 deliberate faults, 2 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.**
 - **Done in the plan phase:** the plan. Commit "T213: hand-off plan".
 - **Done in the tests phase:** the stubs, one shared helper and three test files. Commits "T213: hand-off tests" (two sessions; the second ran the proof and only moved a type in the reading test).
   - `src/loan-interest/loan-interest.exports.test.ts`: YR1 (exported names, types and signature, allowed imports, no clock, randomness, process or console).
   - `src/loan-interest/loan-interest.reading.test.ts`: YR2 to YR5 with R1 and R2 on a store that notes its calls, and the invariants.
   - `src/loan-interest/loan-interest.reading-store.test.ts`: YR6, R2, documents that do not open, a closed store, and "nothing is written", on a real store.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan: `src/loan-interest/read.ts`.
-- **Failing checks:** none but the expected one: 60 of the 67 tests in `src/loan-interest` fail on the stubs until the function is written. `pnpm typecheck`, `pnpm lint` and `pnpm format:check` pass; the plan phase did not run the other tests.
-- **Files changed:** in the plan phase `docs/tasks/T213-plan.md`, this file and `docs/STATUS.md`; in the tests phase `src/loan-interest/index.ts`, `src/loan-interest/types.ts`, the three test files above, `tests/helpers/loan-interest.ts`, `docs/tasks/T213-loan-interest-reading.md`, `docs/STATUS.md`.
+- **Next step:** the review of the branch.
+- **Failing checks:** `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md` § Known limits); the other 20 615 pass, with all 67 of `src/loan-interest`. Every other part of `pnpm check` passes. The parts were run separately, and the full suite in two shards.
+- **Files changed:** in the implement phase `src/loan-interest/read.ts`, `src/loan-interest/index.ts`, this file and `docs/STATUS.md`; in the plan phase `docs/tasks/T213-plan.md`, this file and `docs/STATUS.md`; in the tests phase `src/loan-interest/index.ts`, `src/loan-interest/types.ts`, the three test files above, `tests/helpers/loan-interest.ts`, `docs/tasks/T213-loan-interest-reading.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The signature, the order of the reads, the errors and the criteria come from T210 and are not chosen again here. [U]
