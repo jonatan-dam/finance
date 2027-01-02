@@ -22,6 +22,6 @@ T210 specified the reading (`readLoanInterestData`). The interest itself (`loanI
 - Only types from `src/config/index.ts` and `src/store/index.ts`. Tests may also call these two.
 - Must not import: `adapters/sb1`, `adapters/enable-banking`, `reconcile`, `planner`, `planner-baseline`, `actual-sync`, `alerts`; never another module's internal files.
 - No package and no `node:` built-in. No I/O but the store that `readLoanInterestData` is given.
-- `src/tax` and `src/loans` must not import this module. Its caller is the command that shows the tax projection (T211).
+- `src/tax` and `src/loans` must not import this module. Its caller is `src/tax-command` (specified by T211).
 
 Test only this module: `pnpm test -- src/loan-interest`

@@ -203,7 +203,8 @@ Later work, in the order in which it must be built:
   `tax.interest_deduction.timing` and `tax.interest_deduction.loan_fees`, checked.
 - Follow-up task: Loan interest: the interest of an income year (`loanInterestOfYear`, code). It waits for the three tasks above, and for the task that builds `projectTax`, because the type `LoanYearInterest` of `src/tax` comes from there.
 
-The command that shows the projection is T211. Its spec can rely on `LoanYearInterest` of `src/tax/SPEC.md` and on `LoanInterestData`. What it takes from the draft, such as the kinds of `LoanInterestReason`, can still change. Its code needs all four tasks above.
+The command that shows the projection is specified by T211 (`src/tax-command/SPEC.md`). It relies on `LoanYearInterest` of `src/tax/SPEC.md` and on `readLoanInterestData`. What it takes from the draft, the signature of `loanInterestOfYear` and the kinds of `LoanInterestReason`, can still change:
+the third task above then also changes that file (§ Loan interest and § Reasons of a loan there). The command's code needs all four tasks above.
 
 Not planned here:
 

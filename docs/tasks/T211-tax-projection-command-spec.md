@@ -38,10 +38,28 @@ Not in this task:
 - New config fields, and entering the amounts anywhere but in the config.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+- [ ] TX1 `src/tax-command/index.ts` exports the function `runTaxCommand` and the type `TaxCommandIo`, and nothing else. The module's files import and use only what § Imports and disk names, and only `start.ts` imports `src/secret-refs`.
+- [ ] TX2 Refusals: each row of § Messages but the last gives its exact lines on `err`, nothing on `out`, and 1. With several causes the first in the order of § Order of a command is reported, and nothing of a later step is read. Every argument list but `[]` and `["--show-amounts"]` is
+      refused, a repeated option and an empty argument included, and no argument is in the output.
+- [ ] TX3 Store: with a configured loan it is opened once, also when `tax.expected_interest_ore` is set or `tax.projection` is null, and it is closed before the promise resolves, also after an exception. Every row of a filled store is the same before and after. Without a loan the command works
+      without secrets and without a store file, makes none, and does not read `now`.
+- [ ] TX4 Wiring: `TaxCommandResult` is made from the values that the functions of § Order of a command give for the same config, data and store, with the year `tax.income_year` and the calendar day of `now()` in `sync.timezone` (E3, and a moment whose day differs between UTC and that zone). `now` is read
+      once, after the last read of the store.
+- [ ] TX5 Tables: each case of § Withholding tables gives its exact line, and in every case but `read` the withholding is unknown and the lines of the tax are the same as with `read`. With a percentage card there is no such line, and a file in `store.tables_dir` is not read.
+- [ ] TX6 Without the option, `resultLines` gives the lines of § Output in the stated order, for both kinds of tax, withholding and difference, each label and null, both values of `interest.from`, and the three cases of `fromLoans`. The lines are the same for a difference above 0, below 0 and 0.
+- [ ] TX7 With `--show-amounts` the lines are those of TX6 with exactly the stated additions: the total, 12 steps, 12 months, the difference with its words for above 0, below 0 and 0, the interest, the share, and each input with its value, source and day, also when amount or day is null.
+- [ ] TX8 Reasons: each kind of `ProjectionUnknown` and of `WithholdingError` gives its exact text, without and with amounts.
+- [ ] TX9 Loans: every loan has its line, in the order of the config. Each kind of `LoanInterestReason` gives its exact text, without and with amounts, and several reasons of a loan are all shown, in order. A loan without a share is named as such, whether its interest is known or not.
+- [ ] TX10 Exit codes and failures: `needsAttention` is true exactly when a line says `error`, and then the code is 2, else 0. A throwing `now`, a throwing `out` or `err`, and an entered amount so large that `projectTax` throws end as § Failures says. The promise never rejects.
+- [ ] TX11 Privacy: with markers in the config (nickname, lender, detection rule, account id, directory), the store, the secrets and the environment, no marker is in any line of any result. Without the option no line holds an amount, a day, a share, a table number or the fact id of a loan's rate.
+- [ ] TX12 E1 to E8 give the stated lines and codes, and property tests (fast-check) check every invariant below.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, done on 2027-01-02.
+- **Done:** § Tax command with TX1 to TX12 and E1 to E8, the rules file of the module, and the matching lines in three other modules. No code and no new fact. Commit "T211: hand-off spec".
+- **Next step:** the spec gate. Then the follow-up tasks of `src/tax-command/SPEC.md` § Out of scope; the first waits for `projectTax` and for the loan interest of a year.
+- **Failing checks:** none known; no test or check was run, because only documents changed.
+- **Files changed:** `src/tax-command/SPEC.md`, `src/tax-command/CLAUDE.md`, `src/tax/SPEC.md`, `src/tax/CLAUDE.md`, `src/loan-interest/SPEC.md`, `src/loan-interest/CLAUDE.md`, `src/secret-refs/SPEC.md`, `src/secret-refs/CLAUDE.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the module is `tax-command`, and the proposed script is `pnpm finance:tax`. [U]
@@ -55,3 +73,14 @@ Not started.
   its place. [U]
 - The risk is money: the command shows tax and wages of the user of the app. [U]
 - No new dependency, outside host or port, and no new way to store a secret is expected. If a decision of the owner is needed, the spec phase stops with an `OWNER:` line. [U]
+
+Decided in the spec phase (unattended, so each is the recommended option):
+
+- The store is opened exactly when a loan is configured, also when `tax.expected_interest_ore` is set or `tax.projection` is null. Without a loan the command needs no secret. A store that cannot be opened is a refusal, as in the other commands. [U]
+- This differs from the proposal above: files of `data/` that cannot be loaded are a refusal with code 1, not 2, because nothing can be shown then, and the loan command does the same with its facts. Code 2 is given exactly when a result is shown in which a line says `error`. [U]
+- Tables that are not configured, not pinned or not downloaded are `none` (code 0); a file that is there but cannot be used is `error` (code 2). [U]
+- Without the option the output has the income year and the sources. `src/tax/SPEC.md` § Privacy of the projection allows sources, and they name the year and sometimes the zone rate. The table number, the share and the fact id of a loan's rate are shown only with amounts. [U]
+- The command computes nothing: the entered interest and the sum over the loans stand next to each other, without their difference. [U]
+- The reasons of a loan follow the draft in `src/loan-interest/SPEC.md`. That file now says that its next spec task also changes this one when they change. [U]
+- 12 acceptance criteria, so no further split. The entry file and the runbook are tasks of their own. [U]
+- The examples were worked out by hand from Q1 and X1; no code has run them. [U]
