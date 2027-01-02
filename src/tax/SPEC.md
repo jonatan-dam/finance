@@ -452,17 +452,19 @@ as the user's own.
 `no-interest`, because a config without loans does not say that there is none. The way out is the same in all these
 cases: the user of the app enters `tax.expected_interest_ore`, which is 0 for no interest.
 
-**What the caller passes.** `src/tax` does no I/O and may not import `src/loans`. A follow-up task specifies and builds the part that reads the stored
-data. It has to follow these requirements:
+**What the caller passes.** `src/tax` does no I/O and may not import `src/loans`. The module `src/loan-interest` reads the stored data and makes `loans`
+(`src/loan-interest/SPEC.md` § Loan interest of a year, specified by T210). It follows these requirements:
 
-- `through` is the imported day of the loan's account, but at most 31 December of the income year. `paid` is null when no day of the year is covered.
+- `through` is the imported day of the loan's account, but at most the current day and at most 31 December of the income year. `paid` is null when no day of the year is covered.
 - `paid.amount` is `interest` of `totalLoanPayments` (`src/loans/SPEC.md` § Totals) for 1 January to `through`. It is used only when the stored records
-  cover all these days, `undivided`, `returned` and `unclear` are 0, and `missingLoanPayments` gives no day among them. Otherwise the loan is
-  `unknown`: a sum that lacks a payment is not shown as the year's interest.
-- `ahead.amount` is the interest of the rows of `loanScheduleFromConfig` that belong to the rest of the year. The schedule starts from the newest entered balance on or before
-  `through`, or before the year when `paid` is null. That balance's day is `balanceDay`. Without a balance or a schedule the loan is `unknown`.
+  cover all these days, `undivided`, `returned` and `unclear` are 0, and `missingLoanPayments` gives no day among them, or among the payment days before the year that the estimate needs
+  (`src/loans/SPEC.md` § The interest). Otherwise the loan is `unknown`: a sum that lacks a payment is not shown as the year's interest.
+- `ahead.amount` is the interest of the rows of `loanScheduleFromConfig` that belong to the rest of the year. The schedule starts from the newest entered balance before the
+  first payment day that counts in `ahead`. That balance's day is `balanceDay`. Without a balance or a schedule the loan is `unknown`.
 - Each planned payment day of the year counts once. One on or before `through` whose payment can still come counts in `ahead`, and one after `through`
-  that is already paid does not.
+  that is already paid does not. A payment day of the December before counts in `ahead` too, when its payment can still come in the year. With `through` 31 December there is no `ahead`, and a payment that can still come makes the loan `unknown`.
+- T210 changed four things here: the current day, the payment days before the year, the balance that the forecast starts from, which was the newest one on or before `through` and then had no row for a payment that
+  is late, and the payments that cross the end of a year. The types and the rules of `projectTax` are unchanged.
 - Both amounts are estimates of what is **paid** in the year. Whether the tax follows the day of payment, whether fees count as
   interest, and how two borrowers divide the interest is unknown [?] (§ Rules that are not in data yet).
 
@@ -529,7 +531,7 @@ this section changes first, and then the tests and the code.
 | `tax.yearly_tax.national_insurance_rule` | what the floor and the share above it mean, and whether holiday pay counts | TP2, TP4 |
 | `tax.yearly_tax.bracket_tax_rule` | from which income bracket tax is computed, and that each rate applies to the part between two thresholds | TP2, TP5 |
 | `tax.yearly_tax.rounding` | how each step and the total are rounded | no TP criterion; the golden tests |
-| `tax.interest_deduction.timing` | whether interest is deducted for the year in which it is paid, due or accrued | no TP criterion; the part that reads the stored interest |
+| `tax.interest_deduction.timing` | whether interest is deducted for the year in which it is paid, due or accrued | no TP criterion; `loanInterestOfYear` (`src/loan-interest/SPEC.md`, IY1 to IY12) |
 | `tax.interest_deduction.loan_fees` | whether fees on a loan are deducted as interest | the same |
 | `tax.interest_deduction.joint_loans` | how two borrowers divide the interest of one loan | no TP criterion; the description of `own_interest_percent` for the user |
 | `tax.holiday_pay.base` | which earnings of the year before holiday pay is computed from, and how pay for the days of holiday is taken out of the wages | no TP criterion; the description of the two config fields for the user |
@@ -1172,9 +1174,9 @@ Projection. Later work, in the order in which it must be built:
 - T207: Config: the amounts for the tax projection and the own share of a loan's interest (`src/config/SPEC.md` § Tax projection, TJ1 to TJ12).
 - Follow-up task: Tax: project the tax and the withholding of a year (TP1 to TP12). It needs the config fields, and the first four facts of
   § Rules that are not in data yet, checked.
-- Follow-up task: Read the loan interest of a year for the tax projection (spec, then code). By § Loan interest of the year. The spec decides which module it belongs
-  to, because neither `src/tax` nor `src/loans` may import what it needs. It needs the facts about the timing and the fees.
-- Follow-up task: Command that shows the tax projection (spec, then code). A command of its own, because the exit code of the check command is about the
+- Specified by T210: the loan interest of a year for the tax projection, by § Loan interest of the year. It is a module of its own, because neither `src/tax` nor `src/loans` may import what it needs.
+  Its three code tasks are in `src/loan-interest/SPEC.md` § Out of scope. The last one needs `projectTax` and the facts about the timing and the fees.
+- T211: Command that shows the tax projection (spec, then code). A command of its own, because the exit code of the check command is about the
   import and the balances. The spec decides its name and what it prints without amounts.
 - Follow-up task: Golden tests for the tax projection. By `docs/runbooks/tax-golden-runs.md`, with synthetic profiles; needs the fact about the
   rounding, and also uses `tests/golden/illustrative-2026.json`, which has the label [L].

@@ -10,7 +10,7 @@ Read SPEC.md first. Public API: `src/tax/index.ts` (nothing else is imported fro
 - Tax-card gap: above 0 means that too much is withheld. A missing amount or value gives `unknown` with a reason, never a gap of 0.
   The threshold and the decision whether it is an alert belong to `src/alerts`.
 - Projection (SPEC § Projection; no code yet): every result is an estimate and says so. Above 0 means that too much is withheld, as for the gap.
-  Tax and withholding are unknown separately, each with a reason; unknown is never 0. The caller passes the loan interest, and a loan without a share
+  Tax and withholding are unknown separately, each with a reason; unknown is never 0. The caller passes the loan interest (made by `src/loan-interest`, T210), and a loan without a share
   in the config is never counted as the user's own.
 - Golden tests use synthetic or illustrative profiles only, never real income.
 - Money is integer øre; never a float for money.
@@ -19,7 +19,7 @@ Read SPEC.md first. Public API: `src/tax/index.ts` (nothing else is imported fro
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts`.
-- Must not import: `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `loans`, `actual-sync`, `alerts`, `store`; never another module's internal files.
+- Must not import: `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `loans`, `loan-interest`, `actual-sync`, `alerts`, `store`; never another module's internal files.
 - No I/O. Rules come from facts; test tables are fetched by `pnpm golden:fetch` to `.cache/`.
 
 Test only this module: `pnpm test -- src/tax`

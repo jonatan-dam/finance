@@ -23,7 +23,7 @@ Read SPEC.md first. Public API: `src/loans/index.ts` (nothing else is imported f
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts`, `src/store/index.ts`.
-- Must not import: `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `tax`, `actual-sync`, `alerts`; never another module's internal files.
+- Must not import: `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `tax`, `loan-interest`, `actual-sync`, `alerts`; never another module's internal files.
 - No direct I/O; reads and writes through store.
 
 Test only this module: `pnpm test -- src/loans`
