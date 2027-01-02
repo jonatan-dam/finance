@@ -74,7 +74,7 @@ server, a stand-in). E13 to E20 are in its § Synthetic examples. WT2 to WT12 st
       `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; ready for the reviews.
+- **Phase and state:** merge gate: status written as merged
 - **Done, implement phase:** "T208: entry file of the tables command" and "T208: script finance:tables". All 273 tests of the module pass. No test, helper, fixture, SPEC or other script was changed, and the program was started only by the
   approved tests. The check by hand (H1 to H6) is still open and belongs to the user of the app.
 - **Done, plan phase:** "T208: hand-off plan": the plan, with 5 steps and no open question. At plan time 88 of the 273 tests of the module fail, all because `main.ts` does not exist.
