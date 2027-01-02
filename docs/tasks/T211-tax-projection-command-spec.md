@@ -57,7 +57,8 @@ Not in this task:
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** spec, done on 2027-01-02.
 - **Done:** § Tax command with TX1 to TX12 and E1 to E8, the rules file of the module, and the matching lines in three other modules. No code and no new fact. Commit "T211: hand-off spec".
-- **Next step:** the spec gate. Then the follow-up tasks of `src/tax-command/SPEC.md` § Out of scope; the first waits for `projectTax` and for the loan interest of a year.
+- **Repair after round 1 (S8):** "Decisions and assumptions" now names SR1 of `src/secret-refs/SPEC.md` as loosened, with the reason. No SPEC changed in this session. Second commit "T211: hand-off spec".
+- **Next step:** the spec gate, round 2. Then the follow-up tasks of `src/tax-command/SPEC.md` § Out of scope; the first waits for `projectTax` and for the loan interest of a year.
 - **Failing checks:** none known; no test or check was run, because only documents changed.
 - **Files changed:** `src/tax-command/SPEC.md`, `src/tax-command/CLAUDE.md`, `src/tax/SPEC.md`, `src/tax/CLAUDE.md`, `src/loan-interest/SPEC.md`, `src/loan-interest/CLAUDE.md`, `src/secret-refs/SPEC.md`, `src/secret-refs/CLAUDE.md`, `docs/STATUS.md`, this file.
 
@@ -84,3 +85,8 @@ Decided in the spec phase (unattended, so each is the recommended option):
 - The reasons of a loan follow the draft in `src/loan-interest/SPEC.md`. That file now says that its next spec task also changes this one when they change. [U]
 - 12 acceptance criteria, so no further split. The entry file and the runbook are tasks of their own. [U]
 - The examples were worked out by hand from Q1 and X1; no code has run them. [U]
+- **Approved criteria that were changed or loosened, each with its reason.** There is one. SR1 in `src/secret-refs/SPEC.md`, loosened: `src/tax-command/start.ts` is added to the non-test files that may import `src/secret-refs`. Reason: with a
+  configured loan the command opens the store for the loan interest, and for that it must resolve `store.path_ref` and `store.key_ref`, as the loan command does. What keeps it narrow: it is the only file of the module that may (TX1), the secrets are
+  opened only when a loan is configured (TX3), no secret is in the output (TX11), and the rest of SR1 is unchanged. How secrets are stored does not change. The amendment of SR1 follows those for the earlier commands, and the approved test of SR1
+  changes only in the task that builds `runTaxCommand`, where the test-writer adds the file to its list. [U]
+- The change in `src/tax/SPEC.md` § Out of scope loosens no criterion: it replaces the follow-up line for this spec with a reference to it. What that line left open is decided above: the name, and what is printed without amounts. [U]
