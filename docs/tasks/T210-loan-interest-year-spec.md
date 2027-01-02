@@ -66,7 +66,7 @@ Loan interest, the reading:
 - [ ] YR6 When an import is saved between any two store calls, the read succeeds, and the records of an account hold every record of the import that saved its `importedTo`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; ready for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the task is split after the runner's check of its size. `src/loan-interest/SPEC.md` now specifies the planned payment days (DL1 to DL6) and the reading (YR1 to YR6), 12 criteria. The interest itself is a draft at its end, marked as not approved and without
   criteria, with a follow-up spec task and a code task in § Out of scope. Its `CLAUDE.md` and the lines in `src/tax` and `src/loans` agree with that. No rule, type or example changed in the split. Commits: two with the subject "T210: hand-off spec".
 - **Next step:** the gate. After the merge, the follow-up tasks of `src/loan-interest/SPEC.md` § Out of scope, in their order. The first two wait for nothing. The third, a spec, waits for two facts: `pnpm task facts tax.interest_deduction.timing` and
