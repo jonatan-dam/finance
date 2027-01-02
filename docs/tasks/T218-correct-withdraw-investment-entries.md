@@ -60,8 +60,20 @@ L1 to L24 are in `src/planner-web/SPEC.md` § Synthetic examples. § Acceptance 
       with corrections and withdrawals, also of funds, among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T218-plan.md`, with 5 steps and no open question. Commit: `T218: hand-off plan`.
+- **Phase and state:** implement phase done; all 5 steps of `docs/tasks/T218-plan.md` are finished.
+- **Done:** steps 1 to 4 in `T218: share the messages, the reading of fields and the making of documents between forms` and
+  `T218: correct and withdraw investment entries`. Step 5 (all checks and both searches) needed no fix in the code.
+- **Next step:** the review and the security pass. Outside the AI sandbox, run `pnpm check` once in full.
+- **Failing checks:** `pnpm check` as one command does not pass inside the AI sandbox, so each part was run by itself:
+  - `pnpm test`: 21247 tests pass, 9 fail. All 9 are B11 and B14 in `src/actual-sync`, which `docs/STATUS.md` § Known limits names for the sandbox.
+  - `pnpm format:check`: one error, permission denied on `.mcp.json`. That file is a placeholder of the sandbox and is not tracked. No formatting
+    error was reported, and the same check on `src`, `tests`, `config`, `data` and `package.json` passes.
+  - Pass: `pnpm typecheck`, `pnpm lint`, `pnpm test:tools` (474 tests), `pnpm test:golden` (11 tests), `pnpm fixtures:check`, `pnpm secrets:scan`, `pnpm public:check`.
+- **Searches of step 5:** this phase changed no test, helper, fixture, SPEC, `CLAUDE.md`, `package.json` or `client-files.ts`. No page has a link or a text about
+  renaming, withdrawing or bringing back a fund.
+- **Files changed:** in `src/planner-web/`: `investment-messages.ts`, `investment-correction-pages.ts`, `investment-corrections.ts` (new), `investment-input.ts`,
+  `investment-entries.ts`, `investment-form-pages.ts`, `investment-forms.ts`, `investment-pages.ts`, `routes.ts`, `types.ts`, `scenarios.ts`, `handler.ts`;
+  also `docs/STATUS.md` and this file.
 - **Done before, in the tests phase:** tests for W162 to W171. Commit: `T218: hand-off tests`. New files in `src/planner-web/`:
   - `planner-web.corrections-routes.test.ts`: W162 (L1 to L3).
   - `planner-web.corrections-pages.test.ts`: W163 (L4), the pages of W166 (L12, L13), W170.
@@ -73,14 +85,6 @@ L1 to L24 are in `src/planner-web/SPEC.md` § Synthetic examples. § Acceptance 
   - "`index.ts` exports nothing new" is checked by the unchanged `planner-web.exports.test.ts`.
 - Proof: 435 tests in 12 files pass with the throwaway implementation. Shown to fail: 221 on the stubs, 9 on 7 deliberate faults, 0 by the type check only. Not checked (names that existed before): 205.
 - **No stub was committed:** the section adds no function to the public API. The four names of `RouteName` are left to the implementation, because `src/planner-web/scenarios.ts` has a table over the route names, so adding them alone breaks the type check.
-- **Implement phase (newest state; the lines above are from earlier phases):** in progress. Steps 1 to 4 of the plan are done, step 5 is not. Commits:
-  `T218: share the messages, the reading of fields and the making of documents between forms` and `T218: correct and withdraw investment entries`.
-- **Next step:** step 5 of the plan: run every part of `pnpm check` as § Check commands of the plan lists them, and the two searches of step 5 (no test, helper, fixture
-  or SPEC changed in this phase; no page about renaming or withdrawing a fund). Then update `docs/STATUS.md` (not done yet: it still says "plan phase done") and finish.
-- **Failing checks:** none known. `pnpm typecheck` and `pnpm lint` pass, and `pnpm test src/planner-web` passes (2369 tests in 71 files). Not run in this phase: `pnpm format:check`, `pnpm secrets:scan`,
-  the whole `pnpm test`, `pnpm test:tools`, `pnpm test:golden`. `fixtures:check` and the public check passed in the commit hook.
-- **Files changed in the implement phase:** in `src/planner-web/`: `investment-messages.ts`, `investment-correction-pages.ts`, `investment-corrections.ts` (new), `investment-input.ts`, `investment-entries.ts`,
-  `investment-form-pages.ts`, `investment-forms.ts`, `investment-pages.ts`, `routes.ts`, `types.ts`, `scenarios.ts`, `handler.ts`; and this file.
 - Hint for the shell: the guard refuses a command with `>` or `=>` in its text, and compound commands with background jobs need an approval that nobody can give. Start independent checks as separate calls.
 
 ## Before first use
