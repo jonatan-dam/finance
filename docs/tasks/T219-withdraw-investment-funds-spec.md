@@ -66,7 +66,7 @@ helpers that the task changes.
       with funds that were renamed, withdrawn and brought back among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the draft is checked against the code and the tests after T218, completed, and moved to § Renaming, withdrawing and bringing back a fund (anchor `withdrawing-funds`), with W172 to W182, seven invariants and L25 to L40. Commit:
   `T219: hand-off spec`.
 - **Next step:** the spec gate. After the merge, a task file for the code: "Planner web: rename, withdraw and bring back funds (code)", the first `Follow-up task:` line for investments in § Out of scope of `src/planner-web/SPEC.md`.
