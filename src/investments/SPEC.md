@@ -754,10 +754,11 @@ Later pieces, in the order in which they must be built:
 - Investments: read a file with entries (T140, IF1 to IF12, done). It built § File.
 - Planner web: page that shows the investment overview (T141, spec only: `src/planner-web/SPEC.md` § Investments, done). It settles the routes, the texts and the marks.
 - Planner web: the page for the investment overview (built by T214: W116 to W127 there).
-- Planner web: forms for investment entries (T215, spec only: `src/planner-web/SPEC.md` § Investment forms). It settles how each entry is made, corrected and withdrawn, among them the way to enter a sale
-  in full with its value of 0, and how a withdrawn fund is brought back.
+- Planner web: forms for investment entries (T215, spec only: `src/planner-web/SPEC.md` § Investment forms). It settles how each entry is made, among them the way to enter a sale in full with its
+  value of 0. How entries are corrected and withdrawn, and how a withdrawn fund is brought back, is only a draft there.
 - Follow-up task: Planner web: enter investments by hand (W151 to W161 there).
-- Follow-up task: Planner web: correct and withdraw investments (W162 to W172 there).
+- Follow-up task: Planner web: correct and withdraw investments (spec). It completes that draft and writes its criteria.
+- Follow-up task: Planner web: correct and withdraw investments (code).
 - Follow-up task: Planner web: bring in a file with investment entries. It settles how the file reaches the server, because a request body may have 65 536 bytes today, and shows the result
   before anything is saved. It also settles what the user sees when the result has changed between showing and saving (§ File › Result), and the text for each rule of a row.
 - Follow-up task: Runbook: enter investments by hand and from a file. For a file: how a spreadsheet writes the days, the amounts and the `;` that § File asks for.

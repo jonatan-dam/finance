@@ -39,11 +39,11 @@ Not in this task:
 - Any write to Actual Budget, and any change to the access token, the sessions, the security headers or the address on which the page listens.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-This task has no code. Two follow-up tasks meet these criteria. K1 to K23 and L1 to L22 are in `src/planner-web/SPEC.md` § Synthetic examples.
+These are the criteria of the first part, entering. A follow-up task builds it; this task itself has no code. K1 to K23 are in `src/planner-web/SPEC.md` § Synthetic examples. Correcting and withdrawing
+has no criteria here: it is a draft in that file, for a follow-up spec task (see Decisions).
 
-Entering (first building task):
 - [ ] W151 `PlannerWebDeps` requires `today`, `RouteName` has the four names, and `index.ts` exports nothing new. The handler calls `today`
-      once for each POST that reaches step 7, and never otherwise. With `runPlannerWeb` and `io.now` at 2030-06-30T21:59:59.999Z and
+      once for each POST that reaches step 6, and never otherwise. With `runPlannerWeb` and `io.now` at 2030-06-30T21:59:59.999Z and
       `sync.timezone` `Europe/Oslo`, an entry for 2030-07-01 is refused, and 1 ms later it is saved and is there after a new start. With
       a `today` that throws, the answer is 500 `internal-error` and `add` is not called.
 - [ ] W152 Routes: each case of K1 gives the stated status, route and event, with the security headers. For none of them is `add` called, and a
@@ -63,39 +63,21 @@ Entering (first building task):
 - [ ] W160 Links and markup: the overview and the fund page have exactly the stated links in the stated places, also without a fund and with
       amounts that are too large, and "Opening holding" only when no opening counts. W16 holds for every new page, and none has a `script`.
       A name, a group, a day and an amount with `<>&"'` appear only as entities. No log entry holds an id, a kind, a name, an amount or a day.
-- [ ] W161 Property tests (fast-check) check every invariant marked T215 in § Invariants for the forms of this task, over lists of 0 to 40
-      documents for 1 to 5 funds.
-
-Correcting and withdrawing (second building task):
-- [ ] W162 Routes: `RouteName` has the eight names. L1 gives the stated status, route and event, with the security headers, and without a call of `add`.
-- [ ] W163 Links: the fund page has "Change name or group", "Withdraw fund" and the column "Change" with both links for each opening,
-      movement and value, also when amounts are too large. The overview has "Withdrawn funds" exactly when a fund is withdrawn, with the
-      newest name of each in the stated order.
-- [ ] W164 Forms: each correction form holds what counts now in its fields (L2), with the stated title, note, button and link.
-- [ ] W165 Corrections of a fund, an opening and a movement: L3 to L6 give one call of `add` with exactly the stated documents, 303 and the
-      stated `location`.
-- [ ] W166 Corrections of a value: L7 to L9 give the stated documents, in the stated order and in one call of `add`, or the stated refusal.
-- [ ] W167 Withdrawal pages: L10 to L12 show the stated entry, number of entries and notes. The GET saves nothing.
-- [ ] W168 Withdrawals: L13 gives the stated document and `location` for each kind, and the entry is then on no page and in no figure.
-- [ ] W169 Bringing back: L14 to L16 give the stated page, documents and refusal. The entries of the fund count again, but not those that were
-      withdrawn themselves.
-- [ ] W170 Refusals: for each form of this task the rules for days, amounts, names, groups, funds and types give 422 with the stated
-      message and the typed text. A posted fund or type that is not in the list gives the form with "Choose a fund" or "Choose a type" selected (L17).
-- [ ] W171 Twice and changed: L18 to L22 give the stated status, and the stated documents are added. W159 and the rules for markup and the log of
-      W160 hold for the routes of this task.
-- [ ] W172 Property tests (fast-check) check every invariant marked T215 in § Invariants for all forms, over lists of 0 to 40 documents for 1 to
-      5 funds, with corrections, withdrawals and funds that were brought back.
+- [ ] W161 Property tests (fast-check) check every invariant marked T215 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds,
+      with corrections and withdrawals among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** spec, done; waits for the spec gate.
-- **Done:** § Investment forms of `src/planner-web/SPEC.md`, with its criteria, invariants, examples, out of scope and open questions; the matching lines in `src/investments/SPEC.md`; the rules in
-  `src/planner-web/CLAUDE.md`. Commit "T215: hand-off spec".
-- **Next step:** the spec gate. After the merge, task files for the two building tasks: "Planner web: enter investments by hand" (W151 to W161), then "Planner web: correct and withdraw investments" (W162 to W172).
+- **Done:** the task is split after the runner's check of its size. § Investment forms of `src/planner-web/SPEC.md` now specifies only entering: 11 criteria (W151 to W161), K1 to K23, invariants, out of scope and open
+  questions. Correcting and withdrawing is a draft at the end of that file, marked as not approved and without criteria. `src/investments/SPEC.md` and `src/planner-web/CLAUDE.md` agree with that. Commits: two with the
+  subject "T215: hand-off spec".
+- **Next step:** the spec gate. After the merge, task files for the follow-up tasks of § Out of scope, in their order: "Planner web: enter investments by hand" (W151 to W161), then the spec that completes the draft, then its code.
 - **Failing checks:** none. `pnpm run public:check` passes. No tests were run, because only documents changed.
 - **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/investments/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Before first use
 - "Manual check for T215" in `src/planner-web/SPEC.md`, once the forms are built.
+- Enter own figures only when correcting and withdrawing is built too.
 
 ## Decisions and assumptions (with labels)
 - This spec waits for T214, because the forms stand on or are linked from its pages, and both change the same SPEC and the same approved tests. [U]
@@ -104,7 +86,12 @@ Correcting and withdrawing (second building task):
 - No decision of the owner is needed: ADR 0023 already lets the page save these entries through the store, and there is no new host, port, secret or dependency. [V] (`docs/adr/0023-investment-overview-entered-data.md`)
 - The risk is money, because amounts are read and stored. The forms also write, so the tasks that build them need the security pass that ADR 0023 asks for. [U]
 - The run was unattended, so each choice below is the recommended one. [U]
-- The section has 22 criteria, so the building is two tasks: entering (W151 to W161), then correcting and withdrawing (W162 to W172). Each can be tested and merged on its own. [U]
+- Split after the runner's check of the size (22 criteria, at most 12), in the same way as T210. This task keeps entering (W151 to W161), which can be built, tested and merged on its own. Correcting and withdrawing
+  goes to a follow-up spec task. This differs from the goal, which asks for both in one section. [U]
+- The criteria W162 to W172 of the last session were never approved, and are removed from the SPEC and from this file. Their rules, texts and examples (L1 to L22) stay in the SPEC as a draft marked as not approved,
+  because the follow-up task starts from it. The lines below on correcting, withdrawing and bringing back are part of that draft. [U]
+- The steps of a POST are 11 in place of 12: the step for a withdrawal is in the draft. No other rule for entering changed in the split. [U]
+- Until correcting is built, a wrong entry cannot be corrected on a page. So the user of the app should enter own figures only after that; the runbook comes later too. [U]
 - Each form has a page of its own, and the two existing pages only get links. They stay free of forms, and few approved tests change. [U]
 - A hidden `revision`, the number of stored documents when the form was opened, shows what was saved since. Entries are only added, so nothing new is stored for it. [U]
 - Entering never replaces an entry that counts: a second opening, or another value for the same day, is refused. Correcting has its own form. [U]
