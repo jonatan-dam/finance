@@ -73,9 +73,15 @@ L1 to L24 are in `src/planner-web/SPEC.md` § Synthetic examples. § Acceptance 
   - "`index.ts` exports nothing new" is checked by the unchanged `planner-web.exports.test.ts`.
 - Proof: 435 tests in 12 files pass with the throwaway implementation. Shown to fail: 221 on the stubs, 9 on 7 deliberate faults, 0 by the type check only. Not checked (names that existed before): 205.
 - **No stub was committed:** the section adds no function to the public API. The four names of `RouteName` are left to the implementation, because `src/planner-web/scenarios.ts` has a table over the route names, so adding them alone breaks the type check.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm test src/planner-web` fails on 221 new and amended tests in 10 files until the code is there, as intended. The type check passes.
-- **Files changed in the plan phase:** `docs/tasks/T218-plan.md` (new), `docs/STATUS.md`, this file.
+- **Implement phase (newest state; the lines above are from earlier phases):** in progress. Steps 1 to 4 of the plan are done, step 5 is not. Commits:
+  `T218: share the messages, the reading of fields and the making of documents between forms` and `T218: correct and withdraw investment entries`.
+- **Next step:** step 5 of the plan: run every part of `pnpm check` as § Check commands of the plan lists them, and the two searches of step 5 (no test, helper, fixture
+  or SPEC changed in this phase; no page about renaming or withdrawing a fund). Then update `docs/STATUS.md` (not done yet: it still says "plan phase done") and finish.
+- **Failing checks:** none known. `pnpm typecheck` and `pnpm lint` pass, and `pnpm test src/planner-web` passes (2369 tests in 71 files). Not run in this phase: `pnpm format:check`, `pnpm secrets:scan`,
+  the whole `pnpm test`, `pnpm test:tools`, `pnpm test:golden`. `fixtures:check` and the public check passed in the commit hook.
+- **Files changed in the implement phase:** in `src/planner-web/`: `investment-messages.ts`, `investment-correction-pages.ts`, `investment-corrections.ts` (new), `investment-input.ts`, `investment-entries.ts`,
+  `investment-form-pages.ts`, `investment-forms.ts`, `investment-pages.ts`, `routes.ts`, `types.ts`, `scenarios.ts`, `handler.ts`; and this file.
+- Hint for the shell: the guard refuses a command with `>` or `=>` in its text, and compound commands with background jobs need an approval that nobody can give. Start independent checks as separate calls.
 
 ## Before first use
 - "Manual check for T217" in `src/planner-web/SPEC.md`: correct and withdraw an entry of each kind in a current browser with `pnpm finance:demo`, which has invented entries only.
