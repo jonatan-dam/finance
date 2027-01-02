@@ -15,7 +15,8 @@ Budget or to real transactions. Results are estimates for planning, not financia
 
 Two more pages show the investment overview of `src/investments` (§ Investments, ADR 0023). The forms to enter
 its entries are in § Investment forms (T215, built by T216). Those to correct and withdraw them are in § Correcting and withdrawing
-investments (T217, built by T218). Renaming, withdrawing and bringing back a fund is only a draft at the end of this file.
+investments (T217, built by T218), and those to rename, withdraw and bring back a fund in § Renaming, withdrawing and bringing back a fund
+(T219, spec only).
 
 ## Public API (TypeScript signatures)
 
@@ -91,7 +92,10 @@ export type RouteName =
   | "investment-fund-form" | "investment-fund-add" | "investment-entry-form" | "investment-entry-add"
   // T217 (§ Correcting and withdrawing investments)
   | "investment-entry-edit-form" | "investment-entry-edit"
-  | "investment-entry-withdraw-form" | "investment-entry-withdraw";
+  | "investment-entry-withdraw-form" | "investment-entry-withdraw"
+  // T219 (§ Renaming, withdrawing and bringing back a fund)
+  | "investment-fund-edit-form" | "investment-fund-edit"
+  | "investment-fund-withdraw-form" | "investment-fund-withdraw";
 
 export type LogEvent =
   | "login" | "login-refused" | "logout" | "session-expired" | "host-refused" | "csrf-refused"
@@ -1611,8 +1615,8 @@ array is overwritten with zeros as soon as `openStore` has settled. The file is 
 
 With these forms the user of the app enters funds and entries by hand (ADR 0023). T215 writes no code; T216 builds this
 section (W151 to W161). Correcting and withdrawing an entry has a section of its own (§ Correcting and withdrawing investments, built by
-T218). Renaming, withdrawing and bringing back a fund is only a draft so far (§ Draft at the end of this file). Until that is built, no
-page has a form, a link or a text about it.
+T218), and so has renaming, withdrawing and bringing back a fund (§ Renaming, withdrawing and bringing back a fund, T219). Until that is
+built, no page has a form, a link or a text about it.
 
 Each entry is checked by `createInvestmentDocument` (`src/investments/SPEC.md` § Entry rules) and saved with `add` of
 `investmentEntries`. Nothing stored is deleted or changed. The forms are plain HTML and need no script. Each form has a page of its own, so the two pages of § Investments still have no form but the logout
@@ -1794,8 +1798,8 @@ the code.
 ### Correcting and withdrawing investments (T217)
 
 With these forms the user of the app corrects or withdraws an entry: an opening, a movement or a value (ADR 0023). T217 writes no code;
-T218 builds this section (W162 to W171). Renaming, withdrawing and bringing back a fund is not part of it: that is only a draft,
-which a spec of its own completes (§ Draft at the end of this file). The entries do not need it. No page can withdraw a fund before that is built, but
+T218 builds this section (W162 to W171). Renaming, withdrawing and bringing back a fund is not part of it: that has a section of its own
+(§ Renaming, withdrawing and bringing back a fund, T219). The entries do not need it. No page can withdraw a fund before that is built, but
 a stored list can hold a withdrawn fund, and the rules below cover it.
 
 The section builds on § Investment forms, and its rules hold here too unless this section says otherwise. A correction or a withdrawal is a
@@ -1949,6 +1953,145 @@ not planned.
 - § Investment forms: "`today` once in each POST that reaches step 6, and in no other request" is for the forms of that section. Here it
   is step 7.
 - What § Investment forms says under **Existing rules that change** about `add` and `list` holds for the routes of § Correction routes too.
+
+<a id="withdrawing-funds"></a>
+
+### Renaming, withdrawing and bringing back a fund (T219)
+
+With these forms the user of the app changes the name or the group of a fund, withdraws a fund, and brings a withdrawn fund back (ADR 0023).
+T219 writes no code; a follow-up task builds this section (W172 to W182, § Out of scope).
+
+The section builds on § Investment forms and § Correcting and withdrawing investments, and their rules hold here too unless this section
+says otherwise. Each of the three is one new `fund` document that counts instead of the older one (`src/investments/SPEC.md` § Stored
+documents). Nothing stored is deleted or changed, and the entries of the fund are not written again. ADR 0010, ADR 0013 and ADR 0023 hold
+unchanged. There is no new port, host, secret, dependency, config option or field of `PlannerWebDeps`. `index.ts` exports nothing new,
+`LogEvent` gets nothing, and `RouteName` gets the names below. The pages of the forms need no script, and none of them calls
+`investmentOverview`, so they also work when amounts are too large to calculate.
+
+#### Fund routes
+
+| Routes (GET, POST) | Path | Form |
+|---|---|---|
+| `investment-fund-edit-form`, `investment-fund-edit` | `/investments/funds/<fund id>/edit` | The name and the group of a fund; it also brings back a withdrawn fund |
+| `investment-fund-withdraw-form`, `investment-fund-withdraw` | `/investments/funds/<fund id>/withdraw` | Withdraw a fund |
+
+- `<fund id>` has the form of § Investment routes. Any other shape is an unknown path: 404, `unmatched`.
+- Another method gives 405 with `Allow: GET, POST` and the GET route. The query string has no meaning. A log entry has the route name only.
+- **The key of the path** is that of the `fund` document with this id.
+- **A withdrawn fund** is one whose newest stored `fund` document has null. An id without a stored `fund` document is no fund at all. In a list
+  that `readInvestments` accepts, each withdrawn fund has an older `fund` document with content.
+- The page of a fund (§ Fund page) is 404 for a withdrawn fund, as before. Only its `edit` page can be opened.
+
+**Links on the fund page**: "Change name or group" to `edit` and "Withdraw fund" to `withdraw`, in this order and with a space between them, in
+one paragraph right after the line with the group, also when amounts are too large.
+
+**Withdrawn funds on the overview page**: when at least one fund is withdrawn, the heading "Withdrawn funds" stands right before "Add a fund".
+- Below it stand the note "These funds do not count. Open one to bring it back with its entries." and a list with one link per withdrawn fund
+  to its `edit` page. The text of the link is the name in the newest `fund` document of the fund that has content.
+- The funds stand in the order in which their ids were first added. Two withdrawn funds can have the same name; each has its own link.
+- The part is there also when no fund counts and when amounts are too large. "No funds are entered yet." stays the text when no fund counts.
+- It is a list and no table, and has no figure, mark or bar. Without a withdrawn fund neither the heading nor the note is there.
+
+#### Fund fields
+
+| Form | Fields that the user fills in, in this order | Hidden fields | The GET gives 200 when |
+|---|---|---|---|
+| `edit` | `name`, `group` | `revision` | a stored `fund` document has the id: a fund that counts, or a withdrawn one |
+| `withdraw` | none | `revision` | the fund counts |
+
+Each form also has `csrf`. `revision`, `name` and `group` are made and read as in § Form fields, with the labels `Name` and `Group`. A group
+that is empty after `trim` means no group.
+
+- **Filled in**: `name` and `group` hold what counts now. For a withdrawn fund they hold what its newest `fund` document with content holds. A
+  group that is null is an empty field.
+- **Titles**: "Change name or group", also for a withdrawn fund; "Withdraw fund".
+- **Note of `edit`**: that of a new fund in § Form fields.
+- **Line of `edit`, only for a withdrawn fund**, right before the note: "This fund is withdrawn. Saving brings it back with its entries."
+- **Lines of `withdraw`**: § Withdrawing a fund.
+- **Button**: "Save"; "Bring back" on the `edit` page of a withdrawn fund; "Withdraw" on a withdrawal.
+- **Last link**: "Back to the fund"; "All investments" on the `edit` page of a withdrawn fund.
+
+**GET of a form** calls `list` once and never `add` or `today`. An error of `list` and `stored-invalid` are answered as in § Investment
+routes. When the last column of the table does not hold, it is 404 as for an unknown path, with the logout form. The event is null for
+200 and 404.
+
+#### Saving a fund
+
+| Form | Document, added with one call of `add` |
+|---|---|
+| `edit` | the `fund` with the id of the path, the name and the group |
+| `withdraw` | the `fund` with the id of the path and null |
+
+After the checks of § Request pipeline (host, route, session, body, CSRF), a POST goes through these steps. They take the place of the
+table in § Saving a correction for these forms. The first one that holds gives the answer. `list` is called once, `add` only when none of
+steps 1 to 8 holds, and `today` once in each POST that reaches step 6 and in no other: a fund has no day, but
+`createInvestmentDocument` asks for it.
+
+| Step | Case | Status | Event | Answer |
+|---|---|---|---|---|
+| 1 | `list` gives an error | 500 | `storage-error` | as in § Investment routes |
+| 2 | `readInvestments` gives `stored-invalid` | 500 | `investments-error` | as in § Investment routes |
+| 3 | No stored `fund` document has the id of the path | 404 | null | as for an unknown path, with the logout form |
+| 4 | `revision` does not match `^(?:0\|[1-9][0-9]{0,8})$` | 422 | null | Page "Not saved": "The form was not complete, so nothing was saved. Open it again." |
+| 5 | The form is `withdraw`, and the fund is withdrawn | 303 | null | as after saving |
+| 6 | `createInvestmentDocument` refuses the document | 422 | null | The form again, with the message (below) |
+| 7 | The form is `edit`, and the fund counts with the same name and the same group | 303 | null | as after saving |
+| 8 | The fund was changed since the form was opened (below) | 409 | null | Page "Not saved", with the text of step 8 of § Saving |
+| 9 | `add` gives an error | 500 | `storage-error` | Page "Error", as in step 10 of § Saving |
+| 10 | `add` is `ok` | 303 | null | `location` below |
+
+- **Step 3** does not ask whether the fund counts. So a withdrawal that is sent twice, and a form that brings a fund back, are not answered
+  with 404.
+- **Step 6** can hold for `edit` only, for its name or its group. For `withdraw` the fund counts once step 5 is passed, and no rule refuses it then. So the
+  page of `withdraw` never comes back with a message.
+- **Step 6 shows the form again only when it can still be saved.** When step 8 would hold, the answer is that of step 8.
+- **Step 7** compares the document of step 6, whose name and group have no white space at the ends, with what counts.
+- **Step 8** holds when `revision` is above the number of stored documents, or when a `fund` document with the id of the path stands after the
+  first `revision` ones. So sending an old page again never brings back a withdrawn fund or an older name, and never withdraws a fund that was
+  brought back since. That the fund does not count is no reason of its own: the `edit` form of a withdrawn fund must be saved.
+- **Two requests at the same moment** can both read before either adds. Both are then saved, and the later one counts. Two funds can then have
+  one name (`src/investments/SPEC.md` § Entry rules). Nothing stored is lost. While two funds that count have one name, `edit` of either is refused with
+  the message for the name until the user types another one, also when only the group was changed.
+
+**`location`** is the page of the fund after `edit`, and `/investments` after `withdraw`.
+
+The page "Not saved" has the link "Back to the fund" when the fund counts, else "All investments". "Error" of step 9 has "All investments".
+
+**Messages** are the three of § Saving for the name and the group: `invalid-input` `name`, `name-taken` and `invalid-input` `group`. With
+"Nothing was saved." the message stands in the same box. The typed text stands in the fields again, escaped, `revision` is the one that
+was posted, and the title, lines, note, button and last link are those of the form as it was opened.
+
+**Reading the stored documents**: besides their number and their keys, these forms and the part "Withdrawn funds" use whether the newest `fund`
+document of an id has null, and the name and the group in its newest one with content. What counts always comes from
+`readInvestments`.
+
+#### Withdrawing a fund
+
+A withdrawal is saved only from its page, which shows, in this order:
+- the line `Fund: <name>`;
+- the line `<n entries> will no longer count with it.`, where `<n entries>` is `1 entry` or, for example, `2 entries`. It is the number of the
+  entries that count for the fund now: its opening, its movements and its values. Without any, the line is "It has no entries." instead;
+- the note "The fund and its entries stay stored and are not deleted. To undo this, open it under Withdrawn funds on the overview."
+
+An entry that is saved for the fund after this page was opened does not stop the withdrawal: step 8 looks only at the fund itself. The
+entry stays stored and comes back with the fund.
+
+#### Bringing back a fund
+
+The user opens the fund under "Withdrawn funds" and sends its `edit` form, unchanged or with another name or group.
+- Every entry of the fund that was not withdrawn itself counts again, and the fund has its old place among the funds.
+- An entry that was withdrawn itself stays withdrawn. A movement that was corrected to another fund stays there.
+- When another fund that counts has the name by now, the form is refused with `Name: another fund has this name`, and the user types
+  another name. The name of a fund that is withdrawn can be given to another fund.
+
+#### Existing rules that change (T219)
+
+- § Overview page: the part "Withdrawn funds" stands between its part 4, or what stands in place of the parts 2 to 4, and the link "Add a fund".
+- § Fund page: the paragraph with the two links stands at the end of its part 1, after the line with the group.
+- § Investments: "Every figure comes from `readInvestments` and `investmentOverview`" still holds. The names under "Withdrawn funds" are no
+  figures, and come from the stored documents.
+- § Correcting and withdrawing investments: "Reading the stored documents" there is for the forms of that section.
+- What § Investment forms says under **Existing rules that change** about `add` and `list` holds for the routes of § Fund routes too.
 
 <a id="baseline-from-stored-data"></a>
 
@@ -3000,6 +3143,56 @@ this section.
 - [ ] W171 Property tests (fast-check) check every invariant marked T217 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds,
       with corrections and withdrawals, also of funds, among the stored documents.
 
+### Renaming, withdrawing and bringing back a fund (T219)
+
+T219 writes no code. A follow-up task builds § Renaming, withdrawing and bringing back a fund and meets W172 to W182. Tests use the handler
+with an in-memory `InvestmentEntryRepository` and a fixed `today`. The examples are L25 to L40.
+
+**Approved tests that change.** In its tests phase the task that builds the section changes these tests and helpers, and no other (compared
+with the code and the tests on 2027-01-02, after T218). New test files and new helper files are allowed, and so are new functions in
+`tests/helpers/planner-web-forms.ts`, `tests/helpers/planner-web-corrections.ts` and `tests/helpers/planner-web-investments.ts`.
+- `tests/helpers/planner-web.ts`: `LoggedRoute` and `tour` get the four new routes. So in `planner-web.logging.test.ts` "the tour covers
+  every route name and every event" has 30 route names in place of 26. It still has 11 events.
+- `planner-web.investments-routes.test.ts`: "PlannerWebDeps requires investmentEntries, and RouteName and LogEvent have exactly the names of
+  the SPEC" (four names), and "over every route: add is called only by a form that saves, and list once for each request that reaches an
+  investment page or form" (the new routes of `tour`).
+- `planner-web.forms-pages.test.ts`: "overview with %s: 'Add a fund' right before 'All scenarios'", only for its case "only a fund that was
+  withdrawn" (the new link); "fund page: after the tables the heading 'Add an entry' with the links, and 'Opening holding' only when no
+  opening counts" and "with amounts that are too large to calculate, both pages still have their links" (the two new links of the fund
+  page, which stand above all others).
+
+These stay as they are, although they are about the same pages:
+- The tests that T218 wrote in the five `planner-web.corrections-*.test.ts` files. Those of W170 read only the cells of the tables and the links with
+  exactly the text "Correct" or "Withdraw", and their overview has no withdrawn fund.
+- "%s: the overview has the notes, the text and the link, and none of the parts 2 to 4" in `planner-web.investments-errors.test.ts`, also for
+  its case "the only fund was withdrawn".
+- The two tests "whatever its method, path, query and body, with and without a session": none of their paths is a route of this section.
+
+Criteria:
+- [ ] W172 Routes: each case of L25 gives the stated status, route and event, with the security headers. For none of them is `add` called, and a
+      401 has no name, group, amount or day in it. `RouteName` has the four new names, and `index.ts` exports nothing new.
+- [ ] W173 The forms: each GET of L26 and L28 has exactly the stated fields in their order, filled in as stated, with the title, lines, note,
+      button and last link, and `revision` is the number of stored documents. No GET calls `add` or `today`.
+- [ ] W174 Renaming: L27 gives one call of `add` with exactly the stated document, 303 and the stated `location`, and both pages then have the
+      new name and group and the same figures of the fund as before.
+- [ ] W175 Withdrawing: the pages of L28 have the stated number of entries. L29 saves the fund with null, and the overview and the page of the fund are
+      then as stated.
+- [ ] W176 Withdrawn funds: the part is on the overview exactly when a fund is withdrawn, in the stated place, with the note and the stated
+      links in their order (L29 to L31), also when no fund counts and when amounts are too large. A fund that was renamed before it was
+      withdrawn has its newest name there.
+- [ ] W177 Bringing back: L31, L33 and L39 give the stated documents, entries and figures, and the fund has its old place among the funds.
+- [ ] W178 Refusals: L32 and L34 give 422 with exactly the stated message. The form comes back with the typed text, with `revision` as posted
+      and with the button and last link that it had. `add` is not called, and no message holds what was typed.
+- [ ] W179 Twice and changed: L35 to L39 give the stated status and link, and only the stated documents are added.
+- [ ] W180 Order and errors: a POST for which several steps hold gets the answer of the first one (L40). Each kind of `RepositoryError` from
+      `list` and from `add`, and `stored-invalid`, gives the stated status, event and text. A POST calls `list` at most once, and `today` once
+      exactly when it reaches step 6. With a `today` that throws, the answer is 500 `internal-error` and `add` is not called.
+- [ ] W181 Links and markup: the fund page has the two links in the stated place, also with amounts that are too large. W16 holds for every new
+      page, and none has a `script`. A name and a group with `<>&"'` appear only as entities, under "Withdrawn funds" too. No log entry
+      holds an id, a name or a group.
+- [ ] W182 Property tests (fast-check) check every invariant marked T219 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds,
+      with funds that were renamed, withdrawn and brought back among the stored documents.
+
 ### Baseline from stored data (T132)
 
 Page tests pass a fake `stored`. Startup tests use a synthetic store that the test fills. "View V" is that of
@@ -3127,7 +3320,7 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
   is above 0, the widths by fund add up to 100 %. When at least one fund also has a group, the widths by group add
   up to 100 % too; without one there is no bar by group.
 - (T141) No request, whatever its method, path, query and body, causes a call of `add`. Amended by T215: apart from a POST to a route
-  of § Investment forms. Amended by T217: or to a route of § Correction routes.
+  of § Investment forms. Amended by T217: or to a route of § Correction routes. Amended by T219: or to a route of § Fund routes.
 - (T215) For any stored list that `readInvestments` accepts, and any POST to a form route: `add` is called at most once. When the
   answer is not 303, the stored documents are as before. After a 303 the stored list begins with the older documents, unchanged, and
   `readInvestments` accepts it.
@@ -3147,6 +3340,20 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
 - (T217) In a list that `createInvestmentDocument` made, for each entry that counts with a day from `EARLIEST_ENTRY_DAY` up to `today`: the
   form that corrects it, sent as it was opened, gives 303 and adds nothing.
 - (T217) After a withdrawal that gives 303, the newest stored document with the key of the path has null.
+- (T219) For any stored list that `readInvestments` accepts, and any POST to a route of § Fund routes: `add` is called at most once, with
+  one `fund` document that has the id of the path. When the answer is not 303, the stored documents are as before. After a 303 the
+  stored list begins with the older documents, unchanged, and `readInvestments` accepts it. A POST that gives 303, sent again right after, gives
+  303 with the same `location` and adds nothing. No message and no log entry holds a text that was typed, apart from what the fixed texts hold.
+- (T219) After any such POST, every other fund counts exactly when it did before, with the same name, group and entries and in the same order
+  among the others. A fund that counts before and after it has the same entries.
+- (T219) A POST to a route of § Fund routes adds nothing when a `fund` document with the id of the path was stored after its form was opened.
+- (T219) In a list that `createInvestmentDocument` made, for each fund that counts and whose name no other fund that counts has: its `edit` form,
+  sent as it was opened, gives 303 and adds nothing.
+- (T219) After a withdrawal that gives 303, the newest stored `fund` document with the id of the path has null. When nothing was stored between
+  opening its page and sending it, the number of entries that count in all funds together is then lower by exactly the number on that page.
+- (T219) In a list that `createInvestmentDocument` made: withdrawing a fund, and then opening its `edit` form and sending it as it was opened,
+  gives, when the last answer is 303, a list for which `readInvestments` has the same result as before the withdrawal.
+- (T219) Every fund with a stored `fund` document is either among the funds of the overview or under "Withdrawn funds", and never in both.
 - (T039) Whatever order the answers arrive in, the panel shows the answer to the latest request.
 - (T039) The client requests only same-origin paths from the page's `data-preview-source` and
   `data-preview`. Every text it shows comes from a response or from its fixed texts. It sets no
@@ -3525,6 +3732,35 @@ Where a fund is withdrawn or renamed, the test adds that document itself.
 | L23 | The correction of `m1` is opened; B is withdrawn; the form is sent with fund B | 422, `Fund: choose a fund from the list`, with "Choose a fund" selected |
 | L24 | POST to the correction `movements/m9` under A without `revision`; to that of `m1` without `revision` and without a day; with `revision` 9 and no day; with fund `fund-d` and no day; to `movements/m2` under A with the content of `m2` but 110 000 | 404; 422 "The form was not complete"; 409; 422 with the message for the day only; 409 |
 
+Renaming, withdrawing and bringing back a fund (T219). As for L1 to L24, and five more documents are stored, in this order: fund C, "Example
+fund C", without a group; its purchase `m3` on 03-01 of 50 000; its purchase `m4` on 03-02 of 60 000; `m4` with null; C with null. So
+13 documents are stored, and a form that is opened has `revision` 13. "Saved" means 303, one call of `add`, and as `location` the page of
+the fund, or `/investments` after a withdrawal. Each row, and each case in it, starts from the same 13 documents. Where the table
+says that something is renamed, withdrawn, corrected or added by another page, the test adds that document itself.
+
+| # | Request or form, and what is changed or typed | Expected |
+|---|---|---|
+| L25 | GET of `edit` and `withdraw` of A, and of `edit` of C; the same with `?x=1`. GET of `withdraw` of C, and of `edit` and `withdraw` of `fund-d`. GET of `edit/`, `Edit` and `withdraw/` of A, and of `edit` of `Fund-A` | 200, `investment-fund-edit-form` or `investment-fund-withdraw-form`, event null. 404, the stated route, event null. 404, `unmatched`. The cases of K1 for session, host, method, content type, size and CSRF hold for the paths of the first group too |
+| L26 | GET of `edit` of A; of C | "Example fund A" and `Stocks`, button "Save", link "Back to the fund", no line about a withdrawn fund. "Example fund C" and an empty group, the line for a withdrawn fund, button "Bring back", link "All investments" |
+| L27 | `edit` of A: `" Example fund D "`, group of two spaces | Saved: fund A, "Example fund D", null. The page of A then has the title "Example fund D", "No group" and still paid in `1 000,00 kr`. A is the first fund of the overview, and "By group" is gone |
+| L28 | GET `withdraw` of A; of C without the document that withdraws it; of a fund D that was just added | `Fund: Example fund A` and `3 entries will no longer count with it.`; `1 entry will no longer count with it.`; "It has no entries." Each has the note of § Withdrawing a fund |
+| L29 | Withdraw A | Saved: fund A with null. The overview then has B only, with the total paid in `6 000,00 kr` (before: `7 000,00 kr`), and "Withdrawn funds" with the links "Example fund A" and "Example fund C", in that order. The page of A is 404 |
+| L30 | The overview; the same without the document that withdraws C | "Withdrawn funds" with the note and the one link "Example fund C" to its `edit` page, right before "Add a fund". No such heading and note |
+| L31 | `edit` of C sent unchanged | Saved: fund C, "Example fund C", null. Its page has `m3`, with paid in `500,00 kr`, and not `m4`. It is the third fund of the overview, the total paid in is `7 500,00 kr`, and "Withdrawn funds" is gone |
+| L32 | A was renamed to "Example fund C"; `edit` of C is opened and sent unchanged; then with the name "Example fund E" | 422, `Name: another fund has this name`, button "Bring back", link "All investments". Saved: fund C, "Example fund E", null |
+| L33 | C counts again, `m3` is corrected to A, and C is withdrawn again; then `edit` of C is opened and sent unchanged | Saved: fund C, "Example fund C", null. `m3` counts for A, which has paid in `1 500,00 kr`, and C has no entry |
+| L34 | `edit` of A: name of two spaces; 101 letters `a`; "Example fund B"; group of 101 letters `a`; name of two spaces and that group | 422: the message for `name`; the same; `Name: another fund has this name`; the message for `group`; only the message for `name` |
+| L35 | The forms of L27, L29 and L31 sent twice. `edit` of A sent unchanged | The second time 303 to the same `location`, and nothing is added. 303 to the page of A, nothing is added |
+| L36 | `edit` and `withdraw` of A are opened; A gets another name; each form is sent | 409 with the link "Back to the fund", nothing is added |
+| L37 | `edit` of A is opened; A is withdrawn; the form is sent; the same with a name of two spaces | 409 with the link "All investments", nothing is added, both times |
+| L38 | `edit` of C is opened and sent; C is withdrawn again; the same page is sent again. `withdraw` of A is opened and sent; A is brought back; the same page is sent again | 409 for the second sending, nothing is added, both times |
+| L39 | `withdraw` of A is opened; a value of A on 04-30 of 120 000 is added; the form is sent; then `edit` of A is opened and sent unchanged | Saved: fund A with null. Saved: fund A, "Example fund A", "Stocks". A then has the value `1 200,00 kr` on `2030-04-30` and the gain `+200,00 kr` |
+| L40 | POST to `edit` of `fund-d` without `revision`; to `edit` of A without `revision` and with a name of two spaces; with `revision` 14 and that name; with `revision` 14 and unchanged; to `withdraw` of C with `revision` `x`; with `revision` 14; to `withdraw` of A with `revision` 14 | 404; 422 "The form was not complete"; 409; 303, nothing is added; 422 "The form was not complete"; 303 to `/investments`, nothing is added; 409 |
+
+Manual check for T219 (not a test): with `pnpm finance:demo` in a current browser, at 360 CSS pixels and at full width, with and without
+scripts: change the name and the group of a fund, withdraw it, find it under "Withdrawn funds" and bring it back. It is clear before the
+withdrawal what will no longer count, and the figures afterwards are those from before.
+
 Manual check for T217 (not a test): with `pnpm finance:demo` in a current browser, at 360 CSS pixels and at full width, with and without
 scripts: correct and withdraw an entry of each kind, and load a correction again after another fund was chosen: what counts now is
 selected again. The tables with the new column scroll in their own box, and it is clear what will no longer count before a withdrawal is
@@ -3679,7 +3915,7 @@ T039 adds no config option. The preview is always on, and the forms work the sam
 T043 adds none either: the rounding and the sign rules are fixed. T044 adds none: the sections always
 start closed, the colours are fixed, and light or dark mode follows the browser. T045 adds none. T046 adds
 none: live updates are always on where scripts run. T063 adds none: the check of the start cannot be turned off.
-T215 and T217 add none: the forms use `sync.timezone`, which exists.
+T215, T217 and T219 add none: the forms use `sync.timezone`, which exists.
 T110 adds none: the warning is always on where the live updates run. T141 adds none: the funds are private and are kept
 in the store, and the pages are there for everyone who uses the planner page.
 
@@ -3712,18 +3948,21 @@ the port is part of the private instance setup (ADR 0010).
   - Planner web: enter investments by hand (built by T216: W151 to W161). The forms write, so it needs the security
     pass of ADR 0023.
   - Planner web: correct and withdraw investments (T217, spec only: § Correcting and withdrawing investments). It settles how entries
-    are corrected and withdrawn. For funds there is only a draft.
+    are corrected and withdrawn.
   - Planner web: correct and withdraw investment entries (built by T218: W162 to W171). The forms write, so it needs the security
     pass of ADR 0023.
-  - Follow-up task: Planner web: rename, withdraw and bring back funds (T219, spec). It completes § Draft at the end of this file and writes its
-    criteria, after the code of the task above, whose steps of a POST and helpers it uses.
-  - Follow-up task: Planner web: rename, withdraw and bring back funds (code). It needs the security pass of ADR 0023 too.
+  - Planner web: rename, withdraw and bring back funds (T219, spec only: § Renaming, withdrawing and bringing back a fund). It settles how a
+    fund is renamed, withdrawn and brought back.
+  - Follow-up task: Planner web: rename, withdraw and bring back funds (code): W172 to W182. The forms write, so it needs the security
+    pass of ADR 0023.
   - Follow-up task: Planner web: bring in a file with investment entries.
   - Follow-up task: Runbook: enter investments by hand and from a file.
 - T215, not planned: a list of corrected or withdrawn entries; suggestions for a group, a day or an amount; a warning for two equal entries on one day, which can both be right; a
   check that nothing comes after a sale in full.
 - T217, not planned: a list of corrected or withdrawn entries; bringing back a single withdrawn entry; correcting several entries at once; a
   field that moves an opening to another fund; withdrawing a value with a day after today.
+- T219, not planned: joining two funds, or moving all entries of a fund to another one at once; a page that shows the entries of a withdrawn
+  fund; earlier names of a fund; renaming a group in all its funds at once; deleting a fund for good.
 - T141, not planned: prices from outside, charts over time, a target for how the value is divided, tax, sorting the
   funds, showing corrected or withdrawn entries, and figures about investments on the list page.
 - T039: charts over time (the planner gives one month, not a series); charts drawn by the server for
@@ -3833,6 +4072,10 @@ the port is part of the private instance setup (ADR 0010).
   the page is loaded again [L: no]; the manual check covers it, and the page always shows which fund is selected. Whether the texts of
   the withdrawals are clear to the user of the app [U]; the manual check covers it. A value with a day after today can only be
   withdrawn when that day has come [U: decision]: the rules for entries stay as they are, and it needs a clock that was ahead.
+- T219, none blocks the task that builds it: whether an entry that is saved after the page of a withdrawal was opened should stop the withdrawal
+  of its fund [U: decision: no]; nothing is lost, because the entry comes back with the fund. Whether "No funds are entered yet." is clear when
+  there are only withdrawn funds [U]; the part "Withdrawn funds" stands right below it. Whether the title "Change name or group" is clear on the page that brings a fund
+  back [U]; its line and its button say what it does. The manual check covers the last two.
 - T044: whether every current browser lets the keyboard scroll a `.table-scroll` box with nothing to focus
   in it [U]. The manual check covers this, so it does not block the task.
 - T132: how long it takes to read all stored records for each page and each live update [U]. The store's SPEC expects
@@ -3848,114 +4091,3 @@ the port is part of the private instance setup (ADR 0010).
 - T039: whether a module script on a page under this CSP also needs a `nonce` or hash [L: no;
   `script-src 'self'` allows same-origin module scripts and their static imports]. The manual check
   covers this.
-
-<a id="draft-withdrawing-funds"></a>
-
-## Draft: renaming, withdrawing and bringing back a fund
-
-**Not approved, and nothing may be built from it.** T217 worked this out together with § Correcting and withdrawing investments, and set it
-apart because one task holds at most 12 criteria. A spec of its own (§ Out of scope) checks it against the code that corrects entries, and
-then writes its criteria. The rules of § Correcting and withdrawing investments hold here too unless this draft says otherwise. The
-building needs the routes of this draft as new names in `RouteName`, and no new port, host, secret, dependency, config option or field of
-`PlannerWebDeps`.
-
-### Routes and links (draft)
-
-| Routes (GET, POST) | Path | Form |
-|---|---|---|
-| `investment-fund-edit-form`, `investment-fund-edit` | `/investments/funds/<fund id>/edit` | The name and the group of a fund; also brings back a withdrawn fund |
-| `investment-fund-withdraw-form`, `investment-fund-withdraw` | `/investments/funds/<fund id>/withdraw` | Withdraw a fund |
-
-- The key of the path is that of the `fund` document of the fund.
-- Fund page: the links "Change name or group" and "Withdraw fund", in this order, right after the line with the group, also when amounts are
-  too large.
-- Overview page: when at least one fund is withdrawn, the heading "Withdrawn funds" stands right before "Add a fund", with the note "These
-  funds do not count. Open one to bring it back with its entries." and one link per fund to its `edit` page. The text of the link is the
-  name in the newest `fund` document of the fund that has content. The funds stand in the order in which their ids were first added. The
-  part is there also when no fund counts and when amounts are too large. "No funds are entered yet." stays the text when no fund counts.
-
-### Form fields (draft)
-
-| Form | Fields that the user fills in, in this order | Hidden fields | The GET needs |
-|---|---|---|---|
-| edit a fund | `name`, `group` | `revision` | a stored `fund` document with the id: a fund that counts, or a withdrawn one |
-| withdraw a fund | none | `revision` | the fund counts |
-
-- `name` and `group`, with the labels `Name` and `Group`, are read as in § Form fields. They hold what counts now, and for a withdrawn fund
-  what its newest `fund` document with content holds. A group that is null is an empty field.
-- **Titles**: "Change name or group"; "Withdraw fund". The `edit` form has the note of a new fund.
-- **Button**: "Save"; "Bring back" for a withdrawn fund; "Withdraw" on the withdrawal.
-- **Last link**: "Back to the fund". The form of a withdrawn fund ends with "All investments" instead.
-
-### Saving (draft)
-
-`edit` saves the `fund` with the name and the group, and the withdrawal saves the `fund` with null. The steps are those of § Saving a
-correction, with these differences:
-- Step 3 holds when no stored `fund` document has the id.
-- No form has a day or an amount, so step 6 never holds, and neither does step 10.
-- Step 9 holds for its cases a and b. Case c is only for entries. When a or b holds, steps 6 and 7 do not show the form again.
-- `location` is the page of the fund after `edit`, and `/investments` after the withdrawal.
-
-### Withdrawing and bringing back (draft)
-
-The page that withdraws a fund has:
-- the line `Fund: <name>`;
-- the line `<n entries> will no longer count with it.`, where `<n entries>` is `1 entry` or for example `2 entries` and counts its opening,
-  movements and values that count. With none the line is "It has no entries.";
-- the note "The fund and its entries stay stored and are not deleted. To undo this, open it under Withdrawn funds on the overview."
-
-An entry that is saved for the fund after this page was opened does not stop the withdrawal: step 9 looks only at the fund itself. The
-entry is kept and comes back with the fund [U: decision].
-
-**Bringing back a fund**: the `edit` page of a withdrawn fund has the line "This fund is withdrawn. Saving brings it back with its entries."
-Saving adds the `fund` with the name and the group of the form. When another fund that counts has the name by now, the form is refused with
-`Name: another fund has this name`, and the user chooses another name. Every entry of the fund that was not withdrawn itself counts
-again, and the fund has its old place among the funds. An entry that was corrected to another fund stays there.
-
-### Approved tests that change (draft)
-
-As T216 left them; the spec that completes this draft compares them again, also with the tests of the task that corrects entries:
-- `tests/helpers/planner-web.ts`: `LoggedRoute` and `tour` get the four routes, and "the tour covers every route name and every event" in
-  `planner-web.logging.test.ts` has four more.
-- `planner-web.investments-routes.test.ts`: the two tests that § Acceptance criteria › Correcting and withdrawing investments names for it.
-- `planner-web.forms-pages.test.ts`: the two tests about the links of the fund page that the same section names, and "overview with %s: 'Add
-  a fund' right before 'All scenarios'", for the case "only a fund that was withdrawn".
-- The tests of W170 for the links of the fund page.
-
-### Invariants of the draft
-
-- The T217 invariants about `add`, about a form sent again, about a form sent as it was opened, about a document stored after the form was
-  opened and about a withdrawal hold for these routes too.
-- Withdrawing a fund and then sending its `edit` form as it was opened gives, when the answer is 303, a list for which `readInvestments`
-  has the same result as before the withdrawal.
-- Every fund with a stored `fund` document is either among the funds that count or under "Withdrawn funds", and never in both.
-
-### Examples of the draft
-
-As for L1 to L24, and five more documents are stored: fund C, "Example fund C", without a group; its purchase `m3` on 03-01 of 50 000; its
-purchase `m4` on 03-02 of 60 000, then `m4` with null; then C with null. So `revision` is 13.
-
-| # | Request or form, and what is changed or typed | Expected |
-|---|---|---|
-| L25 | GET of `edit` and `withdraw` of A, and of `edit` of C. `withdraw` of C; `edit` and `withdraw` of `fund-d`. `edit/` and `Edit` of A | 200, `investment-fund-edit-form` or `investment-fund-withdraw-form`, event null. 404, the stated route. 404, `unmatched`. The cases of K1 for session, host, method, content type, size and CSRF hold for the paths of the first group too |
-| L26 | GET of `edit` of A; of C | "Example fund A" and `Stocks`, button "Save", link "Back to the fund". "Example fund C" and an empty group, the line for a withdrawn fund, button "Bring back", link "All investments" |
-| L27 | `edit` of A: "Example fund D", no group | Saved: fund A, "Example fund D", null |
-| L28 | GET `withdraw` of A; of a fund with one entry; of a fund without one | `Fund: Example fund A` and `3 entries will no longer count with it.`; `1 entry will no longer count with it.`; "It has no entries." |
-| L29 | Withdraw A | Saved: fund A with null; `location` is `/investments`. The overview then has B only, and "Withdrawn funds" with the links "Example fund A" and "Example fund C", in that order |
-| L30 | The overview; the same without the document that withdraws C | "Withdrawn funds" with the note and the one link "Example fund C" to its `edit` page, right before "Add a fund". No such heading |
-| L31 | `edit` of C sent unchanged | Saved: fund C, "Example fund C", null. Its page has `m3`, with paid in `500,00 kr`, and not `m4`. It is the third fund of the overview, and "Withdrawn funds" is gone |
-| L32 | A was renamed to "Example fund C"; `edit` of C is opened and sent unchanged; then with the name "Example fund E" | 422, `Name: another fund has this name`, button "Bring back". Saved: fund C, "Example fund E", null |
-| L33 | `m3` was corrected to A before C was withdrawn; C is brought back | `m3` counts for A, and C has no entry |
-| L34 | `edit` of A: name of two spaces; 101 letters `a`; "Example fund B"; group of 101 letters `a` | 422: the message for `name`; the same; `Name: another fund has this name`; the message for `group` |
-| L35 | The forms of L27, L29 and L31 sent twice. `edit` of A sent unchanged | The second time 303 to the same `location`, and nothing is added. 303, nothing is added |
-| L36 | `edit` and `withdraw` of A are opened; A gets another name; each form is sent | 409, nothing is added |
-| L37 | `edit` of A is opened; A is withdrawn; the form is sent; the same with a name of two spaces | 409 with the link "All investments", nothing is added, both times |
-| L38 | `edit` of C is opened and sent; C is withdrawn again; the same page is sent again | 409, nothing is added |
-| L39 | `withdraw` of A is opened; a value of A on 04-30 is added; the form is sent; A is brought back | Saved: fund A with null. Then A counts with that value too |
-| L40 | POST to `edit` of `fund-d` without `revision`; to `edit` of A without `revision` and with a name of two spaces; with `revision` 14 and that name | 404; 422 "The form was not complete"; 409 |
-
-The criteria must also cover what the examples do not show: each kind of `RepositoryError` and `stored-invalid`; no call of `add` or `today`
-by a GET; W16 and no `script` on the new pages; a name and a group with `<>&"'` only as entities, in "Withdrawn funds" too; and no id, name or
-group in the log or in a 401.
-
-Manual check of the draft: change the name of a fund, withdraw it and bring it back.
