@@ -37,11 +37,18 @@ PL1 to PL9 and the table of approved tests that change are in `src/loans/SPEC.md
       after that of the first payment. The result for a range is that for its two parts joined. The function changes no argument and accepts frozen ones.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; it waits for the spec gate.
-- **Done:** § Planned payment days, DL1 to DL6 with the table of approved tests that change, the invariant and the examples (now PL1 to PL9) are in `src/loans/SPEC.md`. `src/loan-interest/SPEC.md` has a reference in their place, and the follow-up lines in both files name T212. Commit "T212: hand-off spec".
-- **Next step:** the tests phase writes the tests for DL1 to DL6 from `src/loans/SPEC.md` § Planned payment days, and changes the two approved tests that DL1 names. It is the first run of PL1 to PL9 with code.
-- **Failing checks:** none known. `public:check` is the only check that was run, because only documents changed.
-- **Files changed:** `src/loans/SPEC.md`, `src/loan-interest/SPEC.md`, `docs/tasks/T212-loans-planned-payment-days.md`, `docs/STATUS.md`.
+- **Phase and state:** tests, done; it waits for the tests gate.
+- **Done:** the stub of `loanPaymentDays` and the tests for DL1 to DL6. Commit "T212: hand-off tests". PL1 to PL9 give the days and the row that the SPEC states.
+  - `src/loans/planned-payment-days.exports.test.ts`: DL1, the signature (by the type checker).
+  - `src/loans/amortisation.exports.test.ts` and `src/loans/monthly-balances.exports.test.ts` (approved, changed only as the table of DL1 says): DL1, the exported names.
+  - `src/loans/planned-payment-days.test.ts`: DL2 (PL1 to PL8, and more cases of the same rules: short months, both ends of the range, the first payment, both forms of a loan, holidays and extras, the end of the calendar) and DL5.
+  - `src/loans/planned-payment-days.agreement.test.ts`: DL3 (each day until the schedule ends for the loans of PL1 to PL6, PL9 and six more starts, generated loans) and DL4 (examples and generated cases).
+  - `src/loans/planned-payment-days.properties.test.ts`: DL6, five properties.
+  - `tests/helpers/planned-payment-days.ts`: Loan T, a reference that lists the days month by month, and the generator.
+- Proof: 86 tests in 6 files pass with the throwaway implementation. Shown to fail: 66 on the stubs, 2 on 5 deliberate faults, 1 by the type check only. Not checked (names that existed before): 17. Slow (over 1 s): none.
+- **Next step:** the plan phase, from `src/loans/SPEC.md` § Planned payment days and these tests.
+- **Failing checks:** `pnpm test` fails in the new tests until the function is built, because the stub throws. `typecheck`, `lint`, `fixtures:check` and `public:check` pass.
+- **Files changed:** `src/loans/index.ts`, the six test files and the helper above, `docs/tasks/T212-loans-planned-payment-days.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The signature, the rules and the criteria come from T210 and are not chosen again here. The move changes no meaning; if a rule turns out to be wrong, the spec phase names the change. [U]
@@ -62,3 +69,8 @@ Decided in the spec phase, in an unattended run:
 - No other test lists the exported names of `src/loans`, so only the two named tests change. [V] (searched in `src`, `tests` and `scripts`)
 - `src/loan-interest/SPEC.md` keeps a short § Planned payment days with a reference, because its draft names that section. Loans A, B, E and F stay there: R1 and the draft use them. [U]
 - No ADR: no lasting decision is made here. No new fact, and no open question. [V]
+
+Decided in the tests phase, in an unattended run:
+- The tests use the days from 0001-01-01 to 9999-12-31. The SPEC does not say whether the year 0000 is a calendar date, and no loan needs it, so no test depends on it. [U]
+- `days` are checked before everything else, also for a loan without a payment day (DL5), as § Thrown errors of payment detection says. [V] (read in `src/loans/SPEC.md`)
+- For generated loans DL3 also compares after the end of the schedule: there `rows` stays at the number of rows of the schedule (§ Comparison rules). [V] (read in `src/loans/SPEC.md`)
