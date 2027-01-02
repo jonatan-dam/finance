@@ -51,7 +51,7 @@ Not in this task:
       the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done. All seven steps of the plan are written.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commit "T209: runbook for downloading the withholding tables" (the five files of `paths:`).
 - **Next step:** the review and the merge gate.
 - **Failing checks:** `pnpm check` stops at 9 tests of B11 and B14 (`src/actual-sync`), which fail in the AI sandbox only. Its other parts pass.
