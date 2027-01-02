@@ -79,7 +79,7 @@ of the three fields of `J` that end in `_ore`. "Rejected at" a path means `ok: f
       each of the two loans, the share absent, null, from 0 to 100 with up to 18 decimals, above 100, and other invalid values.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 4 steps of `docs/tasks/T207-plan.md` are built, without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done:**
   - "T207: move the share rule up in the config schema" (step 1).
   - "T207: add tax.projection and own_interest_percent to the schema and types" (step 2); both keys are now required in the types.
