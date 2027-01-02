@@ -79,8 +79,8 @@ of the three fields of `J` that end in `_ore`. "Rejected at" a path means `ok: f
       each of the two loans, the share absent, null, from 0 to 100 with up to 18 decimals, above 100, and other invalid values.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** the tests, the type stubs and the seven lines of TJ1 (commit "T207: hand-off tests").
+- **Phase and state:** plan phase done; `docs/tasks/T207-plan.md` is ready for the plan gate.
+- **Done:** the plan, with 4 steps and no open question (commit "T207: hand-off plan"). Before that, the tests, the type stubs and the seven lines of TJ1 (commit "T207: hand-off tests").
   - `src/config/config.tax-projection.test.ts`: TJ2 to TJ10.
   - `src/config/config.tax-projection-types.test.ts`: TJ11.
   - `src/config/config.tax-projection.properties.test.ts`: TJ12, at least one test for each of the eight T207 invariants.
@@ -89,10 +89,10 @@ of the three fields of `J` that end in `_ore`. "Rejected at" a path means `ok: f
   - `src/config/types.ts` and `src/config/index.ts`: `TaxProjectionConfig` and the two keys, optional in the stub only (see Decisions).
 - Proof: 163 tests in 4 files pass with the throwaway implementation. Shown to fail: 156 on the stubs, 7 on 39 deliberate faults, 0 by the type check only. Not checked (names that existed before): 0.
   Slow (over 1 s): none.
-- **Next step:** after the gate, the plan phase. The implementation covers the schema, the two required keys in the types and `config/example.json`.
-- **Failing checks:** `pnpm test`: the new tests of TJ2 to TJ12 fail until the fields are built, as intended. `pnpm typecheck`, eslint on `src/config`, `pnpm fixtures:check`, `pnpm secrets:scan` and
-  `pnpm public:check` pass.
-- **Files changed:** the three new test files, the four files of TJ1, `src/config/types.ts`, `src/config/index.ts`, `docs/STATUS.md` and this file.
+- **Next step:** after the gate, the implement phase, from step 1 of the plan: move the share rule up in `src/config/schema.ts`.
+- **Failing checks:** `pnpm exec vitest run src/config src/tax`: 156 tests in the three new files fail until the fields are built, as intended; the other 2908 pass. `pnpm typecheck` passes. The plan
+  phase did not run the other parts of `pnpm check`, because it changed only documents.
+- **Files changed:** in the plan phase `docs/tasks/T207-plan.md`, `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
 - Names, types, limits and defaults come from T157 and are not chosen again here. [V] (read in `src/tax/SPEC.md` § Config options)
@@ -115,4 +115,5 @@ of the three fields of `J` that end in `_ore`. "Rejected at" a path means `ok: f
   the keys are required. T099 and T142 did the same. [U]
 - The proof ran the type check, lint and all other tests with the keys required: no approved test fails because of them, so the seven lines of TJ1 are enough. [L]
 - The rejection tests first check that valid values load, because today's schema rejects the unknown keys at some of the same paths. [U]
+- The share uses the existing rule `percentShare` of the planner options, moved up in the schema file because `loan` stands before it. Its message text stays as it is. [U]
 - The generated dates have years from 0001 to 9999, and the generated shares have no extra leading zeros: the criteria say nothing about year 0000 or about such zeros. [U]
