@@ -25,6 +25,7 @@ import {
   type InvestmentEntryRepository,
   type LogEntry,
   type PlannerWeb,
+  type PlannerWebDeps,
   type PlannerWebSettings,
   type RepositoryError,
   type ScenarioRecord,
@@ -35,7 +36,7 @@ import {
 // eslint-disable-next-line no-restricted-imports -- index.ts does not export the types of the stored baseline (T132)
 import type { StoredBaselineSource } from "../../src/planner-web/types.js";
 import { control, elements, formsTo, type HtmlElement, parsePage, textContent } from "./html.js";
-import { fund, IO, noFund, stored } from "./investments.js";
+import { fund, IO, noFund, stored, TODAY } from "./investments.js";
 import { readJson } from "./json.js";
 import type { ResultResponse } from "./planner-web-client.js";
 import {
@@ -200,15 +201,21 @@ export class MemoryInvestments implements InvestmentEntryRepository {
   documents: readonly unknown[];
   /** Every call, the ones that fail included. */
   readonly calls: ("list" | "add")[] = [];
+  /** The documents of each call of `add`, the ones that fail included (T216). */
+  readonly added: (readonly unknown[])[] = [];
   /** An error to answer, or an exception to reject with. */
   failure: RepositoryError | Error | null = null;
+  /** The same for `add` alone, so that `list` still works (T216). */
+  addFailure: RepositoryError | Error | null = null;
 
   constructor(documents: readonly unknown[] = []) {
     this.documents = documents;
   }
 
-  #answer<T>(run: () => T): Promise<MoneyResult<T, RepositoryError>> {
-    const { failure } = this;
+  #answer<T>(
+    run: () => T,
+    failure: RepositoryError | Error | null,
+  ): Promise<MoneyResult<T, RepositoryError>> {
     if (failure instanceof Error) return Promise.reject(failure);
     return Promise.resolve(
       failure === null ? { ok: true, value: run() } : { ok: false, error: failure },
@@ -217,15 +224,16 @@ export class MemoryInvestments implements InvestmentEntryRepository {
 
   list(): Promise<MoneyResult<readonly unknown[], RepositoryError>> {
     this.calls.push("list");
-    return this.#answer(() => this.documents.map(asStored));
+    return this.#answer(() => this.documents.map(asStored), this.failure);
   }
 
   add(documents: readonly unknown[]): Promise<MoneyResult<null, RepositoryError>> {
     this.calls.push("add");
+    this.added.push(documents.map(asStored));
     return this.#answer(() => {
       this.documents = [...this.documents, ...documents.map(asStored)];
       return null;
-    });
+    }, this.failure ?? this.addFailure);
   }
 }
 
@@ -247,6 +255,8 @@ export type Harness = {
   readonly announced: string[];
   readonly logs: LogEntry[];
   readonly clock: { now: number };
+  /** What `today` gives (an Error is thrown), and how often it was called (T216). */
+  readonly today: { day: string | Error; calls: number };
   /** What the baseline source answers (an Error rejects), and how often it was called. */
   readonly baseline: { reads: number; answer: MoneyResult<unknown, BaselineReadError> | Error };
   /** 16 hex digits each: the next answers to `randomBytes(8)`, before the seeded generator is used. */
@@ -282,6 +292,7 @@ export function setUpUnstarted(over: HarnessOver = {}): Harness {
   const announced: string[] = [];
   const logs: LogEntry[] = [];
   const clock = { now: 0 };
+  const today: Harness["today"] = { day: TODAY, calls: 0 };
   const baseline: Harness["baseline"] = {
     reads: 0,
     answer: { ok: true, value: over.baseline ?? baselineDocumentB() },
@@ -291,7 +302,7 @@ export function setUpUnstarted(over: HarnessOver = {}): Harness {
   const context = over.context ?? syntheticContext();
   const options = over.options ?? optionsB();
   const settings = { ...SETTINGS, ...over.settings };
-  const web = createPlannerWeb({
+  const deps: PlannerWebDeps & { readonly today: () => string } = {
     scenarios: repo,
     investmentEntries: investments,
     baseline: () => {
@@ -306,6 +317,11 @@ export function setUpUnstarted(over: HarnessOver = {}): Harness {
     options,
     settings,
     now: () => clock.now,
+    today: () => {
+      today.calls += 1;
+      if (today.day instanceof Error) throw today.day;
+      return today.day;
+    },
     randomBytes: (n) => {
       const scripted = n === 8 ? nextIds.shift() : undefined;
       const seed = createHash("sha512")
@@ -318,14 +334,15 @@ export function setUpUnstarted(over: HarnessOver = {}): Harness {
     },
     announce: (url) => announced.push(url),
     log: (entry) => logs.push(entry),
-  });
+  };
   return {
-    web,
+    web: createPlannerWeb(deps),
     repo,
     investments,
     announced,
     logs,
     clock,
+    today,
     baseline,
     nextIds,
     draws,
@@ -792,8 +809,13 @@ export function expectSafePage(body: string, name = ""): void {
 
 // ---- A request for every route and every status ----
 
-/** The logged route names, with those of § Investments (T141), which the stub of `RouteName` does not have yet. */
-export type LoggedRoute = LogEntry["route"] | "investments" | "investment-fund";
+/** The logged route names, with those of § Investment forms (T215), which `RouteName` does not have before T216. */
+export type LoggedRoute =
+  | LogEntry["route"]
+  | "investment-fund-form"
+  | "investment-fund-add"
+  | "investment-entry-form"
+  | "investment-entry-add";
 
 export type Step = {
   readonly name: string;
@@ -876,6 +898,8 @@ export async function tour(): Promise<{ h: Harness; steps: Step[]; secrets: stri
     ["GET", at(SCN, "/edits"), "edits"],
     ["POST", "/investments", "investments"],
     ["PUT", "/investments/funds/fund-a", "investment-fund"],
+    ["DELETE", "/investments/new-fund", "investment-fund-form"],
+    ["PUT", "/investments/funds/fund-a/enter/sale", "investment-entry-form"],
   ] as const)
     await step(`${method} on ${route}`, request(method, target, s), route, 405);
   const create = postRequest("/scenarios", { name: "Made" }, s);
@@ -917,6 +941,25 @@ export async function tour(): Promise<{ h: Harness; steps: Step[]; secrets: stri
   h.investments.documents = [...entries, { version: 2 }];
   await step("investments, not valid", overview, "investments", 500, "investments-error");
   await step("investment-fund, not valid", fundPage, "investment-fund", 500, "investments-error");
+  h.investments.documents = entries;
+
+  // Investment forms (T215). The ids are invented, and not those that the forms got.
+  const newFund = "/investments/new-fund";
+  const enter = "/investments/funds/fund-a/enter/purchase";
+  const revision = String(entries.length);
+  const purchase = { movement_id: "a".repeat(32), revision, day: "2030-06-01", amount: "500" };
+  const fundB = { fund_id: "b".repeat(32), revision, name: "Example fund B", group: "Bonds" };
+  const [fundAdd, entryAdd] = ["investment-fund-add", "investment-entry-add"] as const;
+  await step("new fund form", getRequest(newFund, s), "investment-fund-form", 200);
+  await step("entry form", getRequest(enter, s), "investment-entry-form", 200);
+  await step("new fund", postRequest(newFund, fundB, s), fundAdd, 303);
+  await step("entry", postRequest(enter, purchase, s), entryAdd, 303);
+  await step("entry, twice", postRequest(enter, purchase, s), entryAdd, 303);
+  const changed = { ...purchase, amount: "600" };
+  await step("entry, changed", postRequest(enter, changed, s), entryAdd, 409);
+  const unread = { ...purchase, amount: "x" };
+  await step("entry, no amount", postRequest(enter, unread, s), entryAdd, 422);
+  await step("new fund without a session", postRequest(newFund, fundB), fundAdd, 401);
   h.investments.documents = entries;
 
   // Writes

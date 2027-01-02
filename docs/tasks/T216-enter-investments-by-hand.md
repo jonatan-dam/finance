@@ -60,14 +60,32 @@ K1 to K23 and the tables "Amounts in a form" and "Days in a form" are examples i
       with corrections and withdrawals among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done.
+- **Phase and state:** tests, done. The spec phase was done before.
+- **Done (tests), commit `T216: hand-off tests`:**
+  - `planner-web.forms-routes.test.ts`: W151 (the constants, and when `today` is called) and W152 (K1).
+  - `planner-web.forms-pages.test.ts`: W153 and W160.
+  - `planner-web.forms-saving.test.ts`: W154 (K2 to K9), W155 (both tables), W157 and W158 (K18 to K22).
+  - `planner-web.forms-refusals.test.ts`: W156 (K10 to K17) and W159 (K23, the order of the steps, the errors of the store).
+  - `planner-web.forms-startup.test.ts`: W151 with `runPlannerWeb`.
+  - `planner-web.forms-properties.test.ts`: W161, every invariant marked T215.
+  - `tests/helpers/planner-web-forms.ts` (new): paths, texts and checks of the forms. `tests/helpers/planner-web.ts`: `today`, the four routes in `tour`, and `addFailure` and `added` of `MemoryInvestments`.
+  - Approved tests changed as the SPEC names them: `planner-web.logging.test.ts`, `planner-web.investments-routes.test.ts` (the types of W151 are there) and `planner-web.investments-errors.test.ts`.
+- **Proof:** 329 tests in 9 files pass with the throwaway implementation. Shown to fail: 257 on the stubs, 9 on 1 deliberate fault. Not checked (names that existed before): 63.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** the new and changed tests fail until the forms are built. `pnpm typecheck` and `pnpm fixtures:check` pass.
+- **Files changed:** the test files and helpers above, `docs/STATUS.md`, this file.
+
+Spec phase:
 - **Done:** § Investment forms compared with the code and the tests after T214; it fits, with the few additions named under Decisions. W151 to W161 are copied here unchanged. The lines that called the forms not built or a
   follow-up now name T216. Commit: `T216: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: W151 to W161, and the approved tests and helpers that § Acceptance criteria › Investment forms names.
-- **Failing checks:** none. `pnpm run public:check` passes. No tests were run, because only documents changed.
-- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/investments/SPEC.md`, `docs/STATUS.md`, this file.
+- **Files changed in the spec phase:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/investments/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
+Decided in the tests phase, in an unattended run:
+- `types.ts` has no stub for `today` and the four route names: with them `run.ts` and `scenarios.ts` no longer compile, and this phase may not change those. A type check inside a test requires both, so the implementation adds them. [U]
+- The W118 test over every route has a new name, because `tour` now saves two entries and "add is never called" was no longer true. It requires `add` for exactly those two requests. [U]
+- "The button and link" of W153 is read as: one button "Save", and no link on the page but the stated one. [U]
+
 Decided in the spec phase, in an unattended run:
 - No criterion, example, invariant, route, status or text of a page changed. All names and numbers in the list of approved tests fit the tests of 2027-01-02. [V] (read in `src/planner-web/*.test.ts` and `tests/helpers/`)
 - The SPEC now says that this module needs its own check for a valid calendar date. `src/investments` exports none, and an approved test lets only `run.ts` import `day.ts` (`planner-web.stored-properties.test.ts`). The W1

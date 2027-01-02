@@ -209,6 +209,7 @@ describe("W124 amounts that are too large to calculate (J9)", () => {
         TOO_LARGE,
         "Example fund A",
         "Example fund B",
+        "Add a fund",
         "All scenarios",
       ]);
       expect(places).not.toContain(-1);
@@ -216,6 +217,7 @@ describe("W124 amounts that are too large to calculate (J9)", () => {
       expect(linksIn(root)).toEqual([
         [FUND_A, "Example fund A"],
         [fundPath("fund-b"), "Example fund B"],
+        ["/investments/new-fund", "Add a fund"],
         ["/", "All scenarios"],
       ]);
       expect(dataPaths(root)).toEqual([]);

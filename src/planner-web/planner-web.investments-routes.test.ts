@@ -57,11 +57,12 @@ describe("W116 the types of § Investments", () => {
   it("PlannerWebDeps requires investmentEntries, and RouteName and LogEvent have exactly the names of the SPEC", () => {
     const errors = typeErrors(
       "src/planner-web/w116-type-check.virtual.ts",
-      `import type { InvestmentEntryRepository, LogEvent, PlannerWebDeps, RouteName } from "./index.js";
+      `import type { IsoDate } from "../core/index.js";
+import type { InvestmentEntryRepository, LogEvent, PlannerWebDeps, RouteName } from "./index.js";
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const a: Equal<
-  Pick<PlannerWebDeps, "investmentEntries">,
-  { readonly investmentEntries: InvestmentEntryRepository }
+  Pick<PlannerWebDeps, "investmentEntries" | "today">,
+  { readonly investmentEntries: InvestmentEntryRepository; readonly today: () => IsoDate }
 > = true;
 const b: Equal<
   RouteName,
@@ -69,6 +70,7 @@ const b: Equal<
   | "delete-confirm" | "delete" | "change-form" | "change-add" | "change-delete" | "change-move" | "edits"
   | "client-script" | "evaluation" | "preview-edits" | "preview-change"
   | "investments" | "investment-fund"
+  | "investment-fund-form" | "investment-fund-add" | "investment-entry-form" | "investment-entry-add"
 > = true;
 const c: Equal<
   LogEvent,
@@ -217,17 +219,21 @@ describe("W117 routes (J8)", () => {
 // ---- W118 ----
 
 describe("W118 the entries are read by the two investment pages only", () => {
-  it("over every route: add is never called, and list once for each request that reaches one of the two handlers", async () => {
-    const { h, steps } = await tour();
-    let reached = 0;
+  // Amended by T216: a request that reaches a form route calls list once too, and a POST that saves calls add.
+  it("over every route: add is called only by a form that saves, and list once for each request that reaches an investment page or form", async () => {
+    const { steps } = await tour();
+    const reached = { pages: 0, forms: 0, saved: 0 };
     for (const { name, expected, entryCalls } of steps) {
-      const reaches =
-        (expected.route === "investments" || expected.route === "investment-fund") &&
-        ![401, 405].includes(expected.status);
-      if (reaches) reached += 1;
-      expect(entryCalls, name).toEqual(reaches ? ["list"] : []);
+      const { route, status } = expected;
+      const isPage = route === "investments" || route === "investment-fund";
+      const isForm = /^investment-(?:fund|entry)-(?:form|add)$/.test(route);
+      const reaches = (isPage || isForm) && ![401, 405].includes(status);
+      const saves = name === "new fund" || name === "entry";
+      if (reaches) reached[isPage ? "pages" : "forms"] += 1;
+      if (saves) reached.saved += 1;
+      expect(entryCalls, name).toEqual([...(reaches ? ["list"] : []), ...(saves ? ["add"] : [])]);
     }
-    expect(reached).toBe(8);
+    expect(reached).toEqual({ pages: 8, forms: 7, saved: 2 });
 
     // The routes that the tour leaves out.
     const { h: other, s } = await signedIn({ investments: J1 });
@@ -236,7 +242,6 @@ describe("W118 the entries are read by the two investment pages only", () => {
       expect((await visit(other, s, route)).status, route[0]).toBe(200);
     expect((await get(other, "/client/planner.js", s)).status).toBe(200);
     expect(other.investments.calls).toEqual([]);
-    expect(h.investments.calls).not.toContain("add");
   });
 
   it.each([...ERROR_KINDS.map((kind) => ({ kind })), new Error("synthetic exception text")])(
@@ -334,15 +339,16 @@ describe("W118 the investment pages do not read the planner's data", () => {
         .filter(([href]) => href.startsWith("/investments/"))
         .map(([, text]) => text);
     const three = ["Example fund A", "Example fund B", "Example fund C"];
-    expect(await names()).toEqual(three);
+    // Amended by T216: the link to the form of a new fund comes after the funds.
+    expect(await names()).toEqual([...three, "Add a fund"]);
     expect((await get(world.h, fundPath("fund-d"), world.s)).status).toBe(404);
     await world.h.investments.add([stored(fund("D"))]);
-    expect(await names()).toEqual([...three, "Example fund D"]);
+    expect(await names()).toEqual([...three, "Example fund D", "Add a fund"]);
     expect((await get(world.h, fundPath("fund-d"), world.s)).status).toBe(200);
   });
 });
 
-describe("T141 invariant: no request causes a call of add", () => {
+describe("T141 invariant: no request but a POST to a form route causes a call of add", () => {
   it("whatever its method, path, query and body, with and without a session", async () => {
     const { h, s } = await signedIn({ investments: J1 });
     const body = { kind: "fund", fundId: "fund-d", name: "Example fund D", revision: "1" };
