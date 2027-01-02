@@ -189,7 +189,7 @@ describe("W127 how each movement counts", () => {
               return valueDay !== undefined && day > valueDay ? COUNTS.later : COUNTS.counted;
             });
             const { rows } = tableOf(await fundPageOf(world, documents, f.fundId), "Movements");
-            expect(rows.map((row) => [row[0], row.at(-1)])).toEqual(
+            expect(rows.map((row) => [row[0], row[3]])).toEqual(
               f.movements.map(({ day }, i) => [day, expected[i]]),
             );
             for (const kind of expected) met.count(kind);

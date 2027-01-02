@@ -809,13 +809,13 @@ export function expectSafePage(body: string, name = ""): void {
 
 // ---- A request for every route and every status ----
 
-/** The logged route names, with those of § Investment forms (T215), which `RouteName` does not have before T216. */
+/** The logged route names, with those of § Correction routes (T217), which `RouteName` does not have before T218. */
 export type LoggedRoute =
   | LogEntry["route"]
-  | "investment-fund-form"
-  | "investment-fund-add"
-  | "investment-entry-form"
-  | "investment-entry-add";
+  | "investment-entry-edit-form"
+  | "investment-entry-edit"
+  | "investment-entry-withdraw-form"
+  | "investment-entry-withdraw";
 
 export type Step = {
   readonly name: string;
@@ -960,6 +960,27 @@ export async function tour(): Promise<{ h: Harness; steps: Step[]; secrets: stri
   const unread = { ...purchase, amount: "x" };
   await step("entry, no amount", postRequest(enter, unread, s), entryAdd, 422);
   await step("new fund without a session", postRequest(newFund, fundB), fundAdd, 401);
+  h.investments.documents = entries;
+
+  // Corrections (T217), of the value that fund A has on 01-31
+  const edit = "/investments/funds/fund-a/values/2030-01-31";
+  const withdraw = `${edit}/withdraw`;
+  const [editForm, editPost] = ["investment-entry-edit-form", "investment-entry-edit"] as const;
+  const withdrawForm = "investment-entry-withdraw-form";
+  const withdrawPost = "investment-entry-withdraw";
+  const corrected = { revision, fund: "fund-a", day: "2030-01-31", amount: "950" };
+  await step("edit form", getRequest(edit, s), editForm, 200);
+  await step("withdraw form", getRequest(withdraw, s), withdrawForm, 200);
+  await step("PUT on edit", request("PUT", edit, s), editForm, 405);
+  await step("PUT on withdraw", request("PUT", withdraw, s), withdrawForm, 405);
+  await step("edit without a session", postRequest(edit, corrected), editPost, 401);
+  await step("edit, no amount", postRequest(edit, { ...corrected, amount: "" }, s), editPost, 422);
+  await step("edit", postRequest(edit, corrected, s), editPost, 303);
+  await step("edit, twice", postRequest(edit, corrected, s), editPost, 303);
+  await step("withdraw, changed", postRequest(withdraw, { revision }, s), withdrawPost, 409);
+  const since = String(entries.length + 1);
+  await step("withdraw", postRequest(withdraw, { revision: since }, s), withdrawPost, 303);
+  await step("withdraw form, withdrawn", getRequest(withdraw, s), withdrawForm, 404);
   h.investments.documents = entries;
 
   // Writes

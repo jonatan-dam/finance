@@ -60,12 +60,21 @@ L1 to L24 are in `src/planner-web/SPEC.md` § Synthetic examples. § Acceptance 
       with corrections and withdrawals, also of funds, among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Correcting and withdrawing investments compared with the code and the tests after T216; it fits. W162 to W171 are copied here unchanged. The lines that called these forms not built or a follow-up now name T218. Commit:
-  `T218: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: the approved tests and helpers that the SPEC names, and new test files for W162 to W171.
-- **Failing checks:** none known. No test was run: only text changed. The examples were checked by reading and by hand, not by running them.
-- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/investments/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** tests for W162 to W171. Commit: `T218: hand-off tests`. New files in `src/planner-web/`:
+  - `planner-web.corrections-routes.test.ts`: W162 (L1 to L3).
+  - `planner-web.corrections-pages.test.ts`: W163 (L4), the pages of W166 (L12, L13), W170.
+  - `planner-web.corrections-saving.test.ts`: W164 (L5 to L9), W165 (L10, L11), the saving of W166 (L14), W168 (L17 to L23).
+  - `planner-web.corrections-refusals.test.ts`: W167 (L15, L16), W169 (L24, errors of the store, `today`).
+  - `planner-web.corrections-properties.test.ts`: W171, every invariant marked T217.
+  - Amended as the SPEC names them, and no other approved test: `planner-web.logging.test.ts`, `planner-web.investments-routes.test.ts` (also the four names of `RouteName` for W162), `planner-web.forms-pages.test.ts`,
+    `planner-web.investments-fund.test.ts`, `planner-web.investments-errors.test.ts`, `planner-web.investments-properties.test.ts`, `planner-web.forms-saving.test.ts`, and `LoggedRoute` and `tour` in `tests/helpers/planner-web.ts`.
+  - "`index.ts` exports nothing new" is checked by the unchanged `planner-web.exports.test.ts`.
+- Proof: 435 tests in 12 files pass with the throwaway implementation. Shown to fail: 221 on the stubs, 9 on 7 deliberate faults, 0 by the type check only. Not checked (names that existed before): 205.
+- **No stub was committed:** the section adds no function to the public API. The four names of `RouteName` are left to the implementation, because `src/planner-web/scenarios.ts` has a table over the route names, so adding them alone breaks the type check.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test` fails on the new and amended tests until the code is there, as intended. Type check, lint, format and fixtures pass.
+- **Files changed:** the test files above, `tests/helpers/planner-web.ts`, `tests/helpers/planner-web-corrections.ts` (new), `docs/STATUS.md`, this file.
 
 ## Before first use
 - "Manual check for T217" in `src/planner-web/SPEC.md`: correct and withdraw an entry of each kind in a current browser with `pnpm finance:demo`, which has invented entries only.

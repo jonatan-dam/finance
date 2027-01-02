@@ -202,6 +202,12 @@ describe("W160 the links to the forms", () => {
     TO_OVERVIEW,
   ];
   const NO_OPENING = ENTRY_KINDS.filter((kind) => kind !== "opening");
+  /** The links of these entries in the tables of the fund page (T217). */
+  const changeLinks = (id: string, entries: readonly string[]) =>
+    entries.flatMap((entry) => [
+      [`${fundPath(id)}/${entry}`, "Correct"],
+      [`${fundPath(id)}/${entry}/withdraw`, "Withdraw"],
+    ]);
 
   it.each([
     ["two funds", STORED, 2],
@@ -219,13 +225,15 @@ describe("W160 the links to the forms", () => {
   it("fund page: after the tables the heading 'Add an entry' with the links, and 'Opening holding' only when no opening counts", async () => {
     const world = await signedIn();
     const withdrawn = [...STORED, stored(noOpening("B"))];
-    for (const [documents, id, kinds] of [
-      [STORED, "fund-a", ENTRY_KINDS],
-      [STORED, "fund-b", NO_OPENING],
-      [withdrawn, "fund-b", ENTRY_KINDS],
+    const ofA = ["movements/a-m1", "values/2030-01-31", "values/2030-02-28"];
+    const ofB = ["movements/b-m1", "values/2030-02-28"];
+    for (const [documents, id, kinds, entries] of [
+      [STORED, "fund-a", ENTRY_KINDS, ofA],
+      [STORED, "fund-b", NO_OPENING, ["opening", ...ofB]],
+      [withdrawn, "fund-b", ENTRY_KINDS, ofB],
     ] as const) {
       const root = await fundPageOf(world, documents, id);
-      expect(linksIn(root)).toEqual(entryLinks(id, kinds));
+      expect(linksIn(root)).toEqual([...changeLinks(id, entries), ...entryLinks(id, kinds)]);
       const texts = headings(root).map(trimmed);
       expect(texts.filter((text) => text === "Add an entry")).toHaveLength(1);
       expect(texts.slice(-2)).toEqual(["Values", "Add an entry"]);
@@ -236,7 +244,7 @@ describe("W160 the links to the forms", () => {
       const order = elements(root);
       const heading = headings(root).at(-1);
       if (heading === undefined) throw new Error("no heading");
-      const links = elements(root, "a");
+      const links = elements(root, "a").slice(2 * entries.length);
       for (const table of elements(root, "table"))
         expect(order.indexOf(table)).toBeLessThan(order.indexOf(heading));
       for (const link of links) expect(order.indexOf(link)).toBeGreaterThan(order.indexOf(heading));
@@ -255,7 +263,11 @@ describe("W160 the links to the forms", () => {
     expect(linksIn(overview)).toEqual([[fundPath("fund-a"), "Example fund A"], ADD, HOME]);
     const page = await fundPageOf(world, purchases);
     expect(textLines(page)).toContain(TOO_LARGE);
-    expect(linksIn(page)).toEqual(entryLinks("fund-a", ENTRY_KINDS));
+    const entries = Array.from({ length: 90_072 }, (_, i) => `movements/a-m${String(i)}`);
+    expect(linksIn(page)).toEqual([
+      ...changeLinks("fund-a", entries),
+      ...entryLinks("fund-a", ENTRY_KINDS),
+    ]);
   }, 60_000);
 });
 

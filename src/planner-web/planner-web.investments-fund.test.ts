@@ -50,9 +50,9 @@ const OPENING = "Opening holding";
 const MOVEMENTS = "Movements";
 const VALUES = "Values";
 const COLUMNS = {
-  [OPENING]: ["Day", "Paid in"],
-  [MOVEMENTS]: ["Day", "Type", "Amount", "How it counts"],
-  [VALUES]: ["Day", "Value", "How it counts"],
+  [OPENING]: ["Day", "Paid in", "Change"],
+  [MOVEMENTS]: ["Day", "Type", "Amount", "How it counts", "Change"],
+  [VALUES]: ["Day", "Value", "How it counts", "Change"],
 } as const;
 const EMPTY = {
   [OPENING]: "No opening holding is entered.",
@@ -62,7 +62,10 @@ const EMPTY = {
 type Rows = readonly (readonly string[])[];
 type Entries = Readonly<Record<keyof typeof COLUMNS, Rows>>;
 
-/** Each of the three tables has exactly these rows, or its text stands in its place. */
+/** The last cell of every row (T217). Where its links lead is checked in planner-web.corrections-pages.test.ts. */
+const CHANGE = "Correct Withdraw";
+
+/** Each of the three tables has exactly these rows, each with the cell `CHANGE` after it, or its text stands in its place. */
 function expectEntries(root: HtmlElement, entries: Entries): void {
   const filled: string[] = [];
   for (const heading of [OPENING, MOVEMENTS, VALUES] as const) {
@@ -74,7 +77,7 @@ function expectEntries(root: HtmlElement, entries: Entries): void {
     filled.push(heading);
     const { columns, rows: found } = tableOf(root, heading);
     expect(columns, heading).toEqual(COLUMNS[heading]);
-    expect(found, heading).toEqual(rows.map((row) => row.map(nb)));
+    expect(found, heading).toEqual(rows.map((row) => [...row.map(nb), CHANGE]));
     expect(textLines(root), heading).not.toContain(EMPTY[heading]);
   }
   expect(tables(root).map(({ heading }) => heading)).toEqual(filled);
@@ -285,7 +288,7 @@ describe("W123 how each entry counts", () => {
       movement("a-m2", "purchase", x, "01-10", 100),
     ];
     const countsOf = async (documents: readonly unknown[]) =>
-      tableOf(await shown(documents), MOVEMENTS).rows.map((row) => row.at(-1));
+      tableOf(await shown(documents), MOVEMENTS).rows.map((row) => row[3]);
     expect(await countsOf(fundDocs("A", () => entries("A")))).toEqual([
       COUNTS.counted,
       COUNTS.counted,

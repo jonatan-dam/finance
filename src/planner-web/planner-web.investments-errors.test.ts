@@ -252,10 +252,10 @@ describe("W124 amounts that are too large to calculate (J9)", () => {
       expect(textLines(a)).not.toContain(FUND_NOTE);
       expect(dataPaths(a)).toEqual([]);
       const { columns, rows } = tableOf(a, "Movements");
-      expect(columns).toEqual(["Day", "Type", "Amount"]);
+      expect(columns).toEqual(["Day", "Type", "Amount", "Change"]);
       expect(rows).toHaveLength(LAST_ACCEPTED + 1);
       expect(new Set(rows.map((row) => row.join(" | ")))).toEqual(
-        new Set([`2030-01-10 | Purchase | ${largest}`]),
+        new Set([`2030-01-10 | Purchase | ${largest} | Correct Withdraw`]),
       );
       expect(lineAfter(a, "Opening holding")).toBe("No opening holding is entered.");
       expect(lineAfter(a, "Values")).toBe("No values are entered.");
@@ -264,9 +264,9 @@ describe("W124 amounts that are too large to calculate (J9)", () => {
       expect(textLines(b)).toContain(TOO_LARGE);
       expect(dataPaths(b)).toEqual([]);
       expect(tables(b).map((t) => [t.heading, t.columns, t.rows.length])).toEqual([
-        ["Opening holding", ["Day", "Paid in"], 1],
-        ["Movements", ["Day", "Type", "Amount"], 2],
-        ["Values", ["Day", "Value"], 1],
+        ["Opening holding", ["Day", "Paid in", "Change"], 1],
+        ["Movements", ["Day", "Type", "Amount", "Change"], 2],
+        ["Values", ["Day", "Value", "Change"], 1],
       ]);
       expect(textContent(b)).not.toContain("How it counts");
     },
