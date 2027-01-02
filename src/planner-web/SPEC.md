@@ -14,7 +14,7 @@ It reads the baseline read-only and saves scenarios through `src/store`. It neve
 Budget or to real transactions. Results are estimates for planning, not financial advice.
 
 Two more pages show the investment overview of `src/investments` (§ Investments, ADR 0023). The forms to enter
-its entries are in § Investment forms (T215, not built yet). Correcting and withdrawing them is only a draft at the end of this file.
+its entries are in § Investment forms (T215, built by T216). Correcting and withdrawing them is only a draft at the end of this file.
 
 ## Public API (TypeScript signatures)
 
@@ -1451,8 +1451,7 @@ is: `run.ts` is still the only file that imports `facts`, `tax` and `secret-refs
   overview". It reads no entry for that. The overview links to each fund and to `/` ("All scenarios"). The fund
   page links to `/investments` ("All investments").
 - **Forms** for the entries stand on pages of their own that these two link to, with their own paths below
-  `/investments` (§ Investment forms, T215). Until they are built the pages have no empty place for them and no
-  text about them.
+  `/investments` (§ Investment forms, T215, built by T216).
 
 **Handler**, for both routes. The entries are read again on each request, with one call of `list`. The first
 row that holds gives the answer:
@@ -1606,7 +1605,7 @@ array is overwritten with zeros as soon as `openStore` has settled. The file is 
 
 ### Investment forms (T215)
 
-With these forms the user of the app enters funds and entries by hand (ADR 0023). T215 writes no code; a follow-up task builds this
+With these forms the user of the app enters funds and entries by hand (ADR 0023). T215 writes no code; T216 builds this
 section (W151 to W161). Correcting and withdrawing an entry is the second part, and only a draft so far (§ Draft: correcting and
 withdrawing investment entries). Until that part is built, no page has a form, a link or a text about it, and a wrong entry cannot be
 corrected on a page.
@@ -1660,8 +1659,8 @@ Each path has a GET for the form and a POST for saving:
 | opening, value | `day`, `amount` | `revision` |
 | purchase, sale, sale in full, payout | `day`, `amount` | `movement_id`, `revision` |
 
-Each form also has `csrf`. Every field that is typed has a label and `autocomplete="off"`. In a new form these fields are empty: no
-day and no amount is suggested.
+Each form also has `csrf`. Every field that is typed has a label and `autocomplete="off"`. The labels are `Name`, `Group`, `Day` and
+`Amount`, the words with which the messages name the fields. In a new form these fields are empty: no day and no amount is suggested.
 
 - **New ids**: the GET of a form with `fund_id` or `movement_id` makes the id, the lower-case hex of
   `randomBytes(INVESTMENT_ID_BYTES)`, so 32 characters. The user never sees or types an id. A refused form keeps its id.
@@ -1671,6 +1670,11 @@ day and no amount is suggested.
   white space at both ends and accepts only a valid calendar date `YYYY-MM-DD` that is not before `EARLIEST_ENTRY_DAY`. A browser can
   send the year `0030` when only two digits are typed [L], and that must not be saved unseen. This is a rule of the forms, not of the
   entries.
+- **A valid calendar date** is the same for the forms as in rule 6 of `src/investments/SPEC.md` § Entry rules. That module exports no check
+  for it and stays unchanged, so this module has a small one of its own, which the plan designs. The approved tests stay as they are:
+  only `run.ts` imports `day.ts`, no file but the entry files has `new Date`, and no number in the code equals a value in `data/` (W1), which
+  today also rules out a leap-year rule with the number 4. Comparing `Date.UTC` of the day with that of the first day of the next month
+  needs none of these.
 - **`amount`** is in kroner, in an `input type="text"` with `inputmode="decimal"`. The server removes white space at both ends, and the
   rest must match `^(?:[0-9]{1,12}|[0-9]{1,3}(?:[ \u00A0\u202F][0-9]{3}){1,3})(?:[.,][0-9]{1,2})?$`. Then `parseMoneyInput`, which is
   unchanged, reads it. So a comma and a point both stand before decimals, and a space stands only between groups of three digits. What
@@ -1778,7 +1782,8 @@ the code.
   `investmentEntries`" now means no route outside § Investments and this section. "`runPlannerWeb` never adds an entry" means not by
   itself: a form does.
 - W10 and "GET requests never call `create`, `update` or `remove`" hold for `add` too. W118 and the T141 invariant about `add`
-  hold for every request but a POST to a route of § Form routes.
+  hold for every request but a POST to a route of § Form routes. W118 says that `list` is called for the two pages of § Investments and
+  "for no other" request: each request that reaches the handler of a form route now calls it once too.
 
 <a id="baseline-from-stored-data"></a>
 
@@ -2735,12 +2740,14 @@ Criteria:
 
 ### Investment forms (T215)
 
-T215 writes no code. A follow-up task builds § Investment forms and meets W151 to W161. Tests use the handler with an in-memory
+T215 writes no code. T216 builds § Investment forms and meets W151 to W161. Tests use the handler with an in-memory
 `InvestmentEntryRepository` and a fixed `today`. Correcting and withdrawing has no criteria yet (§ Draft at the end of this file).
 
-The building task changes these approved tests and helpers in its tests phase, and no other:
+In its tests phase T216 changes these approved tests and helpers, and no other (compared with the code and the tests on 2027-01-02, after
+T214: every name and number below fits). New test files and new helper files are allowed.
 - `tests/helpers/planner-web.ts`: the harness gets `today`, and `tour` the four new routes. So in `planner-web.logging.test.ts` "the
-  tour covers every route name and every event" has 22 route names in place of 18, and still 11 events.
+  tour covers every route name and every event" has 22 route names in place of 18, and still 11 events. `MemoryInvestments` can also
+  give an error for `add` alone, and keeps the documents of each call of `add`.
 - `planner-web.investments-routes.test.ts`: "PlannerWebDeps requires investmentEntries, and RouteName and LogEvent have exactly the names
   of the SPEC" (`today` and four names); "over every route: add is never called, and list once for each request that reaches one of the
   two handlers" (the new routes of `tour`); "nothing is kept: a document added between two requests is on the second page" (the link
@@ -3437,9 +3444,9 @@ the port is part of the private instance setup (ADR 0010).
     the server, so it needs the security pass of ADR 0023.
   - Planner web: forms for investment entries (T215, spec only: § Investment forms). It settles how each entry is made. How
     entries are corrected and withdrawn is only a draft at the end of this file.
-  - Follow-up task: Planner web: enter investments by hand. W151 to W161. The forms write, so it needs the security
+  - Planner web: enter investments by hand (built by T216: W151 to W161). The forms write, so it needs the security
     pass of ADR 0023.
-  - Follow-up task: Planner web: correct and withdraw investments (spec). It completes § Draft: correcting and withdrawing
+  - Follow-up task: Planner web: correct and withdraw investments (T217, spec). It completes § Draft: correcting and withdrawing
     investment entries, and writes its criteria, at most 12.
   - Follow-up task: Planner web: correct and withdraw investments (code). It waits for the two tasks above, and needs a
     security pass too.

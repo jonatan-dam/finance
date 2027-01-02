@@ -33,12 +33,50 @@ Not in this task:
 - A new script, config option or dependency, and any change to the access token, the sessions, the security headers or the address on which the page listens.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+K1 to K23 and the tables "Amounts in a form" and "Days in a form" are examples in `src/planner-web/SPEC.md`. § Acceptance criteria › Investment forms there names the approved tests and helpers that must change.
+
+- [ ] W151 `PlannerWebDeps` requires `today`, `RouteName` has the four names, and `index.ts` exports nothing new. The handler calls `today`
+      once for each POST that reaches step 6, and never otherwise. With `runPlannerWeb` and `io.now` at 2030-06-30T21:59:59.999Z and
+      `sync.timezone` `Europe/Oslo`, an entry for 2030-07-01 is refused, and 1 ms later it is saved and is there after a new start. With
+      a `today` that throws, the answer is 500 `internal-error` and `add` is not called.
+- [ ] W152 Routes: each case of K1 gives the stated status, route and event, with the security headers. For none of them is `add` called, and a
+      401 has no name, amount or day in it.
+- [ ] W153 Forms: the GET of each of the seven forms has exactly the stated fields, empty, with the note, title, button and link, and
+      `revision` is the number of stored documents. Two GETs give two different ids of 32 hex characters, from `randomBytes(16)`. No GET
+      calls `add`.
+- [ ] W154 Saving: K2 to K9 give one call of `add` with exactly the stated documents, 303 and the stated `location`.
+- [ ] W155 Reading: each text of the tables "Amounts in a form" and "Days in a form" is saved as stated or gives 422 with the stated message.
+- [ ] W156 Refusals: K10 to K17 give 422 with exactly the stated messages. The form comes back with the typed text, and `revision` and the id
+      as posted. `add` is not called, and no message holds what was typed.
+- [ ] W157 A sale in full: K9 saves both documents with one call of `add`, and the fund page then has the value `0,00 kr` of that day. With
+      another value than 0 for the day nothing is saved (K16), and with 0 for the day both documents are saved.
+- [ ] W158 Twice and changed: K18 to K22 give the stated status, and the stated documents are added.
+- [ ] W159 Order and errors: a POST for which several steps hold gets the answer of the first one (K23). Each kind of `RepositoryError` from
+      `list` and from `add`, and `stored-invalid`, gives the stated status, event and text. A POST calls `list` at most once.
+- [ ] W160 Links and markup: the overview and the fund page have exactly the stated links in the stated places, also without a fund and with
+      amounts that are too large, and "Opening holding" only when no opening counts. W16 holds for every new page, and none has a `script`.
+      A name, a group, a day and an amount with `<>&"'` appear only as entities. No log entry holds an id, a kind, a name, an amount or a day.
+- [ ] W161 Property tests (fast-check) check every invariant marked T215 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds,
+      with corrections and withdrawals among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, done.
+- **Done:** § Investment forms compared with the code and the tests after T214; it fits, with the few additions named under Decisions. W151 to W161 are copied here unchanged. The lines that called the forms not built or a
+  follow-up now name T216. Commit: `T216: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: W151 to W161, and the approved tests and helpers that § Acceptance criteria › Investment forms names.
+- **Failing checks:** none. `pnpm run public:check` passes. No tests were run, because only documents changed.
+- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/investments/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
+Decided in the spec phase, in an unattended run:
+- No criterion, example, invariant, route, status or text of a page changed. All names and numbers in the list of approved tests fit the tests of 2027-01-02. [V] (read in `src/planner-web/*.test.ts` and `tests/helpers/`)
+- The SPEC now says that this module needs its own check for a valid calendar date. `src/investments` exports none, and an approved test lets only `run.ts` import `day.ts` (`planner-web.stored-properties.test.ts`). The W1
+  tests rule out `new Date` and the number 4. A comparison with `Date.UTC` gave the same answer as `isDay` for the years 1900 to 9999, in a trial with days at the ends of months. The plan chooses the form. [U]
+- The labels of the fields are `Name`, `Group`, `Day` and `Amount`, as in the messages. The SPEC asked for a label but did not give its text. [U]
+- `MemoryInvestments` in `tests/helpers/planner-web.ts` may get an error for `add` alone and keep the documents of each call, because W154 and W159 need both and today one error stops `list` too. [U]
+- W118 says that `list` is called for no other request than those of the two pages. § Existing rules that change now says that the form routes call it too; that followed from § Saving already. [U]
+
+Decided before this phase:
 - The spec phase copies W151 to W161 from § Investment forms, which was approved with T215. It changes the SPEC only where a name or number no longer fits the code. [U]
 - One task for all seven forms: they share the routes, the steps of a POST and the messages, and 11 criteria are within the limit of 12. [U]
 - The risk is money, because amounts are read and stored. The forms also write, so the task needs the security pass that ADR 0023 asks for. [U]

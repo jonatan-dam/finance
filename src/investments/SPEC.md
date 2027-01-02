@@ -756,8 +756,8 @@ Later pieces, in the order in which they must be built:
 - Planner web: the page for the investment overview (built by T214: W116 to W127 there).
 - Planner web: forms for investment entries (T215, spec only: `src/planner-web/SPEC.md` § Investment forms). It settles how each entry is made, among them the way to enter a sale in full with its
   value of 0. How entries are corrected and withdrawn, and how a withdrawn fund is brought back, is only a draft there.
-- Follow-up task: Planner web: enter investments by hand (W151 to W161 there).
-- Follow-up task: Planner web: correct and withdraw investments (spec). It completes that draft and writes its criteria.
+- Planner web: enter investments by hand (built by T216: W151 to W161 there).
+- Follow-up task: Planner web: correct and withdraw investments (T217, spec). It completes that draft and writes its criteria.
 - Follow-up task: Planner web: correct and withdraw investments (code).
 - Follow-up task: Planner web: bring in a file with investment entries. It settles how the file reaches the server, because a request body may have 65 536 bytes today, and shows the result
   before anything is saved. It also settles what the user sees when the result has changed between showing and saving (§ File › Result), and the text for each rule of a row.
