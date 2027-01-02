@@ -2,6 +2,7 @@
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Year-end check: specified by T153, built by T165.
+Planned payment days: specified by T210, moved to this file by T212, which also builds them.
 
 ## Purpose
 
@@ -1577,6 +1578,33 @@ error holds a record id, an account, a text of a record or a detection rule.
   extra payment or return gives no gap, so `complete` can be true.
 - A loan that was not in the config, or whose id was changed in the year, has only the part that the config of today finds.
 
+<a id="planned-payment-days"></a>
+
+### Planned payment days
+
+Specified in T210, built by T212. One more function; it changes no result of an existing one.
+
+```ts
+import type { IsoDate } from "../core/index.js";
+import type { LoanConfig } from "../config/index.js";
+
+/** The planned payment days of `loan` that lie in `days`, both ends included; ascending. */
+export function loanPaymentDays(loan: LoanConfig, days: LoanDays): readonly IsoDate[];
+```
+
+`LoanDays` is the type of § Payment detection.
+
+- The days are the *planned payment days* of § Due day: for a loan that maps to a `term`, one in every month from the first payment on; for one that maps to a `payment`, one in every calendar month. In a shorter month it is
+  the month's last day.
+- They go on after `term_months`. A payment holiday, an extra payment and a balance remove none.
+- A day after 9999-12-31 does not exist. A loan whose first payment would be later has none. Without a day in the range the result is `[]`.
+- `days` that are not valid throw `TypeError`, as in § Thrown errors of payment detection.
+- **Rows of a schedule:** row `k` of `loanScheduleFromConfig(loan, balance, asOf, facts)` has the `k`-th of these days after `asOf` (§ Row rate rules).
+
+**Why an addition.** A schedule row has no day, and the interest of an income year needs one for each row (`src/loan-interest/SPEC.md`). Without this function that module would have to copy the rules for a short month and for the first
+payment, or misuse another function. `missingLoanPayments` leaves out the days in a `full` holiday, and a schedule has a row for each of them. Nothing else of this module has to change: `checkLoanYear` gives the interest, the gaps and the
+rates, and `missingLoanPayments` the payment days without a payment.
+
 ## Acceptance criteria
 
 ### Amortisation (T012)
@@ -1983,6 +2011,29 @@ T153 wrote no code; T165 builds the function and meets these criteria. YE1 to YE
 
 The titles of these two tests and of their `describe` blocks, and comments in the two files, may change to match.
 
+### Planned payment days (T212)
+
+T210 wrote these criteria, and T212 builds the function. PL1 to PL9 are in § Synthetic examples.
+
+- [ ] DL1 `src/loans/index.ts` also exports the function `loanPaymentDays` with the signature of § Planned payment days, and no other new name (adds to the list of YC1). The imports and the source checks of `src/loans` stay as they are. Two
+      approved tests change, only as stated in "Approved tests that change (DL1)" below.
+- [ ] DL2 PL1 to PL8 give the stated days: a short month and a leap year, both ends of the range, before the first payment, after the term, in a holiday, an empty range and a loan without a payment day.
+- [ ] DL3 Rows: for the loans of PL1 to PL6 and balances above 0, the number of days after `asOf` and up to a day `d` equals `rows` of `compareLoanBalances` for a balance on `asOf` and one on `d`, as long as the schedule has not ended. For a loan
+      with a rate from a fact series, the first row with a new rate is the one that follows the first of these days after `asOf` that is on or after the day before the new period (PL9).
+- [ ] DL4 Payments: the `dueDay` of every payment that `findLoanPayments` gives for the loan is among the days of a range that holds it. Without payments, balances and `full` holidays, every day that `missingLoanPayments` gives for a range is among them.
+- [ ] DL5 Each `days` that is not valid throws `TypeError` with a message that holds no value: a `from` or `to` that is not a calendar date, and a `from` after `to`.
+- [ ] DL6 Property tests (fast-check) over generated loans and ranges: the days rise strictly, lie in the range and have exactly one in each calendar month that lies wholly in the range; for a loan that maps to a `term`, this holds for the months
+      after that of the first payment. The result for a range is that for its two parts joined. The function changes no argument and accepts frozen ones.
+
+**Approved tests that change (DL1).** The tests phase changes only these two, and only as stated. If any other approved test fails, it stops and reports it.
+
+| Approved test | Change |
+|---|---|
+| `src/loans/amortisation.exports.test.ts`, "the runtime exports are exactly the six functions and DEFAULT_LOAN_CONVENTIONS" | its list `SPEC_FUNCTIONS` also holds `loanPaymentDays` |
+| `src/loans/monthly-balances.exports.test.ts`, "exports exactly the 22 runtime names and the 42 types" | the expected names also hold `loanPaymentDays`: 23 runtime names and 42 types |
+
+The titles of these two tests and of their `describe` blocks, and comments in the two files, may change to match.
+
 ## Invariants
 
 - Rates come from config (fixed) or facts (e.g. a published floating rate), never from code literals.
@@ -2169,6 +2220,9 @@ Year-end check (T153), for every group of loans that config accepts and every va
 - `needed` holds 1 January of the year. Making `days` longer at either end never adds a `not-covered` gap.
 - `amountsOf` is always `"whole-loans"`.
 - Pure and deterministic: no clock, no I/O, and no argument is mutated.
+
+Planned payment days (T210), for every loan that config accepts and every valid argument:
+- `loanPaymentDays` is pure and deterministic, and its days rise strictly and lie in the range (DL6).
 
 ## Synthetic examples
 
@@ -2706,6 +2760,21 @@ The day of the payment, the fee and the rates:
 | YE27 | Loan Y with the December payment on 2031-01-02 and the last balance 2030-12-31: 1 300 000; then the year 2031 with `days` 2030-01-01 to 2032-01-04 and also the balance 2031-01-10: 0 | 2030: `interest` 209 000, gaps none. 2031: `interest` 13 000, gaps none |
 | YE28 | V10's loan with the payments of PS9 and the balances 2030-05-31: 1 000 000 and 2030-08-31: 0; `days` 2029-12-31 to 2031-01-01; then from 2030-01-01 | `interest` 7 952, `fee` 15 000, `rates` p1 (4 %, `V`) and p2 (5 %, `L`); gaps `missing` with the 15th of January to May. Then also `not-covered` with `needed` 2029-12-31 to 2031-01-01, and `missing` with February to May |
 
+Planned payment days (T210, where these examples were W1 to W9 and Loan T was loan A). **Loan T**: serial, `principal_ore` 2 400 000, `term_months` 24, `start_date` 2029-01-01, `payment_day` 15, no fee, rate `"12"` from the config, so 1 % for
+each month, `detection` with `from_account` `acc-001` and `payee_account` `"SYNTHETIC-PAYEE"`. All other options have their defaults. Loan Q and Loan F are as above; the rate of Loan F is 4 % to 2030-06-30 and then 5 % to 2030-12-31.
+
+| # | Loan | `days` | Result |
+|---|---|---|---|
+| PL1 | Loan Q with `payment_day` 31 | 2030-01-15 to 2030-04-30 | 2030-01-31, 2030-02-28, 2030-03-31, 2030-04-30 |
+| PL2 | Loan Q with `payment_day` 30 | 2028-02-01 to 2028-02-29 | 2028-02-29 |
+| PL3 | Loan T | 2028-12-01 to 2029-02-15 | 2029-01-15, 2029-02-15 |
+| PL4 | Loan T | 2030-12-01 to 2031-02-28 | 2030-12-15, 2031-01-15, 2031-02-15: also after the term |
+| PL5 | Loan T with a `full` holiday 2030-07-01 to 2030-08-31 | 2030-07-01 to 2030-08-31 | 2030-07-15, 2030-08-15 |
+| PL6 | Loan T | 2030-01-15 to 2030-01-15 | 2030-01-15 |
+| PL7 | Loan T | 2030-01-16 to 2030-02-14 | `[]` |
+| PL8 | Loan T with `start_date` 9999-12-20 | 9999-01-01 to 9999-12-31 | `[]` |
+| PL9 | Loan F, schedule from 1 200 000 on 2030-01-01 | 2030-01-02 to 2030-12-31 | the 20th of each month; the step to 5 % is at row 8, the row after 2030-07-20 |
+
 ## Config options
 
 Owner values live in the private instance config; the values below are synthetic. The instance-config
@@ -2776,6 +2845,8 @@ at least one of the three matchers, and the options for the balance, the rate, t
 
 T153 adds no config option, and none for a lender or a share (§ One figure for several loans, § A shared loan). `checkLoanYear` reads the options that `yearEndLoanBalance`, `missingLoanPayments` and
 `resolveLoanRate` read. The figures of the tax return are arguments, for example `{ debt: 1200000, interest: 222000 }`, and never config.
+
+T212 adds no config option. `loanPaymentDays` reads `amortisation`, `monthly_payment_ore`, `start_date` and `payment_day` of the loan (§ Mapping rules).
 
 ## Out of scope
 
@@ -2901,7 +2972,12 @@ Year-end check (T153). Later pieces, in the order in which they must be built:
 - Specified by T166, built by T167: Loan command: ask for the figures of the tax return and show the year-end check (`src/loan-command/SPEC.md` § Year-end check, LR1 to LR12). The step in the runbook was done by T169.
 
 Loan interest for the tax projection (T210, `src/loan-interest/SPEC.md`):
-- Follow-up task: Loans: the planned payment days in a range (`loanPaymentDays`, DL1 to DL6 there). Its spec phase moves § Planned payment days of that SPEC to this file.
+- Specified by T210, built by T212: Loans: the planned payment days in a range (`loanPaymentDays`, § Planned payment days, DL1 to DL6).
+- The interest of an income year, and the reading of the stored data for it, are in that module. Its § Out of scope has the later tasks.
+
+Not planned (planned payment days):
+- A day on the rows of a schedule, and moving a payment day that falls on a weekend or holiday to a banking day.
+- Leaving out the days after the term, in a holiday or after a balance of 0. The caller knows which of them it needs.
 
 Not planned (year-end check):
 - Storing the figures or the result, and reading the tax return from a file or from Skatteetaten. Filing or correcting a tax return.
@@ -3012,6 +3088,8 @@ Year-end check (T153), none of them blocking. The first three are for `pnpm task
 - How it divides a loan that two people share [?] (fact `tax.return.joint_loans`).
 - How large a normal difference is after a full year [?]. The user of the app sees it, outside this repository. If a limit is wanted later, it is a config option.
 - Whether the gap for days before the year is shown too often in the first year after an account was linked [U]. It is kept, because without it a month too much interest would look complete.
+
+Planned payment days (T210): none open. They do not depend on how the tax counts interest.
 
 Not yet assigned to a section:
 - Day-count convention for daily interest accrual [L for one lender, ? otherwise].

@@ -24,10 +24,24 @@ Not in this task:
 - A new fact, config field or stored document.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+PL1 to PL9 and the table of approved tests that change are in `src/loans/SPEC.md`.
+
+- [ ] DL1 `src/loans/index.ts` also exports the function `loanPaymentDays` with the signature of § Planned payment days, and no other new name (adds to the list of YC1). The imports and the source checks of `src/loans` stay as they are. Two
+      approved tests change, only as stated in "Approved tests that change (DL1)".
+- [ ] DL2 PL1 to PL8 give the stated days: a short month and a leap year, both ends of the range, before the first payment, after the term, in a holiday, an empty range and a loan without a payment day.
+- [ ] DL3 Rows: for the loans of PL1 to PL6 and balances above 0, the number of days after `asOf` and up to a day `d` equals `rows` of `compareLoanBalances` for a balance on `asOf` and one on `d`, as long as the schedule has not ended. For a loan
+      with a rate from a fact series, the first row with a new rate is the one that follows the first of these days after `asOf` that is on or after the day before the new period (PL9).
+- [ ] DL4 Payments: the `dueDay` of every payment that `findLoanPayments` gives for the loan is among the days of a range that holds it. Without payments, balances and `full` holidays, every day that `missingLoanPayments` gives for a range is among them.
+- [ ] DL5 Each `days` that is not valid throws `TypeError` with a message that holds no value: a `from` or `to` that is not a calendar date, and a `from` after `to`.
+- [ ] DL6 Property tests (fast-check) over generated loans and ranges: the days rise strictly, lie in the range and have exactly one in each calendar month that lies wholly in the range; for a loan that maps to a `term`, this holds for the months
+      after that of the first payment. The result for a range is that for its two parts joined. The function changes no argument and accepts frozen ones.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, done; it waits for the spec gate.
+- **Done:** § Planned payment days, DL1 to DL6 with the table of approved tests that change, the invariant and the examples (now PL1 to PL9) are in `src/loans/SPEC.md`. `src/loan-interest/SPEC.md` has a reference in their place, and the follow-up lines in both files name T212. Commit "T212: hand-off spec".
+- **Next step:** the tests phase writes the tests for DL1 to DL6 from `src/loans/SPEC.md` § Planned payment days, and changes the two approved tests that DL1 names. It is the first run of PL1 to PL9 with code.
+- **Failing checks:** none known. `public:check` is the only check that was run, because only documents changed.
+- **Files changed:** `src/loans/SPEC.md`, `src/loan-interest/SPEC.md`, `docs/tasks/T212-loans-planned-payment-days.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The signature, the rules and the criteria come from T210 and are not chosen again here. The move changes no meaning; if a rule turns out to be wrong, the spec phase names the change. [U]
@@ -38,3 +52,13 @@ Not started.
 - The names of W1 to W9 and DL1 to DL6 are kept when `src/loans/SPEC.md` does not use them already; else the spec phase renames them and says so. [U]
 - The risk is money: the days decide which interest is counted in an income year. [U]
 - No new dependency, outside host or stored data. [U]
+
+Decided in the spec phase, in an unattended run:
+- W1 to W9 are now PL1 to PL9, because `src/loans/SPEC.md` already has W1 to W10 (T035). Loan A is now Loan T, because Loan A is another loan there. Loan F is the same loan in both files and is not described twice. DL1 to DL6 were free and keep their names. [V] (read in `src/loans/SPEC.md`)
+- PL1 and PL2 name Loan Q of that file as the annuity with `monthly_payment_ore`, which T210 did not describe further. Loan T also has a `principal_ore`, which no rule reads. The days are the same. [U]
+- DL3 is clearer, not different: the days that count for the new rate are those after `asOf`. Without that, a schedule that starts on a payment day just before the new period could be read as having the new rate on row 1, and § Row rate rules gives it on row 2. [U]
+- DL6 is clearer, not different: a loan that maps to a `payment` has no first payment, so it has one day in every calendar month that lies wholly in the range, and "one" is exactly one. [U]
+- PL1 to PL9 and the rules were compared by hand with `planned-days.ts`, `schedule-input.ts` and `payment-detection.ts`, and agree. They were not run with code: this role may not write a script. The tests phase runs them. [U]
+- No other test lists the exported names of `src/loans`, so only the two named tests change. [V] (searched in `src`, `tests` and `scripts`)
+- `src/loan-interest/SPEC.md` keeps a short § Planned payment days with a reference, because its draft names that section. Loans A, B, E and F stay there: R1 and the draft use them. [U]
+- No ADR: no lasting decision is made here. No new fact, and no open question. [V]
