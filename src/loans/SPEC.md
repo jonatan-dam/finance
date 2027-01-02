@@ -2900,7 +2900,7 @@ Year-end check (T153). Later pieces, in the order in which they must be built:
 - Built by T165: Loans: compare a year's debt and interest with the pre-filled tax return (the function `checkLoanYear`, YC1 to YC12).
 - Specified by T166, built by T167: Loan command: ask for the figures of the tax return and show the year-end check (`src/loan-command/SPEC.md` § Year-end check, LR1 to LR12). The step in the runbook was done by T169.
 
-Loan interest for the tax projection (T210, `src/loan-interest/SPEC.md`), which uses `checkLoanYear`, `missingLoanPayments` and `loanScheduleFromConfig`:
+Loan interest for the tax projection (T210, `src/loan-interest/SPEC.md`):
 - Follow-up task: Loans: the planned payment days in a range (`loanPaymentDays`, DL1 to DL6 there). Its spec phase moves § Planned payment days of that SPEC to this file.
 
 Not planned (year-end check):

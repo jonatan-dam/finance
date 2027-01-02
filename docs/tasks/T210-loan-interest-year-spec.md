@@ -42,7 +42,8 @@ Not in this task:
 - A new config field, and any write to the store.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-For the three follow-up tasks of `src/loan-interest/SPEC.md` § Out of scope. W1 to W9, R1 and X1 to X25 are in its § Synthetic examples.
+These are the criteria of the first part: the planned payment days of a loan, and the reading. Two follow-up tasks build them; this task itself has no code. W1 to W9 and R1 are in `src/loan-interest/SPEC.md` § Synthetic examples. The interest itself has no
+criteria here: it is a draft in that file, for a follow-up spec task (see Decisions).
 
 Loans, the planned payment days in a range:
 - [ ] DL1 `src/loans/index.ts` also exports the function `loanPaymentDays` with the signature above, and no other new name. The imports and the source checks of `src/loans` stay as they are. Two approved tests change, only as stated in the SPEC.
@@ -64,32 +65,15 @@ Loan interest, the reading:
 - [ ] YR5 A stored state, record or loan document that is not valid gives `stored-invalid` for its account or loan only. A `not-read` element has exactly its three keys, and no marker placed in the store's errors and documents is in the result.
 - [ ] YR6 When an import is saved between any two store calls, the read succeeds, and the records of an account hold every record of the import that saved its `importedTo`.
 
-Loan interest, the interest of a year:
-- [ ] IY1 `src/loan-interest/index.ts` also exports the function `loanInterestOfYear` and the types `LoanInterestReason`, `UnknownLoanInterest` and `LoanInterestOfYear`, and nothing else. `LoanYearInterest` is that of `src/tax`. The imports and the source
-      checks of YR1 hold for the new code. Of the approved tests only the lists of exported names of YR1 change: they get these names.
-- [ ] IY2 X1 gives exactly the stated object. With several loans, `loans` has one element for each in their order, and `unknown` one for each unknown loan in the same order. `ownShare` is that of the config, null included, also for an unknown loan. Without a
-      loan both lists are empty.
-- [ ] IY3 Years: X2 to X5 give the stated parts for a year that has not begun, one that has just begun, one that is over and one whose import stopped, and for an account without an imported day. Records after the imported day or after `today`, and balances after
-      `today`, change nothing (X6).
-- [ ] IY4 Each payment day counts once: X7 to X9 give the stated amounts for a late payment before and after it comes, on the last day on which it can come and the day before that, for an early payment, and for payments that cross the end of a year.
-- [ ] IY5 Extra payments and holidays: X10 to X13 give the stated amounts, for an extra payment that was made and one that is planned, and for a holiday of each kind that is ahead or over.
-- [ ] IY6 The balance of the forecast is the newest one before the first day ahead, in each of X1, X3, X7, X11 and X13. X14 and X15 give `no-balance`.
-- [ ] IY7 The end of a loan: X16 to X18 give the stated amounts or reasons for a loan that was paid off, one that ends in the year by its forecast, and one whose term has ended with debt left.
-- [ ] IY8 Gaps: X19 to X21 give the stated reasons. Each of the five gaps alone makes the loan unknown. A `not-covered` gap that lacks only days after `T` does not. A missing payment day before the year does when the estimate needs it.
-- [ ] IY9 Failures: X22 to X24 give the stated reasons, all that apply and in the stated order. A loan that cannot be read or computed leaves the results of the others as they are, and a record that fits it and another loan stays unclear for the other.
-- [ ] IY10 `rateLabel`: each row of X25 gives the stated label.
-- [ ] IY11 Each wrong use of § Wrong use throws `TypeError` with the name of the argument and without a value, in the stated order, also when every loan would be unknown. With markers in the record ids, descriptions, fields, account ids, nicknames and
-      matchers, no marker is in a message or in a result.
-- [ ] IY12 Property tests (fast-check) check every invariant of `src/loan-interest/SPEC.md`.
-
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** spec phase done; ready for the spec gate.
-- **Done:** `src/loan-interest/SPEC.md` and its `CLAUDE.md`, with two functions, one addition to `src/loans`, and criteria for three code tasks. Matching changes in `src/tax` and `src/loans` (SPEC and `CLAUDE.md`). Commit "T210: hand-off spec".
-- **Next step:** the gate. After the merge, the follow-up tasks of `src/loan-interest/SPEC.md` § Out of scope, in their order. The first two wait for nothing. The third waits for `projectTax` and for two facts: `pnpm task facts tax.interest_deduction.timing` and
-  `pnpm task facts tax.interest_deduction.loan_fees`.
-- **Checked:** the amounts of X1 to X21 and X25 with the functions of `src/loans`, by a throw-away evaluation that wrote no file. So was the invariant that no payment day is lost or counted twice: for every imported day of about 14 months, with five payment days and six
-  kinds of loan. R1, W5 to W7, W9 and X22 to X24 as a whole were only worked out by hand, apart from the `RangeError` of X24. The tests phases confirm all of them and stop if one differs.
-- **Failing checks:** none known; only text changed.
+- **Done:** the task is split after the runner's check of its size. `src/loan-interest/SPEC.md` now specifies the planned payment days (DL1 to DL6) and the reading (YR1 to YR6), 12 criteria. The interest itself is a draft at its end, marked as not approved and without
+  criteria, with a follow-up spec task and a code task in § Out of scope. Its `CLAUDE.md` and the lines in `src/tax` and `src/loans` agree with that. No rule, type or example changed in the split. Commits: two with the subject "T210: hand-off spec".
+- **Next step:** the gate. After the merge, the follow-up tasks of `src/loan-interest/SPEC.md` § Out of scope, in their order. The first two wait for nothing. The third, a spec, waits for two facts: `pnpm task facts tax.interest_deduction.timing` and
+  `pnpm task facts tax.interest_deduction.loan_fees`. The fourth, its code, also waits for `projectTax`.
+- **Checked in the session before the split:** the draft's amounts X1 to X21 and X25 with the functions of `src/loans`, by a throw-away evaluation that wrote no file, and the property that no payment day is lost or counted twice: for every imported day of about 14 months,
+  with five payment days and six kinds of loan. R1, W5 to W7, W9 and X22 to X24 as a whole were only worked out by hand, apart from the `RangeError` of X24. The tests phases confirm them and stop if one differs.
+- **Failing checks:** `pnpm test`: 9 tests of B11 and B14 (`src/actual-sync`) fail, as they do inside the AI sandbox (`docs/STATUS.md`); the other 20481 pass. Every other part of `pnpm check` passes. Only text changed.
 - **Files changed:** `src/loan-interest/SPEC.md`, `src/loan-interest/CLAUDE.md`, `src/tax/SPEC.md`, `src/tax/CLAUDE.md`, `src/loans/SPEC.md`, `src/loans/CLAUDE.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
@@ -105,9 +89,11 @@ Loan interest, the interest of a year:
 - The risk is money: the interest lowers the projected tax. [U]
 - No new dependency, outside host or stored document is expected. If a decision of the owner is needed, the spec phase stops with an `OWNER:` line. [U]
 
-Decided in the spec phase, in an unattended run:
+Decided in the spec phase, in an unattended run. What concerns the paid part, the part ahead, the reasons and the rate label is now part of the draft, and the follow-up spec task can still change it:
 - The module stays `src/loan-interest`. Reading and computing are two functions; one read serves several years. [U]
-- 24 criteria, divided over three code tasks (6, 6 and 12), because each part can be tested and merged on its own, and the first two need neither the facts nor `projectTax`. [U]
+- Split after the runner's check of the size (24 criteria, at most 12), in the same way as T133. This task keeps the planned payment days and the reading (DL1 to DL6, YR1 to YR6), because they depend on neither open fact nor on `projectTax`. The interest itself
+  goes to a follow-up spec task. This differs from the goal, which asks for the whole: its rules can change with the two facts, so it could not be built from this SPEC anyway. [U]
+- The criteria IY1 to IY12 of the last session were never approved, and are removed from the SPEC and from this file. Their rules, types and worked examples stay in the SPEC as a draft marked as not approved, because the follow-up task starts from it. [U]
 - A failure to read affects only its own account or loan, unlike in `src/planner-baseline`, because the projection knows an unknown interest for each loan. [U]
 - Without an imported day the records are not read, as in the loan command, and the forecast is for the whole year. [U]
 - `checkLoanYear` gives the interest that was paid, the gaps, the payment days needed before the year, and the rates with their labels. So `divideLoanPayments` does not change. [V] (read in `src/loans/year-end-interest.ts`)

@@ -452,8 +452,8 @@ as the user's own.
 `no-interest`, because a config without loans does not say that there is none. The way out is the same in all these
 cases: the user of the app enters `tax.expected_interest_ore`, which is 0 for no interest.
 
-**What the caller passes.** `src/tax` does no I/O and may not import `src/loans`. The module `src/loan-interest` reads the stored data and makes `loans`
-(`src/loan-interest/SPEC.md` § Loan interest of a year, specified by T210). It follows these requirements:
+**What the caller passes.** `src/tax` does no I/O and may not import `src/loans`. The module `src/loan-interest` reads the stored data and makes `loans`.
+T210 specified the reading (`src/loan-interest/SPEC.md` § Loan interest of a year). The interest itself is a draft there, and a follow-up task completes it. It has to follow these requirements:
 
 - `through` is the imported day of the loan's account, but at most the current day and at most 31 December of the income year. `paid` is null when no day of the year is covered.
 - `paid.amount` is `interest` of `totalLoanPayments` (`src/loans/SPEC.md` § Totals) for 1 January to `through`. It is used only when the stored records
@@ -531,7 +531,7 @@ this section changes first, and then the tests and the code.
 | `tax.yearly_tax.national_insurance_rule` | what the floor and the share above it mean, and whether holiday pay counts | TP2, TP4 |
 | `tax.yearly_tax.bracket_tax_rule` | from which income bracket tax is computed, and that each rate applies to the part between two thresholds | TP2, TP5 |
 | `tax.yearly_tax.rounding` | how each step and the total are rounded | no TP criterion; the golden tests |
-| `tax.interest_deduction.timing` | whether interest is deducted for the year in which it is paid, due or accrued | no TP criterion; `loanInterestOfYear` (`src/loan-interest/SPEC.md`, IY1 to IY12) |
+| `tax.interest_deduction.timing` | whether interest is deducted for the year in which it is paid, due or accrued | no TP criterion; the interest of an income year (`src/loan-interest/SPEC.md`, the draft) |
 | `tax.interest_deduction.loan_fees` | whether fees on a loan are deducted as interest | the same |
 | `tax.interest_deduction.joint_loans` | how two borrowers divide the interest of one loan | no TP criterion; the description of `own_interest_percent` for the user |
 | `tax.holiday_pay.base` | which earnings of the year before holiday pay is computed from, and how pay for the days of holiday is taken out of the wages | no TP criterion; the description of the two config fields for the user |
@@ -1174,8 +1174,9 @@ Projection. Later work, in the order in which it must be built:
 - T207: Config: the amounts for the tax projection and the own share of a loan's interest (`src/config/SPEC.md` § Tax projection, TJ1 to TJ12).
 - Follow-up task: Tax: project the tax and the withholding of a year (TP1 to TP12). It needs the config fields, and the first four facts of
   § Rules that are not in data yet, checked.
-- Specified by T210: the loan interest of a year for the tax projection, by § Loan interest of the year. It is a module of its own, because neither `src/tax` nor `src/loans` may import what it needs.
-  Its three code tasks are in `src/loan-interest/SPEC.md` § Out of scope. The last one needs `projectTax` and the facts about the timing and the fees.
+- The loan interest of a year for the tax projection, by § Loan interest of the year. It is a module of its own, `src/loan-interest`, because neither `src/tax` nor `src/loans` may import what it needs.
+  T210 specified its first part, the reading and the planned payment days. The follow-up tasks are in `src/loan-interest/SPEC.md` § Out of scope: two for the code of that part, then a spec and the code for the interest itself. That spec needs the
+  facts about the timing and the fees, and that code also needs `projectTax`.
 - T211: Command that shows the tax projection (spec, then code). A command of its own, because the exit code of the check command is about the
   import and the balances. The spec decides its name and what it prints without amounts.
 - Follow-up task: Golden tests for the tax projection. By `docs/runbooks/tax-golden-runs.md`, with synthetic profiles; needs the fact about the

@@ -10,7 +10,7 @@ Read SPEC.md first. Public API: `src/tax/index.ts` (nothing else is imported fro
 - Tax-card gap: above 0 means that too much is withheld. A missing amount or value gives `unknown` with a reason, never a gap of 0.
   The threshold and the decision whether it is an alert belong to `src/alerts`.
 - Projection (SPEC § Projection; no code yet): every result is an estimate and says so. Above 0 means that too much is withheld, as for the gap.
-  Tax and withholding are unknown separately, each with a reason; unknown is never 0. The caller passes the loan interest (made by `src/loan-interest`, T210), and a loan without a share
+  Tax and withholding are unknown separately, each with a reason; unknown is never 0. The caller passes the loan interest (to be made by `src/loan-interest`), and a loan without a share
   in the config is never counted as the user's own.
 - Golden tests use synthetic or illustrative profiles only, never real income.
 - Money is integer øre; never a float for money.
