@@ -58,7 +58,7 @@ J1 to J9 are examples in `src/planner-web/SPEC.md`. § Acceptance criteria › I
 - [ ] W127 Property tests (fast-check) check every invariant marked T141 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds, with corrections, withdrawals and groups.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done: the 5 steps of `docs/tasks/T214-plan.md`. Ready for the review.
+- **Phase and state:** merge gate: status written as merged
 - **Done (implement phase):** `T214: add the investment overview and fund pages` (steps 1 to 3) and `T214: add invented investment entries to the demo` (step 4). No test, helper, fixture or SPEC was changed.
 - **Done (earlier phases):** the SPEC, the tests and the plan, in the commits `T214: hand-off spec`, `T214: hand-off tests` and `T214: hand-off plan`.
 - **Proof (tests phase):** Proof: 206 tests in 10 files pass with the throwaway implementation. Shown to fail: 165 on the stubs, 15 on 21 deliberate faults, 0 by the type check only. Not checked (names that existed before): 26.
