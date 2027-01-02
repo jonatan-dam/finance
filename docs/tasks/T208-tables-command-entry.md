@@ -30,10 +30,57 @@ Not in this task:
 - A real download by an AI session or a test.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/tables-command/SPEC.md` § Acceptance criteria, Entry file, which also says how the tests are set up and how they stay on the machine (the start file, the recording fetch, a copy, the test server, the test authority, the half
+server, a stand-in). E13 to E20 are in its § Synthetic examples. WT2 to WT12 still hold; the test of WT1 leaves out `main.ts`.
+
+- [ ] TE1 (amends WT1) `src/tables-command/main.ts` exists, exports nothing and is imported by no file. It imports and uses only what § Imports and disk names
+      for it. Every other file of the module still meets WT1, and `index.ts` exports no new name. `package.json` has the script `finance:tables` with exactly
+      `node --disable-sigusr1 src/tables-command/main.ts`, no other changed script and no new dependency.
+- [ ] TE2 Started without `--disable-sigusr1`, also with the flag only in `NODE_OPTIONS` or only after the program file, the command gives 1, an empty stdout and
+      on stderr only `finance tables: start Node.js with --disable-sigusr1`. This also holds with an argument, without `FINANCE_CONFIG`, with each of the two
+      variables of TE3, and in a directory that holds no file of the app but `main.ts`.
+- [ ] TE3 With the flag, and with `NODE_TLS_REJECT_UNAUTHORIZED` set to `0`, `1` or an empty text, with `NODE_DEBUG` set to `http`, `tls`, `undici` or an empty
+      text, or with both set, the command gives 1, an empty stdout and on stderr only `finance tables: unset NODE_TLS_REJECT_UNAUTHORIZED and NODE_DEBUG`. For
+      each of the two variables this also holds with an argument, without `FINANCE_CONFIG`, and in a directory that holds no file of the app but `main.ts`.
+- [ ] TE4 The repository's own `main.ts`, with the recording fetch: an argument, an unset `FINANCE_CONFIG`, a config without `store.tables_dir`, a tables directory
+      inside the repository that does not exist, and the year 2100 (E19) each give 1 with the message of § Messages and nothing on stdout. No address is
+      recorded, and no directory is made. The year 2026 gives E20: the one recorded address is that of `pinnedTables` for the repository's own facts. A copy
+      without `data/facts.json` gives 1 and only `facts: cannot be read`, also when the working directory has a valid `data/facts.json`.
+- [ ] TE5 A copy gives E15 and then E16, with one request in all. The file has the bytes of the zip and the mode 0600, and is the only one in the tables
+      directory. The request is a `GET` of `/2030/tables.zip` without a body, with the `user-agent` of `src/store`, and nothing in its headers holds the host name
+      of the machine, the name of its user, a path of the test or a marker that the test puts in the environment and in the ids of the config.
+- [ ] TE6 Each of these gives E17, although the server would send the right zip: the test authority is not known to the copy; the certificate is for another
+      name; the certificate has expired. The server has received no request, and the tables directory is unchanged.
+- [ ] TE7 With the real `fetch`, a copy follows a redirect to another path of the test server and gives the line of E15. Each of these gives 2 and only the line of
+      its error, with the tables directory unchanged: status 404; one changed byte; one byte more than the pinned size, without a `content-length`; a connection
+      that the server closes in the middle of the body (`network`); a port on which nothing listens (`network`); and a redirect to a second server of the
+      test on another port (`redirect-refused`, `host`), which gets no connection. In the cases with an answer the process is gone within 5 s after its last
+      line, although the server keeps the connection open where it did not have to close it.
+- [ ] TE8 While a copy waits for the rest of the body from the half server, each of SIGINT, SIGTERM and SIGHUP, sent once, ends the process by that signal within
+      5 s (E18). Stdout and stderr are empty, and the tables directory is unchanged, both when it is empty and when it holds a file of the year that is not
+      valid. The next command, with the whole zip, gives the line of E15.
+- [ ] TE9 A copy with a zip of more than 1 MiB is ended with SIGTERM at 10 or more moments, spread over the time that a whole command takes, each time with a new, empty
+      tables directory. Each time the file of the year is missing or valid, and besides it there is at most one file, with the name of a temporary file of
+      § Effect on the directory. The next command gives 0, and the file is then valid.
+- [ ] TE10 While a copy waits for the half server, SIGUSR1 opens no inspector: stderr has no `Debugger listening`, the process listens on no port, and it goes on
+      running. The same check on a small test program that runs without the flag does see an inspector, so the test can fail. Both use a free inspector port.
+- [ ] TE11 When the reading ends of stdout and stderr are closed before the first line, a copy still gives 0 with the file stored, 2 for status 404, and 1 for an
+      argument. In a copy without the link to the packages, and in one without `src/store`, the command gives 1, an empty stdout and on stderr only
+      `finance tables: unexpected error`, with no path.
+- [ ] TE12 A stand-in gets exactly the fields of `TablesCommandIo`: `args` are the arguments given; `env` has a variable set by the test; `repoDir` is the directory
+      of the copy, and `factsPath` its `data/facts.json`; and `fetch` is the same function as the global `fetch` of the process. Its results 0, 1 and 2
+      each become the exit code. When it writes 1 MiB of lines to `out` and to `err` just before its result and leaves a timer of 60 s open, every line
+      arrives, also with a slow reader, and the process is gone within 5 s after the last one. The examples E13 to E20 pass as tests, and every fixture carries
+      `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** "T208: hand-off spec". `src/tables-command/SPEC.md` has the new sections Entry file, Stop signal and longest time, Starting the command and Check by hand, the criteria TE1 to TE12, the invariants of the entry file, the
+  examples E13 to E20, and its lines on what was still to be built are brought up to date. `src/tables-command/CLAUDE.md` has the rules of the entry file.
+- **Next step:** after the gate, the tests phase. It first tries the two things about the real `fetch` in § Open questions of the SPEC, then writes the tests of TE1 to TE12 and leaves `main.ts` out of the test of WT1. Models:
+  `tests/helpers/alert-entry.ts` and the `entry.*.test.ts` files of `src/alert-command`.
+- **Failing checks:** none known. This phase changed only documents; `pnpm check` as a whole was not run.
+- **Files changed:** `src/tables-command/SPEC.md`, `src/tables-command/CLAUDE.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the script is `finance:tables`, because the messages of the function start with `finance tables: `. [U]
@@ -45,6 +92,32 @@ Not started.
   phase decides. [U]
 - The risk is security: the process opens a connection and writes what it gets to disk. [U]
 
+Decided in the spec phase, without an interview (unattended run):
+- The command refuses to start without `--disable-sigusr1`, and with `NODE_TLS_REJECT_UNAUTHORIZED` or `NODE_DEBUG` set, with the same checks as the import and alert commands. It holds no secret, and a wrong file is refused by its
+  checksum in any case, so both are second locks. Other options and variables, such as `--inspect` and `NODE_EXTRA_CA_CERTS`, are requirements for whoever starts it and are not checked. [U]
+- No handler for a stop signal. The bytes are in memory until they are checked, and the file gets its final name by a rename [V] (read in `src/store/fetch.ts`). TE8 and TE9 test what is left after a stop. [U]
+- The command ends with `process.exit` after both outputs are written, as the import command does. [U]
+- The global `fetch` is passed without a wrapper, so that a test can compare the function itself. [U]
+- The repository's own facts name the publisher. So every start in a test gets a start file that answers the name lookup, and the repository's own `main.ts` also gets a `fetch` that only records the address. All other tests use a copy
+  with synthetic facts and a TLS server on localhost, with the real `fetch`. [U]
+- Nothing was run in this phase: the guard of this role refused a trial of the real `fetch` against a server on localhost. What was not tried is in § Open questions of the SPEC [L], and the tests phase tries it first.
+- The approved test of WT1, `src/tables-command/tables-command.exports.test.ts`, reads every source file of the module, so it fails once `main.ts` exists [V] (read in the test and in `tests/helpers/boundaries.ts`). The tests phase
+  changes it to leave out `main.ts`; the implement phase changes no test. [U]
+- H1 of the check by hand is the only real download. The step for a missing network uses an empty directory and no connection, and the stop signal is left to the tests. [U]
+- The file gets the mode 0600, so the command must run as the same user of the system as the planner page. This is a requirement in § Starting the command, not a check. [V] (read in `src/store/fetch.ts`)
+- A runbook for the yearly download is a follow-up task, named in § Out of scope of the SPEC. [U]
+- Exactly 12 criteria, so the task is not split. No new fact, config option, dependency, outside host or ADR. [V] (read in this repository)
+- For the reviews: the `package.json` part of TE1 has no proven test, as in T081 and T193, so the review checks the script by reading it. [L]
+
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. Only `ok` or the failure word is reported, never a path, address or other real value.
-- Do the steps of `src/tables-command/SPEC.md` § Check by hand, once the spec phase has written them, with a test config and a tables directory outside this repository.
+- Do the steps of `src/tables-command/SPEC.md` § Check by hand, with a test config and a tables directory outside this repository.
+
+| Step | Date | Result |
+|---|---|---|
+| H1 the one real download | | |
+| H2 exactly one file in the directory | | |
+| H3 the same command again: already present | | |
+| H4 without a network, with another empty directory | | |
+| H5 the planner page gives no warning about the tables, where it can be started | | |
+| H6 the output of every step holds no address, checksum or path | | |
