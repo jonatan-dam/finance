@@ -79,20 +79,16 @@ of the three fields of `J` that end in `_ore`. "Rejected at" a path means `ok: f
       each of the two loans, the share absent, null, from 0 to 100 with up to 18 decimals, above 100, and other invalid values.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T207-plan.md` is ready for the plan gate.
-- **Done:** the plan, with 4 steps and no open question (commit "T207: hand-off plan"). Before that, the tests, the type stubs and the seven lines of TJ1 (commit "T207: hand-off tests").
-  - `src/config/config.tax-projection.test.ts`: TJ2 to TJ10.
-  - `src/config/config.tax-projection-types.test.ts`: TJ11.
-  - `src/config/config.tax-projection.properties.test.ts`: TJ12, at least one test for each of the eight T207 invariants.
-  - `src/tax/withholding.card.test.ts`, `tests/helpers/schedule-from-config.ts`, `tests/helpers/schedule-input.ts` and `tests/helpers/stored-baseline.ts`: TJ1, one line in each of the seven objects.
-    No other approved test, helper or fixture changed. TJ1 has no test of its own; `git diff` shows it.
-  - `src/config/types.ts` and `src/config/index.ts`: `TaxProjectionConfig` and the two keys, optional in the stub only (see Decisions).
-- Proof: 163 tests in 4 files pass with the throwaway implementation. Shown to fail: 156 on the stubs, 7 on 39 deliberate faults, 0 by the type check only. Not checked (names that existed before): 0.
-  Slow (over 1 s): none.
-- **Next step:** after the gate, the implement phase, from step 1 of the plan: move the share rule up in `src/config/schema.ts`.
-- **Failing checks:** `pnpm exec vitest run src/config src/tax`: 156 tests in the three new files fail until the fields are built, as intended; the other 2908 pass. `pnpm typecheck` passes. The plan
-  phase did not run the other parts of `pnpm check`, because it changed only documents.
-- **Files changed:** in the plan phase `docs/tasks/T207-plan.md`, `docs/STATUS.md` and this file.
+- **Phase and state:** implement phase done; all 4 steps of `docs/tasks/T207-plan.md` are built, without deviations.
+- **Done:**
+  - "T207: move the share rule up in the config schema" (step 1).
+  - "T207: add tax.projection and own_interest_percent to the schema and types" (step 2); both keys are now required in the types.
+  - "T207: show the tax projection and a loan share in the example config" (step 3).
+  - Step 4: `git diff` shows that this phase changed no test, helper, fixture or SPEC, and that the four files of TJ1 have only the seven added lines against `main`.
+- **Next step:** the review of the branch and the merge gate.
+- **Failing checks:** in the sandbox only, 9 tests of B11 and B14 in `src/actual-sync` (known limit in `docs/STATUS.md`); the other 20393 tests pass. They would stop `pnpm check` at `pnpm test`, so its
+  parts were run separately, as the plan says: `typecheck`, `lint`, `format:check`, `test:tools` (474), `test:golden` (11), `fixtures:check`, `secrets:scan` and `public:check` all pass.
+- **Files changed:** `src/config/schema.ts`, `src/config/types.ts`, `config/example.json`, `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
 - Names, types, limits and defaults come from T157 and are not chosen again here. [V] (read in `src/tax/SPEC.md` § Config options)
