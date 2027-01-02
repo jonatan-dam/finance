@@ -74,13 +74,24 @@ server, a stand-in). E13 to E20 are in its § Synthetic examples. WT2 to WT12 st
       `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** "T208: hand-off spec". `src/tables-command/SPEC.md` has the new sections Entry file, Stop signal and longest time, Starting the command and Check by hand, the criteria TE1 to TE12, the invariants of the entry file, the
-  examples E13 to E20, and its lines on what was still to be built are brought up to date. `src/tables-command/CLAUDE.md` has the rules of the entry file.
-- **Next step:** after the gate, the tests phase. It first tries the two things about the real `fetch` in § Open questions of the SPEC, then writes the tests of TE1 to TE12 and leaves `main.ts` out of the test of WT1. Models:
-  `tests/helpers/alert-entry.ts` and the `entry.*.test.ts` files of `src/alert-command`.
-- **Failing checks:** none known. This phase changed only documents; `pnpm check` as a whole was not run.
-- **Files changed:** `src/tables-command/SPEC.md`, `src/tables-command/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** "T208: hand-off tests": 88 new tests in 6 files for TE1 to TE12 and E13 to E20, their helper and their fixture, and one change to an approved test.
+  - `src/tables-command/entry.imports.test.ts`: TE1 (exports nothing, exactly the allowed imports, no call of `fetch`, no timer or clock, imported by no file).
+  - `src/tables-command/entry.start.test.ts`: TE2, TE3, TE4, and TE11 for a missing file or package.
+  - `src/tables-command/entry.server.test.ts`: TE5, TE6, TE7, and TE11 for closed outputs.
+  - `src/tables-command/entry.signals.test.ts`: TE8, TE9 (12 moments), TE10.
+  - `src/tables-command/entry.stand-in.test.ts`: TE12, what the function gets and how the process ends.
+  - `src/tables-command/entry.examples.test.ts`: TE12, the examples E13 to E20 from `fixtures/tables-command/entry-examples.json`.
+  - `src/tables-command/tables-command.exports.test.ts`: WT1, which now leaves out `main.ts` and only that file, as § Acceptance criteria says. Its 7 tests are otherwise unchanged; they also check the part of TE1 about the
+    other files and `index.ts`.
+  - `tests/helpers/tables-entry.ts`: the test server and its answers, the start file, the recording fetch, the copy and the stand-in.
+- Proof: 95 tests in 7 files pass with the throwaway implementation. Shown to fail: 88 on the stubs, 1 on 19 deliberate faults, 0 by the type check only. Not checked (names that existed before): 6. Slow (over 1 s): TE9 (3.5 s), TE10 (1.3 s)
+  and the slow reader of TE12 (1.5 s); all have a time limit of their own.
+- How to read the proof: `main.ts` cannot be a stub, so before it exists every new test fails with "not implemented". Each of the 19 faults is also noticed by at least one test. For two of them the failing tests were read: without the
+  check of certificates all three cases of TE6 fail because the file is downloaded, and with a final name that comes too early only TE9 fails, because the file of the year is not valid.
+- **Next step:** after the gate, the plan phase, then the code: `src/tables-command/main.ts` and the one script in `package.json`.
+- **Failing checks:** the new tests fail until `main.ts` exists, as intended. `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check` and `pnpm public:check` pass; `pnpm check` as a whole was not run.
+- **Files changed:** the seven test files above, `tests/helpers/tables-entry.ts`, `fixtures/tables-command/entry-examples.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the script is `finance:tables`, because the messages of the function start with `finance tables: `. [U]
@@ -108,6 +119,14 @@ Decided in the spec phase, without an interview (unattended run):
 - A runbook for the yearly download is a follow-up task, named in § Out of scope of the SPEC. [U]
 - Exactly 12 criteria, so the task is not split. No new fact, config option, dependency, outside host or ADR. [V] (read in this repository)
 - For the reviews: the `package.json` part of TE1 has no proven test, as in T081 and T193, so the review checks the script by reading it. [L]
+
+Decided in the tests phase:
+- Two open questions of the SPEC are answered by the tests, on Node.js 26.13.1 on 2027-01-02: the real `fetch` uses the replaced `lookup` (TE5 compares the names that were looked up), and it trusts an authority from `NODE_EXTRA_CA_CERTS`,
+  so `setDefaultCACertificates` is not needed. The global `fetch` also fits `FetchLike` without a wrapper or a type assertion. The SPEC still calls the three "not tried"; a later spec change can say so. [L]
+- Whether `process.exit` ends the process while a name lookup still runs was not tried. [?]
+- Every start of a file with the repository's own facts goes through one helper function that always replaces `fetch`, so no test can leave that out by mistake. [U]
+- The `user-agent` of `src/store` is read from a call of its public function with an invented answer, because its SPEC gives no fixed text. [U]
+- TE7 starts with a file of the year that is not valid in the tables directory, so that "unchanged" also covers a stored file. The empty directory is covered by TE6, TE8 and TE11. [U]
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. Only `ok` or the failure word is reported, never a path, address or other real value.
