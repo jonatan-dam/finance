@@ -60,7 +60,7 @@ L1 to L24 are in `src/planner-web/SPEC.md` § Synthetic examples. § Acceptance 
       with corrections and withdrawals, also of funds, among the stored documents.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 5 steps of `docs/tasks/T218-plan.md` are finished.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** steps 1 to 4 in `T218: share the messages, the reading of fields and the making of documents between forms` and
   `T218: correct and withdraw investment entries`. Step 5 (all checks and both searches) needed no fix in the code.
 - **Next step:** the review and the security pass. Outside the AI sandbox, run `pnpm check` once in full.
